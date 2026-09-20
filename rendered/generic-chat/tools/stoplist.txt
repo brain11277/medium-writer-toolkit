@@ -1,0 +1,19 @@
+# stoplist.txt: Spent items that are NOT evidence.
+# One Python regex per line, matched case-insensitively against each item.
+# The file's own scope note excludes subject matter; this enforces it.
+#
+# Bare dates. "March 2026" was filed as evidence in the hand-built list.
+^(january|february|march|april|may|june|july|august|september|october|november|december)\s+20\d\d$
+^(q[1-4]|h[12])\s*20\d\d$
+^20\d\d$
+^\d{4}-\d{2}-\d{2}$
+#
+# Tool, framework and methodology names: subject matter, not evidence.
+^(scrum|kanban|safe|xp|extreme programming|agile|the agile manifesto|agile manifesto)$
+^(github copilot|copilot|chatgpt|claude|cursor|jira|confluence|slack|teams|git)$
+^(the )?agile manifesto\b.*(over|values|principles)
+^(scrum guide|manifesto)$
+#
+# Fragments too short or too generic to identify a source.
+^.{0,12}$
+^(a study|a survey|a report|research|the study|the data|telemetry)$

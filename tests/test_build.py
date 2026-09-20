@@ -138,6 +138,29 @@ class TestHandoffGraphIsEnforced(unittest.TestCase):
         self.assertEqual(handoff_errors("production", ["01", "01b", "01c"]), [])
 
 
+class TestCommittedRenders(unittest.TestCase):
+    """rendered/ is what someone uses without running Python, so it must not drift."""
+
+    def test_rendered_is_fresh(self):
+        from build import RENDERED, RENDERED_HOSTS
+        if not RENDERED.is_dir():
+            self.skipTest("no rendered/ on disk; run `make rendered`")
+        argv = type("A", (), {"profile": None, "check": True})()
+        from build import cmd_rendered
+        self.assertEqual(cmd_rendered(argv), 0, "run `make rendered`")
+        for hid in RENDERED_HOSTS:
+            self.assertTrue((RENDERED / hid / "RUNBOOK.md").is_file(), hid)
+
+    def test_rendered_carries_no_identity(self):
+        from build import RENDERED
+        from kit.lint import check_identity, check_vocabulary
+        if not RENDERED.is_dir():
+            self.skipTest("no rendered/ on disk")
+        files = [p for p in RENDERED.rglob("*") if p.is_file()]
+        self.assertEqual([str(f) for f in check_identity(files) if f.severity == "error"], [])
+        self.assertEqual([str(f) for f in check_vocabulary(files)], [])
+
+
 class TestDecisionsInEffect(unittest.TestCase):
     def test_every_applicable_decision_is_listed(self):
         ctx, result = render("example-medium", "desktop-agent-with-connectors")

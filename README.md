@@ -20,7 +20,22 @@ prompts.
 **The shipped profile is a worked example, not anyone's live configuration.** Its numbers
 are starting points to replace with your own; see `docs/07-state-files.md`.
 
-## Five-minute quickstart
+## Start without installing anything
+
+The pipelines are markdown. A ready-to-use set is committed under `rendered/`, one per kind
+of AI tool:
+
+| Folder | For |
+|---|---|
+| `rendered/generic-chat/` | any chat window, no tools at all: everything is copy and paste |
+| `rendered/assistant-with-files/` | an assistant that can read and write files |
+| `rendered/coding-agent/` | an agent with files, a shell and web access |
+
+Open that folder's `RUNBOOK.md` and follow it. Nothing to install, and nothing is sent
+anywhere. Those renders use the example profile, so the voice rules and pools are someone
+else's; `SETUP-PROMPT.md` in the same folder walks you through making them yours.
+
+## Building your own
 
 ```
 pip install -r requirements.txt
@@ -77,7 +92,9 @@ capability and its fallback.
 | `python build.py list` | list profiles, platforms, domains, hosts |
 | `python build.py preview --template <path>` | render one template (for authors) |
 | `python build.py docs` | regenerate the citations and decision-point docs |
+| `python build.py rendered` | rebuild the committed renders under `rendered/` |
 | `make test` | run the test suite |
+| `make release-check` | everything that must pass before publishing |
 
 ## Docs
 

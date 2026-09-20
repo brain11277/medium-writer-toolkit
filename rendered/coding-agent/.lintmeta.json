@@ -1,0 +1,10 @@
+{
+  "profile": "example-medium",
+  "host": "coding-agent",
+  "em_dash_exempt_substrings": [
+    "Your Weekly Series:"
+  ],
+  "em_dash_exempt_block_headers": [
+    "## Related Reading"
+  ]
+}

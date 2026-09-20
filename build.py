@@ -24,6 +24,12 @@ from kit.render import DIST, _safe_clean, render_profile
 GOLDEN = ROOT / "tests" / "golden"
 GOLDEN_HOSTS = ("generic-chat", "desktop-agent-with-connectors")
 
+# Committed renders: usable without running Python. One per host someone is likely to have.
+RENDERED = ROOT / "rendered"
+RENDERED_PROFILE = "example-medium"
+RENDERED_HOSTS = ("generic-chat", "assistant-with-files", "coding-agent")
+CHECK_ROOT = ROOT / "dist" / "_rendered_check"
+
 
 def _fail(messages) -> int:
     for m in messages:
@@ -103,6 +109,61 @@ def cmd_docs(args) -> int:
         return 1 if stale else 0
     write_docs()
     print("docs: wrote " + ", ".join(f"docs/{n}" for n in GENERATED))
+    return 0
+
+
+def cmd_rendered(args) -> int:
+    """Write (or verify) the committed renders under rendered/.
+
+    These exist so someone can use the toolkit without running Python at all: clone, open
+    rendered/<host>/RUNBOOK.md, paste. They are a release artifact, rebuilt on a version
+    bump rather than on every commit, and `--check` compares content so a stale render
+    cannot pass by having a newer timestamp.
+    """
+    from kit.render import make_env  # noqa: F401  (import cost only when this runs)
+
+    profile = args.profile or RENDERED_PROFILE
+    stale, missing = [], []
+    for hid in RENDERED_HOSTS:
+        try:
+            ctx = load_context(profile, host_override=hid)
+        except ConfigError as exc:
+            print(f"rendered {profile}/{hid}: configuration errors", file=sys.stderr)
+            return _fail(exc.messages)
+        dest = RENDERED / hid
+        if args.check:
+            fresh = render_profile(ctx, CHECK_ROOT)
+            if fresh["errors"]:
+                return _fail(fresh["errors"])
+            fresh_dir = fresh["dir"]
+            for path in sorted(p for p in fresh_dir.rglob("*") if p.is_file()):
+                rel = path.relative_to(fresh_dir)
+                have = dest / rel
+                if not have.exists():
+                    missing.append(f"{hid}/{rel}")
+                elif have.read_bytes() != path.read_bytes():
+                    stale.append(f"{hid}/{rel}")
+            if dest.exists():
+                fresh_names = {p.relative_to(fresh_dir) for p in fresh_dir.rglob("*") if p.is_file()}
+                for path in sorted(p for p in dest.rglob("*") if p.is_file()):
+                    if path.relative_to(dest) not in fresh_names:
+                        stale.append(f"{hid}/{path.relative_to(dest)} (no longer rendered)")
+            continue
+        result = render_profile(ctx, CHECK_ROOT)
+        if result["errors"]:
+            return _fail(result["errors"])
+        _safe_clean(dest, extra_root=RENDERED)
+        shutil.copytree(result["dir"], dest)
+        print(f"rendered: {profile}/{hid} -> {_rel(dest)}")
+
+    if args.check:
+        for name in missing:
+            print(f"rendered: {name} is missing; run `make rendered`", file=sys.stderr)
+        for name in stale:
+            print(f"rendered: {name} is stale; run `make rendered`", file=sys.stderr)
+        if missing or stale:
+            return 1
+        print(f"rendered: up to date ({len(RENDERED_HOSTS)} hosts)")
     return 0
 
 
@@ -195,6 +256,11 @@ def main(argv=None) -> int:
 
     ls = sub.add_parser("list", help="list profiles, platforms, domains, hosts")
     ls.set_defaults(func=cmd_list)
+
+    rd = sub.add_parser("rendered", help="write the committed renders under rendered/")
+    rd.add_argument("--profile")
+    rd.add_argument("--check", action="store_true", help="fail if a committed render is stale")
+    rd.set_defaults(func=cmd_rendered)
 
     args = parser.parse_args(argv)
     return args.func(args)

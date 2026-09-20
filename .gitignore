@@ -2,12 +2,9 @@
 identity.local.yaml
 denylist.local.txt
 
-# Build output (keep the directory)
+# Build output (keep the directory). rendered/ is tracked on purpose: see `make rendered`.
 dist/*
 !dist/.gitkeep
-
-# Frozen copy of the original pipeline: contains real identity values
-source/
 
 # Per-operator state (templates stay tracked)
 state/*/

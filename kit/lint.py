@@ -139,9 +139,13 @@ def check_unresolved(files: Iterable[Path]) -> List[Finding]:
 def check_identity(files: Iterable[Path]) -> List[Finding]:
     out = []
     deny = identity_denylist()
-    if not deny:
+    # The warning keys off the gitignored identity sources, not off the combined list. The
+    # tracked lineage denylist is never empty, so testing `deny` would silently stop warning
+    # a clone that has no identity values to check against at all.
+    if not (ROOT / "identity.local.yaml").exists() and not (ROOT / "denylist.local.txt").exists():
         out.append(Finding("identity", "warn", "(config)",
-                           "no identity.local.yaml or denylist.local.txt: only generic patterns were checked"))
+                           "no identity.local.yaml or denylist.local.txt: only generic patterns "
+                           "and the lineage denylist were checked"))
     # A single word matches only as a whole word ("Rain" must not hit "Constraints");
     # anything with spaces or punctuation matches as a substring.
     patterns = [
