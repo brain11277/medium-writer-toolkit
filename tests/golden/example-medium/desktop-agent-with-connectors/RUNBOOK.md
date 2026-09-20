@@ -42,10 +42,14 @@ To change any setting, edit your profile and rebuild (`python build.py --profile
 ## A normal week
 
 1. **Vet a topic** with discovery (see `INVOCATION.md`). A WRITE verdict ends with a kickoff script.
-2. **Write it**: paste the kickoff script, or start production with a topic of your own.
-3. **Edit.** Read the audit report in the run folder, address or dismiss each fix, and add one specific moment the pipeline cannot supply.
-4. **Publish and share yourself**, following the publishing sequence in `publish-checklist.md`. Planned days: Monday (GENERAL), Wednesday (GENERAL), Friday (SERIES).
-5. **Promote** the article in the published index after it is live, so the next run's duplicate check can see it.
+2. **Start a run**: paste the kickoff script, or start production with a topic of your own. It researches, checks your archive and builds a spine, then stops.
+3. **Write the article.** This part is yours and the toolkit does not do it. Open `spine.md` in the run folder, write from it, and save your draft as `draft.md` in the same folder.
+4. **Resume**, with the phrase the pause block gave you. The rest of the run edits what you wrote and packages it.
+5. **Apply the edit sheet.** Work the numbered items in `edit-sheet.md`, dismissing any you disagree with, then read the audit report.
+6. **Publish and share yourself**, following the publishing sequence in `publish-checklist.md`. Planned days: Monday (GENERAL), Wednesday (GENERAL), Friday (SERIES).
+7. **Promote** the article in the published index after it is live, so the next run's duplicate check can see it.
+
+**A run that stops after the spine has not failed.** It is waiting for you, and its folder is reserved ground: a discovery run in the meantime will not offer you the same topic again.
 
 Each run writes everything to `output/YYYY-MM-DD-[slug]/`, including `run-status.md`. If a run stops, resume it from its folder: the assistant reloads from disk and needs no memory of the earlier session.
 

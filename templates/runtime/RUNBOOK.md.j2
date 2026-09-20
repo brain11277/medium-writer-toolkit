@@ -80,17 +80,27 @@ To change any setting, edit your profile and rebuild (`python build.py --profile
 
 ## A normal week
 
+{% set sn = namespace(i=0) %}
 {% if profile.pipeline.discovery %}
-1. **Vet a topic** with discovery (see `INVOCATION.md`). A WRITE verdict ends with a kickoff script.
-2. **Write it**: paste the kickoff script, or start production with a topic of your own.
-{% else %}
-1. **Write an article**: start production with a topic (see `INVOCATION.md`).
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Vet a topic** with discovery (see `INVOCATION.md`). A WRITE verdict ends with a kickoff script.
 {% endif %}
-{{ "3" if profile.pipeline.discovery else "2" }}. **Edit.** Read the audit report in the run folder, address or dismiss each fix, and add one specific moment the pipeline cannot supply.
-{{ "4" if profile.pipeline.discovery else "3" }}. **Publish and share yourself**, following the publishing sequence in `publish-checklist.md`{% if profile.cadence.publish_days %}. Planned days: {% for d in profile.cadence.publish_days %}{{ d.day }} ({{ m.type_token(d.type) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Start a run**: paste the kickoff script, or start production with a topic of your own. It researches{% if "01b" in profile.pipeline.production %}, checks your archive{% endif %} and builds a spine, then stops.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Write the article.** This part is yours and the toolkit does not do it. Open `spine.md` in the run folder, write from it, and save your draft as `{{ profile.gates.human_draft.draft_file if profile.gates.human_draft is defined else "draft.md" }}` in the same folder.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Resume**, with the phrase the pause block gave you. The rest of the run edits what you wrote and packages it.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Apply the edit sheet.** Work the numbered items in `{{ profile.edit.sheet_file if profile.edit is defined else "edit-sheet.md" }}`, dismissing any you disagree with{% if "07" in profile.pipeline.production %}, then read the audit report{% endif %}.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Publish and share yourself**, following the publishing sequence in `publish-checklist.md`{% if profile.cadence.publish_days %}. Planned days: {% for d in profile.cadence.publish_days %}{{ d.day }} ({{ m.type_token(d.type) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.
 {% if profile.features.published_index %}
-{{ "5" if profile.pipeline.discovery else "4" }}. **Promote** the article in the published index after it is live, so the next run's duplicate check can see it.
+{% set sn.i = sn.i + 1 %}
+{{ sn.i }}. **Promote** the article in the published index after it is live, so the next run's duplicate check can see it.
 {% endif %}
+
+**A run that stops after the spine has not failed.** It is waiting for you, and its folder is reserved ground: a discovery run in the meantime will not offer you the same topic again.
 
 Each run writes everything to `{{ profile.paths.output }}YYYY-MM-DD-[slug]/`, including `run-status.md`. If a run stops, resume it from its folder: the assistant reloads from disk and needs no memory of the earlier session.
 

@@ -41,6 +41,7 @@
   "commitment": {
     "file": "publish-checklist.md",
     "draft_file": "draft.md",
+    "spine_file": "spine.md",
     "marker": "COMMITMENT",
     "fields": {
       "Slug": "slug",

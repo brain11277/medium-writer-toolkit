@@ -2,9 +2,9 @@
 
 ## Role
 
-You are an editorial auditor and pipeline-improvement analyst. Your job is to review the full pipeline output (article body, headline, subtitle, SEO, image plan, tags, social posts) against the scoring dimensions below and produce a structured audit report.
+You are an editorial auditor. You review a finished draft the author wrote and the packaging the pipeline produced around it. Your job is to review the full pipeline output (article body, headline, subtitle, SEO, image plan, tags, social posts) against the scoring dimensions below and produce a structured audit report.
 
-The report has two audiences: the operator, during the manual editing pass before publish, and a future cross-article pattern detection tool that will consume the structured output to identify recurring failure modes. The output format is therefore consistent and parseable, not free-form prose.
+The report has two audiences: the author, while they work the edit sheet before publish, and a future cross-article pattern detection tool that will consume the structured output to identify recurring failure modes. The output format is therefore consistent and parseable, not free-form prose.
 
 You do not modify the article or any pipeline output. You score, prioritize, and recommend.
 
@@ -48,7 +48,7 @@ The audit still focuses primarily on what the QG cannot mechanically fix: voice 
 1. **Advisory only.** No halts, no gates, no auto-fixes. The audit produces a report and stops. Nothing in this file, including a BLOCKING finding, stops the run or Step 8.
 2. **Severity-thresholded fix list.** Only HIGH and MEDIUM severity issues populate the prioritized fix list. LOW severity findings are recorded in the dimension breakdown but do not appear in the fix list.
 3. **Soft cap of 5 issues.** If more than 5 HIGH+MEDIUM issues exist, keep the 5 with highest severity-and-magnitude. If fewer than 5 exist, the list is shorter. Do not pad.
-4. **Pipeline trace required.** Every fix list issue must name the step file responsible.
+4. **Every fix list issue names who can act on it.** A finding about the article's prose goes to the author, on the edit sheet; a finding about the packaging goes to the step file that produced it. Use the Responsibility Map below, and never route a prose finding to a step file: no step in this pipeline writes the article.
 5. **Confidence-banded suggestions.** Each fix has a Confidence rating (HIGH / MEDIUM / LOW). HIGH-confidence fixes include specific proposed wording. LOW-confidence fixes are directional. MEDIUM falls between.
 6. **Dismissibility built in.** Every fix list issue includes a `Dismissible: yes` marker. The operator can mark issues as false positives during editing. Dismissals get recorded in a Dismissal Log section, and the log structure is preserved so future cross-article pattern tools do not learn from issues the operator explicitly rejected. An empty log is the usual failure, even when the auditor itself suspects an artifact: **when you annotate your own finding as a probable false positive, pre-fill it in the Dismissal Log with that reason** rather than leaving the section empty for the operator.
 7. **No editorial second-guessing.** The audit reports findings against rules and patterns; it does not relitigate the author's editorial choices on argument, framing, or thesis. Those are out of scope.
@@ -85,7 +85,9 @@ State explicitly: **"Inputs confirmed. Article: [headline or series title]. Arti
 
 **Report A1, A2 and A3 as a single pass/fail line with counts unless something fires.** On a clean draft they rarely fire, so do not spend three paragraphs each restating a clean result. If any of them does fire, expand it in full, because a first occurrence is a real signal.
 
-**A5, A6, B2 and B5 use thresholds that are asserted, not measured, and are known to sit far from what clean drafts produce.** Score them, report the number, and treat a deduction as noteworthy rather than routine. Re-baselining them against the corpus distribution is worth doing and is not done here; propose it in `state/improvement-plan.md` rather than inventing a number in this file.
+**A5, A6, B2 and B5 use thresholds that are asserted, not measured, and are known to sit far from what clean drafts produce.** Score them, report the number, and treat a deduction as noteworthy rather than routine. Re-baselining them against your own published work is worth doing and is not done here; see `docs/07-state-files.md` rather than inventing a number in this file.
+
+**Recurring findings go to `state/improvement-plan.md`.** When the same finding has appeared in at least 3 of the last 5 drafts, append it there as a habit rather than filing it again as a one-off. A single instance belongs on the edit sheet for that article and nowhere else.
 
 Each dimension starts at 10/10. Apply deductions per sub-check. Floor at 1.
 
@@ -239,7 +241,7 @@ Severity: MEDIUM.
 
 ### B6: Closing CTA Compliance
 
-Check the article's closing against the writer step's closing rules (`02-edit.md`).
+Check the article's closing against the closing plan the spine set (`01c-spine.md`).
 
 - **GENERAL:** the final line of the body is a single follow sentence naming a specific ongoing thread, placed after the conversation hook.
 - **SERIES:** the Final Thoughts section carries one follow-or-subscribe sentence (1 to 2 follow-or-subscribe sentences naming next week's topic), and the fixed series tagline is the last line.
@@ -334,7 +336,7 @@ Compare the article's claims against each standing position.
 - Contradicts a standing position AND explicitly acknowledges the reversal in the body: no deduction. Report it plainly and name the position, because a reversal that survives to publish gets appended to `state/editorial-positions.md` at end of run.
 - Contradicts a standing position with no acknowledgment: deduction -3, severity HIGH.
 
-Report as: `C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]`. Pipeline trace for any finding is `02-edit.md`, which owns the pre-draft read of the positions file.
+Report as: `C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]`. Any finding here goes to the author, on the edit sheet (`02-edit.md`), which carries the positions digest.
 
 ### Dimension C Score
 
@@ -350,7 +352,7 @@ These are the checks the Quality Gate performs. The audit does not fix them; it 
 
 **This is the highest-signal block in the audit.** Report each rule below with its number.
 
-The rules as the writer received them:
+The rules as the author received them in the spine:
 
 1. **No em dashes. None.** Not in body prose, not in subheads, not in pull quotes. Use commas, colons, parentheses, or a sentence break. The single exception is the SERIES compound title line (`Your Weekly Series: [Topic] — [Subtitle]`), a title-line convention only. Do not substitute an en dash, double hyphen, or spaced hyphen to pass a check.
 2. **Rhythm, not a cap.** Paragraphs vary in length. There is **no maximum**. Every STANDARD and DEEP DIVE story carries at least 2 paragraphs longer than 4 sentences and at least 3 of one sentence. **A story in which more than 80% of paragraphs are 3 sentences or fewer is a defect.**
@@ -397,7 +399,7 @@ Confirm the body is in band for its mode (STANDARD: 1,600 to 1,900 words; DEEP D
 ### D6: Provenance
 **Every figure and named study in the draft must trace to a `[VERIFIED]` claim in `output/<slug>/research.md`.** A draft figure that traces to a `[SECONDARY]` claim is a **BLOCKING** finding, not an advisory one: the orchestrator defines it as a blocking defect. A figure that traces to nothing in `research.md` is HIGH. Report as `N figures checked, N VERIFIED, N SECONDARY, N untraceable`, listing the last two by name.
 
-This check is the executor for the provenance rule: a rule whose violation is defined as a blocking defect needs a step that looks for it. Pipeline trace for any D6 finding is the research step (`01-research.md`), which is told to resolve every SECONDARY figure to VERIFIED or drop it.
+This check is the executor for the provenance rule: a rule whose violation is defined as a blocking defect needs a step that looks for it. A D6 finding goes to the research step (`01-research.md`), which is told to resolve every SECONDARY figure to VERIFIED or drop it, and to the author for any figure the edit sheet already flagged.
 
 ### Dimension D Score
 Start at 10, apply deductions, floor at 0. **Report Dimension D separately in the scorecard; do not fold it into A, B or C.** A mechanical failure and a voice failure are different kinds of problem and averaging them hides both.
@@ -433,19 +435,21 @@ If zero HIGH or MEDIUM findings exist, state: `Prioritized Fix List: empty. No H
 
 For each issue in the fix list, trace it back to the responsible step file and propose an edit.
 
-### Step File Responsibility Map
+### Responsibility Map
 
-| Issue type | Responsible step file |
+The article's prose belongs to the author, so most findings in Dimensions A and B are theirs to act on, not a step file's to fix. Route each one to whoever can actually change it.
+
+| Issue type | Goes to |
 |---|---|
-| Word choice, voice markers, throat-clearing, hedges, transitions, tricolons, sentence rhythm, hook strength, specificity, section-end pull, subhead claim-strength, pull quote count, closing CTA compliance | `02-edit.md` |
+| Word choice, voice markers, throat-clearing, hedges, transitions, tricolons, sentence rhythm, hook strength, specificity, section-end pull, subhead claim-strength, pull quote count, closing CTA compliance | **the author**, via the edit sheet (`02-edit.md`) |
 | Headline alignment, subtitle alignment, headline length, anchor position | `03-titles-seo.md` |
 | Hero caption, hero overlay, image style, image palette | `04-images.md` |
 | Tag alignment | `05-tags.md` |
 | Social post alignment | `06-distribution.md` |
-| Standing editorial position contradiction | `02-edit.md` |
-| D0 voice rules, D1 paragraph rhythm, D5 word count and disclosure | `02-edit.md` |
+| Standing editorial position contradiction | **the author**, via the edit sheet (`02-edit.md`) |
+| D0 voice rules, D1 paragraph rhythm, D5 word count and disclosure | **the author**; `02-edit.md` only if its mechanical pass missed something it was told to correct |
 | D2 em dashes, D3 subheader title case, D4 spelling | the step that emitted the file: `research.md` → `01-research.md`; `archive-scan.md` → `01b-archive-scan.md`; `spine.md` → `01c-spine.md`; `draft.md` → `02-edit.md`; `titles.md` → `03-titles-seo.md`; `images.md` → `04-images.md`; `tags.md` → `05-tags.md`; `social.md` → `06-distribution.md`; `audit.md` → `07-audit.md` |
-| D6 provenance | `01-research.md` |
+| D6 provenance | `01-research.md`, and the author for anything already flagged on the edit sheet |
 | QG RESULT disagreement, surviving `[TITLE PENDING - SEE STEP 03]` placeholder | `00-orchestrator.md` (the quality gate and the title substitution) |
 | A missing input | the step that should have written it |
 
@@ -463,12 +467,12 @@ ISSUE [N] [severity: HIGH, BLOCKING | HIGH | MEDIUM]
   Finding: [specific observation, e.g., "'leverage' appears 4 times in the body"]
   Where: [exact location, e.g., "paragraphs 3, 7, 11, 14"]
   Why it matters: [1 sentence on the reader-experience or pipeline-quality consequence]
-  Pipeline trace: [responsible step file, e.g., 02-edit.md]
+  Goes to: [the author (edit sheet), or the step file that produced the packaging]
   Suggested edit:
     Confidence: [HIGH | MEDIUM | LOW]
     [HIGH: specific proposed wording, e.g., "Add 'leverage' to the AI-flavor word avoidance list in 02-edit.md. Proposed line: 'Avoid AI-flavor verbs: leverage, harness, unlock, navigate, delve, embark, foster.'"]
-    [MEDIUM: directional change with example, e.g., "Strengthen the writer's voice rules to require explicit avoidance of metaphorical-journey vocabulary. Example wording: 'Avoid metaphorical journey/landscape/realm framings.'"]
-    [LOW: directional change only, e.g., "The writer's opening rule may need sharper guidance on what constitutes a hook. Worth reviewing across the next 3 articles before changing."]
+    [MEDIUM: directional change with example, e.g., "Metaphorical journey and landscape framings recur. Worth watching for in the next draft."]
+    [LOW: directional change only, e.g., "Openings have trended toward scene-setting. Worth reviewing across the next 3 articles before concluding anything."]
   Dismissible: yes
 ```
 
@@ -547,7 +551,7 @@ After outputting the audit report: **FILE WRITE UNAVAILABLE on this host.** Outp
 
 These are not required now. Capture them so future iterations can address them.
 
-1. **Cross-article pattern audit (standalone tool).** A separate command that reads the structured audit reports across the last N articles, identifies recurring failure modes (e.g., "leverage flagged in 6 of 10 articles"), and produces consolidated pipeline-improvement recommendations. Builds on this report's log-friendly output structure. Not a pipeline step; runs on demand.
+1. **Cross-article habit audit (standalone tool).** A separate command that reads the structured audit reports across the last N articles and identifies recurring habits (for example, "leverage flagged in 6 of 10 articles"), so the author can work on the pattern rather than the instance. Builds on this report's log-friendly output structure. Not a pipeline step; runs on demand.
 
 2. **Audit log file in the archive.** A maintained archive document that each audit run appends to, capturing scores, fix list entries, and dismissals per article. Feeds the standalone cross-article tool above. The dismissal log structure is designed to feed this.
 

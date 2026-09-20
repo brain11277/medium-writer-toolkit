@@ -6,7 +6,7 @@ Facts about the author's own corpus that change with every publish: which series
 
 | Concern | Step |
 |---|---|
-| **Read** | Production Step 1b (Archive Scan) and production Step 2 (Editor), wherever a step needs a coverage fact; discovery Step 2 (Archive Gap) for the same reason. |
+| **Read** | Production Step 1b (Archive Scan) and production Step 1c (Spine), wherever a step needs a coverage fact; discovery Step 2 (Archive Gap) for the same reason. |
 | **Write** | Operator maintained. No step writes this file; a run that finds a note here out of date says so in its output. |
 
 **Write discipline: operator maintained.** Only the operator edits this file, after publishing and whenever a run reports a stale note. Each note carries the date it was last confirmed.

@@ -13,7 +13,7 @@
 {% set series_on = profile.features.series and identity.series %}
 {% set lean = m.type_tokens() ~ " | either" %}
 {% set steps = derived.inventory.discovery | rejectattr("num", "equalto", "") | list %}
-{% set queue_manual = "read the resolved row's `Checked` date in `" ~ queue ~ "`. Then list every run folder under `" ~ profile.paths.output ~ "` (not `" ~ profile.paths.discovery_output ~ "`) that holds a `draft.md`: that is the committed set. Give each folder a date: the `Target slot` in the COMMITMENT block at the top of its `publish-checklist.md` when one is set, otherwise the date prefix of the folder name. A folder with a draft but no readable COMMITMENT block still counts as committed. The row's age clock is its days since `Checked`, stale past " ~ profile.empirical.queue_expiry_days.value ~ " days; its commitment clock is every committed folder dated later than `Checked`." %}
+{% set queue_manual = "read the resolved row's `Checked` date in `" ~ queue ~ "`. Then list every run folder under `" ~ profile.paths.output ~ "` (not `" ~ profile.paths.discovery_output ~ "`) that holds a `draft.md`, plus any that holds a spine and no draft: that is the committed set. Give each folder a date: the `Target slot` in the COMMITMENT block at the top of its `publish-checklist.md` when one is set, otherwise the date prefix of the folder name. A folder with a draft but no readable COMMITMENT block still counts as committed. The row's age clock is its days since `Checked`, stale past " ~ profile.empirical.queue_expiry_days.value ~ " days; its commitment clock is every committed folder dated later than `Checked`." %}
 {% set next_step = steps[1] if steps | length > 1 else none %}
 # Discovery Step 1: Input and Concreteness Pass
 

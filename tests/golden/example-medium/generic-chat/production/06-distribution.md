@@ -21,7 +21,7 @@ Then recommend EXACTLY ONE winner post per external platform.
 - FINAL version of the Medium article
 - Article Type: GENERAL or SERIES
 - Article Mode: STANDARD or DEEP DIVE
-- Publication: consumed from Step 2's inference. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. The inference may name an external target in the form `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: SERIES is Your Publication by definition.
+- Publication: consumed from Step 2's normalisation header. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. The inference may name an external target in the form `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: SERIES is Your Publication by definition.
 - Medium canonical URL (or `{MEDIUM_URL}` placeholder)
 - Medium friend link (or `{FRIEND_LINK}` placeholder)
 - Final 5 tags from the Tags prompt
@@ -33,7 +33,7 @@ Then recommend EXACTLY ONE winner post per external platform.
 ## Friend Link: Social Share URL (Use With One Placement Rule)
 Use `{FRIEND_LINK}` as the share URL for social posts promoting a paywalled article. For this publication's audience (practitioners in your field, many of whom are not members of the publishing platform), a readable first impression earns the follow, and the follower is the asset that compounds. That priority outweighs the small per-conversion bonus a paywall would capture.
 
-**Placement rule (non-negotiable):** Never instruct the writer to place a friend link at the TOP of the article body. A non-member who reads the whole piece free from a top-of-article friend link has no reason to convert, which forfeits the member-conversion bonus Medium pays. Friend links belong in social posts and near the END of companion pieces (e.g., the LinkedIn Newsletter Edition callout), never as a top-of-article free pass.
+**Placement rule (non-negotiable):** Never place a friend link at the TOP of the article body. A non-member who reads the whole piece free from a top-of-article friend link has no reason to convert, which forfeits the member-conversion bonus Medium pays. Friend links belong in social posts and near the END of companion pieces (e.g., the LinkedIn Newsletter Edition callout), never as a top-of-article free pass.
 
 **Canonical URL stays the SEO asset:** Search engines index the standard article URL, not friend links, and member reads via search draw from a dedicated slice of the Partner Program budget. Social link choice does not change this. Optimize the canonical URL for search; use friend links for social reach.
 
@@ -78,24 +78,24 @@ G) For SERIES: extract Series Name, Series Position, Series Masthead
 
 **Step 0E: Article Ending + Closing Check**
 
-**GENERAL articles:** The closing is fixed in the writer file. Step 2 emits it in a fixed order (reframing close, conversation hook, and follow line) and governs the ask. Do NOT generate or override it. Instead, verify:
+**GENERAL articles:** The closing is the author's, written in the fixed order the spine specifies (reframing close, conversation hook, and follow line). Do NOT generate or override it. Instead, verify:
 - [ ] Ending resolves the article's promise rather than summarizing it
 - [ ] Conversation hook present: one specific practitioner question, not "Thoughts?"
 - [ ] Follow line present as the final line of the body: one sentence, names a specific ongoing thread, not the bare "follow for more on [topic]" form and not "if you enjoyed this"
 - [ ] No clap ask, no share ask, no stacked asks, no external link inside the ask, no newsletter prose
 
-If an element is missing or generic, name it specifically and flag it for the writer. Do not reconstruct the closing here. The sole exception: an article that arrives with no ending at all is a Step 2 failure. Say so and halt rather than writing one.
+If an element is missing or generic, name it specifically and flag it for the author. Do not reconstruct the closing here. An article that arrives with no ending at all was already flagged as blocking by Step 2. Say so and halt rather than writing one.
 
-**Why this step verifies instead of writing.** A closing generated here only when the article lacked one never fires, because the writer always produces an ending; the ask lives in the writer step, where it is always written, and this step verifies it.
+**Why this step verifies instead of writing.** The closing belongs to the author, and nothing in this pipeline writes article prose. This step checks that the ending does what the spine asked of it, and reports when it does not.
 
-**SERIES articles:** The closing format is fixed in the writer file: "Final Thoughts" header, conversation hook, series CTA, series tagline. Do NOT generate or override this closing. Instead, verify:
+**SERIES articles:** The closing format is fixed by the spine: "Final Thoughts" header, conversation hook, series CTA, series tagline. Do NOT generate or override this closing. Instead, verify:
 - [ ] "Final Thoughts: [X]" header present
 - [ ] Conversation hook present (specific practitioner question)
 - [ ] Series CTA present: 1 to 2 follow-or-subscribe sentences naming next week's topic
 - [ ] No clap ask and no share ask anywhere in the closing
 - [ ] Fixed series tagline present as final line
 
-If any of these elements are missing, flag them specifically for the writer to add manually. Do not attempt to reconstruct the full closing, just name what's missing.
+If any of these elements are missing, flag them specifically for the author to add. Do not attempt to reconstruct the full closing, just name what is missing.
 
 ---
 
@@ -249,7 +249,7 @@ The YOUR_SECOND_PUBLICATION list is a starting placeholder pending the operator'
 - **US spelling**, with the carve-outs: a direct quotation keeps its source's spelling verbatim and proper nouns are never touched. This copy has no editor pass behind it: it is pasted into LinkedIn as written.
 - **No em dashes, anywhere in this file.** Not in the LinkedIn editions, not in the feed posts, not in the Bluesky, Mastodon, or Reddit copy, not in the rationale sections. This copy is pasted out exactly as written, with no editor pass behind it, so it is the surface where an em dash is most likely to reach a reader. The single exception is the SERIES compound title line (`Your Weekly Series: [Topic] — [Subtitle]`), a title-line convention only.
   **SHELL UNAVAILABLE on this host.** To count em dashes in the finished output/<slug>/social.md, perform the check by reading the text itself, and report the count with the method you used. The count must be zero except a SERIES compound title being quoted as a title.
-- **The remaining voice rules from the writer step apply**: paragraph rhythm rather than a cap, the antithesis ration (at most 1 per thousand words), at least 3 reader-directed questions, and no banned formulas.
+- **The remaining house voice rules apply**: paragraph rhythm rather than a cap, the antithesis ration (at most 1 per thousand words), at least 3 reader-directed questions, and no banned formulas.
 - **Report the counts.** Emit a `LINKEDIN STYLE CHECK` line per edition: subheads `N of M` title case, US spelling `N` forms found and fixed, em dashes `N` found and `N` fixed (target zero).
 
 ---
@@ -329,7 +329,7 @@ The first 150 characters of the Newsletter body must function as a coherent push
 
 1. **Hook** (1 to 2 short paragraphs). Different opening than the Medium version is allowed and often preferred. Preview-text optimized per rule above.
 2. **No fixed disclosure line.** The operator's disclosure setting (`situational`) retires it. Do not insert one here either; it is the same cue as on the Medium story.
-3. **Series orienting sentence** (same convention as the Medium SERIES writer step requires). Adapt phrasing if the LinkedIn opening reorders relative to Medium.
+3. **Series orienting sentence** (same convention the spine sets for a Medium SERIES piece). Adapt phrasing if the LinkedIn opening reorders relative to Medium.
 4. **The single takeaway, developed to resolution.** Name the one idea, then take it all the way down: what it is, why the common handling of it fails, what it costs in practice. Use bolded standalone title-case lines as subheaders (the LinkedIn Newsletter Edition editor has no markdown H2) that scan well in the LinkedIn reader. **Rhythm, not a cap.** Paragraphs vary in length. There is **no maximum**. Every STANDARD and DEEP DIVE story carries at least 2 paragraphs longer than 4 sentences and at least 3 of one sentence. **A story in which more than 80% of paragraphs are 3 sentences or fewer is a defect.** Do NOT carry the Medium article's full argument arc. One idea, fully resolved, beats three ideas thinly sketched.
 5. **The practical "so what."** The subscriber must be able to close the newsletter and do something differently on Monday without ever opening Medium. This is the beat that makes the edition a standalone value unit rather than a teaser. One application, made concrete.
 6. **Closing question for the comments.** This is the key craft difference from the Medium edition. LinkedIn weights comment engagement heavily, so the closing must explicitly invite practitioner discussion. Specific question, not "Thoughts?" The question MUST be different from the Medium "Final Thoughts" conversation hook so cross-platform readers see two distinct invitations to engage.

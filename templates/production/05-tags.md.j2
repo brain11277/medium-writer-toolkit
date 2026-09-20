@@ -21,7 +21,7 @@
 {% set st = m.type_token("SERIES") if series_on else "" %}
 {% set titles_on = "03" in profile.pipeline.production %}
 {% set parallel = "03" in profile.pipeline.parallel_steps and "05" in profile.pipeline.parallel_steps %}
-{% set writer_on = "02" in profile.pipeline.production %}
+{% set edit_on = "02" in profile.pipeline.production %}
 {% set count = pt.count %}
 {% set n0 = pt.niche_slots[0] %}
 {% set series_pub = [] %}
@@ -68,7 +68,7 @@ Review the final article and select the **{{ count }} most effective {{ P }} tag
 ## Inputs
 - FINAL article text (required)
 - Article Type: {{ m.type_tokens(" or ") }}
-- Publication: {% if writer_on %}consumed from {{ step("02") }}'s inference. Not a run input and never queried. If {{ step("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} The inference may name an external target in the form `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ st }} run needs no inference: {{ st }} is {{ series_pub[0].name }} by definition.{% endif +%}
+- Publication: {% if edit_on %}consumed from {{ step("02") }}'s normalisation header. Not a run input and never queried. If {{ step("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} The inference may name an external target in the form `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ st }} run needs no inference: {{ st }} is {{ series_pub[0].name }} by definition.{% endif +%}
 {% if titles_on and parallel %}
 - **Do not wait for {{ step("03") }} and do not read `titles.md`.** Derive the working keyphrase from the final article text and say so in the output: `Keyphrase: self-derived from article text`. Steps {{ profile.pipeline.parallel_steps | map("int") | map("string") | list | oxford("and") }} are dispatched together off the same final article text and consume nothing from each other.
   - A conditional read of another parallel step's output is still a reason to wait, and it serializes steps that have no real dependency. A soft read is still a read.

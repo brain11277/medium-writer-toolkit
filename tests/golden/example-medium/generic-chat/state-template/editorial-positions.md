@@ -6,7 +6,7 @@ Standing editorial calls, original frameworks and operational learnings: the fil
 
 | Concern | Step |
 |---|---|
-| **Read** | Production Step 2 (Editor) performs the single read, before drafting, and carries forward a digest of the positions relevant to the article. Production Step 7 (Audit) scores the draft against every standing position from that digest and does not re-read this file. |
+| **Read** | Production Step 1c (Spine) performs the single read, so the author knows before writing which positions the piece touches, and carries a digest into the spine. Production Step 2 (Editor) finalises that digest against the finished draft. Production Step 7 (Audit) scores the draft against every standing position from that digest and does not re-read this file. |
 | **Write** | The production orchestrator's end-of-run state writes, when the finished piece establishes a new standing position or explicitly reverses an existing one. |
 
 **Write discipline: append only.** New positions are appended at the end of the file at the end of a run, in the entry format below. An existing entry is never edited or deleted: a reversal is a new entry that names what it reverses. Every append is keyed on the run's date and slug, so a resumed run never appends twice.

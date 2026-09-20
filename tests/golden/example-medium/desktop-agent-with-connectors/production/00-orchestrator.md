@@ -485,6 +485,7 @@ Then resume with exactly:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
+**Claim the ground before you stop.** If this run's topic was resolved from `state/topic-queue.md`, flip that row's `Status` from `OPEN` to **`COMMITTED`** now, recording the slug in its `Notes`. The topic is spent for sourcing the moment the author starts writing, not when they finish, and a discovery run between the two must not offer it again. Do not delete the row and do not renumber.
 **The run has ended for now, and ended legitimately.** `AWAITING_DRAFT` means the topic is reserved and the piece is waiting on its author. Do not produce a COMMITMENT block, do not write the publish checklist, and do not run any later step.
 
 **Never fill the gap yourself.** Not a full draft, not an opening paragraph, not an example of what the piece could look like. If the author asks you to write it, the answer is that this pipeline does not do that, and the reason is on the first page of the spine.
@@ -706,7 +707,7 @@ The step file defines its own internal structure (inputs, destination folder, do
 
 **Standing positions are read once, at Step 1c.** Step 1c performs the single read of `state/editorial-positions.md` so the author knows before writing which positions the piece touches, and Step 2 finalises the digest against the finished draft. This mirrors the way Step 4 carries the rotation axes forward. Step 7 consumes that digest and does not re-read the file, which grows large.
 
-**Second**, if the run's topic was resolved from `state/topic-queue.md`, flip that row's `Status` from `OPEN` to **`COMMITTED`**, recording the slug in the row's `Notes`. **Not `PUBLISHED`.** A production run produces a draft, not a published article: `PUBLISHED` is set by the promote step, after the piece is live and has a Medium article ID. Flipping a drafted-but-unpublished row to `PUBLISHED` makes the queue assert something false. Do not delete the row and do not renumber. If the topic was typed directly, the queue is untouched; a production run never appends to it.
+**Second**, if the run's topic was resolved from `state/topic-queue.md` and its row is still `OPEN`, flip it to **`COMMITTED`**, recording the slug in the row's `Notes`. A run that passed through the Human Draft Gate already did this; leave the row alone in that case rather than writing it twice. **Not `PUBLISHED`.** A production run produces a draft, not a published article: `PUBLISHED` is set by the promote step, after the piece is live and has a Medium article ID. Flipping a drafted-but-unpublished row to `PUBLISHED` makes the queue assert something false. Do not delete the row and do not renumber. If the topic was typed directly, the queue is untouched; a production run never appends to it.
 
 **Third**, append one row to the `## Scheduled, not yet published` table in `state/published-index.md`, using that table's existing schema `| Scheduled | Title | Publication |`:
 

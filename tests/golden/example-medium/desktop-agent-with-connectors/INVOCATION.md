@@ -6,13 +6,23 @@ exact phrase counts.
 
 Pipeline: `example-medium`, rendered for `desktop-agent-with-connectors`.
 
-## Production: write one article
+## Production: research, write, polish
+
+A production run has two halves and **you write the article in between**.
 
 Start a run (the orchestrator is `pipeline/production/00-orchestrator.md`):
 
 ```
 Run the Medium pipeline on: [your topic]
 ```
+
+The run researches the topic, checks it against your archive, writes a spine, and stops with a pause block. Write your draft from the spine, save it as `draft.md` in the run folder, then continue with:
+
+```
+Resume pipeline from Step 2 in output/YYYY-MM-DD-[slug]/
+```
+
+The second half edits what you wrote and produces the title, images, tags, social copy, audit and archive document.
 
 A SERIES installment:
 

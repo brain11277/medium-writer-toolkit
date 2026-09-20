@@ -27,7 +27,7 @@ Review the final article and select the **5 most effective Medium tags** to maxi
 ## Inputs
 - FINAL article text (required)
 - Article Type: GENERAL or SERIES
-- Publication: consumed from Step 2's inference. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. The inference may name an external target in the form `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: SERIES is Your Publication by definition.
+- Publication: consumed from Step 2's normalisation header. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. The inference may name an external target in the form `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: SERIES is Your Publication by definition.
 - **Do not wait for Step 3 and do not read `titles.md`.** Derive the working keyphrase from the final article text and say so in the output: `Keyphrase: self-derived from article text`. Steps 3, 4, and 5 are dispatched together off the same final article text and consume nothing from each other.
   - A conditional read of another parallel step's output is still a reason to wait, and it serializes steps that have no real dependency. A soft read is still a read.
   - On a **standalone or resumed** run where Step 3 has genuinely already finished, reading `titles.md` is fine and is not waiting. The rule is about the parallel dispatch, not about ignoring work that exists.

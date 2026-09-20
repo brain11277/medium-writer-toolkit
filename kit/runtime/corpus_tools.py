@@ -131,6 +131,9 @@ def load_config(path):
     com = cfg.get("commitment", {})
     c["CHECKLIST"] = com.get("file", "publish-checklist.md")
     c["DRAFT"] = com.get("draft_file", "draft.md")
+    # A folder holding only a spine is a run waiting on its author: committed ground with
+    # nothing written yet. Empty when the pipeline has no spine step.
+    c["SPINE"] = com.get("spine_file", "") or None
     c["COMMIT_MARKER"] = com.get("marker", "COMMITMENT")
     c["COMMIT_FIELDS"] = com.get("fields", {"Slug": "slug", "Article Type": "type", "Publication": "pub",
                                             "Lifecycle": "lifecycle", "Target slot": "slot", "Article ID": "id"})
@@ -500,7 +503,8 @@ def commitment_blocks():
             continue
         rec = {"folder": folder.name, "slug": folder.name, "type": UNKNOWN,
                "pub": UNKNOWN, "lifecycle": UNKNOWN, "slot": C["UNASSIGNED"],
-               "id": C["NO_ID"], "has_draft": (folder / C["DRAFT"]).exists(), "parsed": False}
+               "id": C["NO_ID"], "has_draft": (folder / C["DRAFT"]).exists(),
+               "has_spine": bool(C["SPINE"]) and (folder / C["SPINE"]).exists(), "parsed": False}
         chk = folder / C["CHECKLIST"]
         if chk.exists():
             txt = chk.read_text(encoding="utf-8", errors="ignore")
@@ -526,10 +530,11 @@ def check_committed():
 
     print("  %-46s %-16s %-12s %-12s %s" % ("SLUG", "TYPE", "LIFECYCLE", "SLOT", "ID"))
     for r in rows:
-        if not r["has_draft"]:
+        if not (r["has_draft"] or r["has_spine"]):
             continue
+        life = r["lifecycle"] if r["has_draft"] else "AWAITING_DRAFT"
         print("  %-46s %-16s %-12s %-12s %s" % (r["slug"][:46], r["type"][:16],
-              r["lifecycle"][:12], r["slot"][:12], r["id"]))
+              life[:12], r["slot"][:12], r["id"]))
 
         if not r["parsed"]:
             # A folder with no parseable COMMITMENT block is not a defect. Never guess
@@ -560,10 +565,16 @@ def check_committed():
             errors.append("slot %s claimed by %d folders: %s" % (slot, len(who), ", ".join(who)))
 
     drafted = [r for r in rows if r["has_draft"]]
+    awaiting = [r for r in rows if r["has_spine"] and not r["has_draft"]]
     unparsed = [r for r in drafted if not r["parsed"]]
     print("\n  %d run folders with a draft, all counted as committed ground. "
           "%d carry a COMMITMENT block, %d predate it."
           % (len(drafted), len(drafted) - len(unparsed), len(unparsed)))
+    if awaiting:
+        print("  %d folder(s) hold a spine and no draft: committed ground, awaiting the author."
+              % len(awaiting))
+        for r in awaiting:
+            print("    %s" % r["slug"])
     if notes:
         print("  %d folder(s) predate the COMMITMENT block. They are counted as committed;"
               % len(notes))

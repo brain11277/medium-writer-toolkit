@@ -437,6 +437,6 @@ There is no "Current standings" section in `state/rotation-log.md`. Do not creat
 
 Never delete or rewrite prior rows; insert only. If the insert does not happen, the run is defective.
 
-**Filling the `Pub` column.** Publication: consumed from Step 2 (Writer)'s inference. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. When the inference routed the article to an external target, record it in the EXTERNAL form, `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: Your Weekly Series is Your Publication by definition, so `Pub` is `YOUR_PUBLICATION`.
+**Filling the `Pub` column.** Publication: consumed from Step 2's normalisation header. Not a run input and never queried. If Step 2's inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so. When the inference routed the article to an external target, record it in the EXTERNAL form, `external:<slug> (fallback <home-pub>)`. A SERIES run needs no inference: Your Weekly Series is Your Publication by definition, so `Pub` is `YOUR_PUBLICATION`.
 
 For a P8 run, the saturated accent chosen must be recorded in the Notes column, since P8 has no fixed third color.

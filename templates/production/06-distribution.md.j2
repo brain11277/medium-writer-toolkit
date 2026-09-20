@@ -27,7 +27,7 @@
 {% set tags_on = "05" in profile.pipeline.production and pf.tags %}
 {% set titles_on = "03" in profile.pipeline.production %}
 {% set images_on = "04" in profile.pipeline.production %}
-{% set writer_on = "02" in profile.pipeline.production %}
+{% set edit_on = "02" in profile.pipeline.production %}
 {% set cp_on = pf.curation_program %}
 {% set share_on = pf.share_token %}
 {% set fl = platform.terminology.share_token if share_on else "" %}
@@ -104,7 +104,7 @@ Then recommend EXACTLY ONE winner post per external platform.
 - FINAL version of the {{ P }} article
 - Article Type: {{ m.type_tokens(" or ") }}
 - Article Mode: {{ m.mode_tokens(" or ") }}
-- Publication: {% if writer_on %}consumed from {{ step("02") }}'s inference. Not a run input and never queried. If {{ step("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} The inference may name an external target in the form `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ ST }} run needs no inference: {{ ST }} is {{ series_pub[0].name }} by definition.{% endif +%}
+- Publication: {% if edit_on %}consumed from {{ step("02") }}'s normalisation header. Not a run input and never queried. If {{ step("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} The inference may name an external target in the form `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ ST }} run needs no inference: {{ ST }} is {{ series_pub[0].name }} by definition.{% endif +%}
 - {{ P }} canonical URL (or `{{ url_ph }}` placeholder)
 {% if share_on %}
 - {{ P }} {{ fl }} (or `{{ fl_ph }}` placeholder)
@@ -128,7 +128,7 @@ Use `{{ fl_ph }}` as the share URL for social posts promoting a paywalled articl
 {% endif %}
 {% if pd.share_token_never_at_top is defined and pd.share_token_never_at_top %}
 
-**Placement rule (non-negotiable):** Never instruct the writer to place a {{ fl }} at the TOP of the article body. A non-member who reads the whole piece free from a top-of-article {{ fl }} has no reason to convert{% if pd.member_conversion_bonus_on_paywall is defined and pd.member_conversion_bonus_on_paywall %}, which forfeits the member-conversion bonus {{ P }} pays{% endif %}. {{ fl | capitalize }}s belong in social posts and near the END of companion pieces{% if ns_ %} (e.g., the {{ ns_.label }} callout){% endif %}, never as a top-of-article free pass.
+**Placement rule (non-negotiable):** Never place a {{ fl }} at the TOP of the article body. A non-member who reads the whole piece free from a top-of-article {{ fl }} has no reason to convert{% if pd.member_conversion_bonus_on_paywall is defined and pd.member_conversion_bonus_on_paywall %}, which forfeits the member-conversion bonus {{ P }} pays{% endif %}. {{ fl | capitalize }}s belong in social posts and near the END of companion pieces{% if ns_ %} (e.g., the {{ ns_.label }} callout){% endif %}, never as a top-of-article free pass.
 {% endif %}
 {% if pd.search_indexes is defined and pd.search_indexes == "canonical_url" %}
 
@@ -195,25 +195,25 @@ G) For {{ ST }}: extract Series Name, Series Position, Series Masthead
 
 **Step 0E: Article Ending + Closing Check**
 
-**{{ GT }} articles:** The closing is fixed in the writer file. {{ step("02") }} emits it in a fixed order ({{ profile.closing.general | oxford("and") }}) and governs the ask. Do NOT generate or override it. Instead, verify:
+**{{ GT }} articles:** The closing is the author's, written in the fixed order the spine specifies ({{ profile.closing.general | oxford("and") }}). Do NOT generate or override it. Instead, verify:
 - [ ] Ending resolves the article's promise rather than summarizing it
 - [ ] Conversation hook present: one specific practitioner question, not "Thoughts?"
 - [ ] Follow line present as the final line of the body: one sentence, names a specific ongoing thread, not the bare "follow for more on [topic]" form and not "if you enjoyed this"
 - [ ] {{ no_reaction }}, no stacked asks, no external link inside the ask, no newsletter prose
 
-If an element is missing or generic, name it specifically and flag it for the writer. Do not reconstruct the closing here. The sole exception: an article that arrives with no ending at all is a {{ step("02") }} failure. Say so and halt rather than writing one.
+If an element is missing or generic, name it specifically and flag it for the author. Do not reconstruct the closing here. An article that arrives with no ending at all was already flagged as blocking by {{ step("02") }}. Say so and halt rather than writing one.
 
-**Why this step verifies instead of writing.** A closing generated here only when the article lacked one never fires, because the writer always produces an ending; the ask lives in the writer step, where it is always written, and this step verifies it.
+**Why this step verifies instead of writing.** The closing belongs to the author, and nothing in this pipeline writes article prose. This step checks that the ending does what the spine asked of it, and reports when it does not.
 {% if series_on %}
 
-**{{ ST }} articles:** The closing format is fixed in the writer file: "{{ closing_header }}" header, conversation hook, series CTA, series tagline. Do NOT generate or override this closing. Instead, verify:
+**{{ ST }} articles:** The closing format is fixed by the spine: "{{ closing_header }}" header, conversation hook, series CTA, series tagline. Do NOT generate or override this closing. Instead, verify:
 - [ ] "{{ closing_header }}: [X]" header present
 - [ ] Conversation hook present (specific practitioner question)
 - [ ] Series CTA present: {{ profile.closing.series }}
 - [ ] {{ no_reaction | replace(", no share ask", " and no share ask") }} anywhere in the closing
 - [ ] Fixed series tagline present as final line
 
-If any of these elements are missing, flag them specifically for the writer to add manually. Do not attempt to reconstruct the full closing, just name what's missing.
+If any of these elements are missing, flag them specifically for the author to add. Do not attempt to reconstruct the full closing, just name what is missing.
 {% endif %}
 
 ---
@@ -408,7 +408,7 @@ The {{ p.token }} list is a starting placeholder pending the operator's own comm
 {% else %}
   {{ fb.shell("count em dashes in the finished " ~ m.run_file("social.md")) }} The count must be zero{% if series_on %} except a {{ ST }} compound title being quoted as a title{% endif %}.
 {% endif %}
-- **The remaining voice rules from the writer step apply**: {% if profile.voice.paragraphs.mode == "rhythm" %}paragraph rhythm rather than a cap{% else %}the {{ profile.voice.paragraphs.cap_sentences }}-sentence paragraph cap{% endif %}, the antithesis ration (at most {{ profile.voice.antithesis_max_per_1000 }} per thousand words), at least {{ profile.voice.reader_questions_min }} reader-directed questions, and no banned formulas.
+- **The remaining house voice rules apply**: {% if profile.voice.paragraphs.mode == "rhythm" %}paragraph rhythm rather than a cap{% else %}the {{ profile.voice.paragraphs.cap_sentences }}-sentence paragraph cap{% endif %}, the antithesis ration (at most {{ profile.voice.antithesis_max_per_1000 }} per thousand words), at least {{ profile.voice.reader_questions_min }} reader-directed questions, and no banned formulas.
 - **Report the counts.** Emit a `{{ lf.display_name | upper }} STYLE CHECK` line per edition: subheads `N of M` title case, {{ profile.voice.locale.spelling }} spelling `N` forms found and fixed, em dashes `N` found and `N` fixed (target zero).
 {% endif %}
 {% if gs %}
@@ -511,7 +511,7 @@ The first {{ ns_.preview_chars }} characters of the Newsletter body must functio
 {% else %}
 2. **No fixed disclosure line.** The operator's disclosure setting (`{{ profile.disclosure.mode }}`) retires it. Do not insert one here either; it is the same cue as on the {{ P }} story.
 {% endif %}
-3. **Series orienting sentence** (same convention as the {{ P }} {{ ST }} writer step requires). Adapt phrasing if the {{ lf.display_name }} opening reorders relative to {{ P }}.
+3. **Series orienting sentence** (same convention the spine sets for a {{ P }} {{ ST }} piece). Adapt phrasing if the {{ lf.display_name }} opening reorders relative to {{ P }}.
 4. **The single takeaway, developed to resolution.** Name the one idea, then take it all the way down: what it is, why the common handling of it fails, what it costs in practice. {% if ns_.subheads == "bold_line" %}Use bolded standalone title-case lines as subheaders (the {{ ns_.label }} editor has no markdown H2) that scan well in the {{ lf.display_name }} reader.{% else %}Use H2 subheaders that scan well in the {{ lf.display_name }} reader.{% endif %} {{ v.paragraph_rule() }} Do NOT carry the {{ P }} article's full argument arc. One idea, fully resolved, beats three ideas thinly sketched.
 5. **The practical "so what."** The subscriber must be able to close the newsletter and do something differently on Monday without ever opening {{ P }}. This is the beat that makes the edition a standalone value unit rather than a teaser. One application, made concrete.
 6. **Closing question for the comments.** This is the key craft difference from the {{ P }} edition. {% if lf.post.comment_weighting is defined and lf.post.comment_weighting %}{{ lf.display_name }} weights comment engagement heavily, so the closing{% else %}The closing{% endif %} must explicitly invite practitioner discussion. Specific question, not "Thoughts?" The question MUST be different from the {{ P }} "{{ closing_header }}" conversation hook so cross-platform readers see two distinct invitations to engage.

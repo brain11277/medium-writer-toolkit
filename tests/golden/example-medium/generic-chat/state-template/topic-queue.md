@@ -7,7 +7,7 @@ Every topic that has been considered, and what became of it. Add one anytime; pu
 | Concern | Step |
 |---|---|
 | **Read** | Discovery Step 1 (Input), to resolve a numeric reference such as "topic 7". Discovery Step 2 (Archive Gap), so sourcing does not re-surface a parked topic. The production orchestrator, to resolve a numeric reference at run start. |
-| **Write** | Discovery Step 6 (Kickoff) appends a new `OPEN` row for any PIVOT with a deferral or any SKIP worth revisiting. The operator appends by hand anytime. At the end of a production run, the row that seeded the run moves from `OPEN` to `COMMITTED`, with the run's slug in its note. The promote step moves it to `PUBLISHED` once the article is live. |
+| **Write** | Discovery Step 6 (Kickoff) appends a new `OPEN` row for any PIVOT with a deferral or any SKIP worth revisiting. The operator appends by hand anytime. When a production run reaches the human draft gate, the row that seeded it moves from `OPEN` to `COMMITTED`, with the run's slug in its note. The ground is claimed at that moment, not when the draft is finished, because the topic is spent for sourcing as soon as the author starts writing it. The promote step moves it to `PUBLISHED` once the article is live. |
 
 **Write discipline: append; advance in place; never renumber.** Rows are appended. `Status` and `Checked` are advanced in place on an existing row. A row is never deleted and `#` is never reused or renumbered: the queue is a record, not only a to-do list, so a later run can see that ground was already covered and by what.
 
@@ -24,12 +24,12 @@ Name it by number in the invocation, for example "topic 7". The number resolves 
 | Status | Meaning | Set when |
 |---|---|---|
 | `OPEN` | Available to pull. | On creation. |
-| `COMMITTED` | A production run has produced a draft for this topic. The ground is spent for sourcing, but no article exists yet. | End of a production run. |
+| `COMMITTED` | A production run has claimed this topic: either a spine is written and the author is drafting, or a draft exists. The ground is spent for sourcing, but no article exists yet. | The human draft gate, and again at the end of a production run. |
 | `PUBLISHED` | An article covering this exists and has an article ID, whether the pipeline wrote it or it predates the queue. | The promote step, after publication. |
 | `RETIRED` | Displaced or saturated: somebody else took the ground. Do not return it to `OPEN` without an explicit override. | On evidence of displacement. |
 | `DROPPED` | Decided against on the merits. | On a merits decision. |
 
-`COMMITTED`, `PUBLISHED` and `RETIRED` are all closed for sourcing. `COMMITTED` exists so the status never claims more than is true: a drafted but unpublished piece is committed, not published.
+`COMMITTED`, `PUBLISHED` and `RETIRED` are all closed for sourcing. `COMMITTED` exists so the status never claims more than is true: a piece being written, or drafted and unpublished, is committed, not published.
 
 ## Staleness
 

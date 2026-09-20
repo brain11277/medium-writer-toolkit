@@ -10,7 +10,7 @@ Facts about the author's own corpus that change with every publish: which series
 
 | Concern | Step |
 |---|---|
-| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }} and {% endif %}{% if "02" in profile.pipeline.production %}{{ sm.step("production", "02") }}{% else %}the production run{% endif %}, wherever a step needs a coverage fact{% if "2" in profile.pipeline.discovery %}; {{ sm.step("discovery", "2") }} for the same reason{% endif %}. |
+| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }} and {% endif %}{% if "01c" in profile.pipeline.production %}{{ sm.step("production", "01c") }}{% elif "02" in profile.pipeline.production %}{{ sm.step("production", "02") }}{% else %}the production run{% endif %}, wherever a step needs a coverage fact{% if "2" in profile.pipeline.discovery %}; {{ sm.step("discovery", "2") }} for the same reason{% endif %}. |
 | **Write** | Operator maintained. No step writes this file; a run that finds a note here out of date says so in its output. |
 
 {{ sm.discipline("operator maintained", "Only the operator edits this file, after publishing and whenever a run reports a stale note. Each note carries the date it was last confirmed.") }}

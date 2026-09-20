@@ -274,7 +274,7 @@ Report what was parked in the Step 6 output: `Parked to topic queue: #N [topic]`
 
 **Do not change the Status of a queue row on a WRITE verdict.** The production pipeline halts on a topic number whose Status is not `OPEN`, so flipping the row would make the topic unrunnable: the production run the kickoff script exists to start would refuse to run. It would also assert that an article exists when nothing has been written.
 
-The lifecycle belongs to production, not to Discovery. `OPEN` to `COMMITTED` happens at the end of a production run, when a draft exists; `COMMITTED` to `PUBLISHED` happens at the promote step, when the article has an ID. Discovery's only write to an existing row is to advance its `Checked` date to the run date, because this run did re-run the displacement and saturation checks.
+The lifecycle belongs to production, not to Discovery. `OPEN` to `COMMITTED` happens when a production run reaches its human draft gate, because the topic is spent for sourcing as soon as the author starts writing; `COMMITTED` to `PUBLISHED` happens at the promote step, when the article has an ID. Discovery's only write to an existing row is to advance its `Checked` date to the run date, because this run did re-run the displacement and saturation checks.
 {% if host.capabilities.state_edit_in_place %}
 Edit that one cell in place and leave every other cell and row untouched.
 {% else %}

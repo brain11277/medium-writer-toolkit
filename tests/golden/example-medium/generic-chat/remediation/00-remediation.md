@@ -16,7 +16,7 @@ The article's argument, structure, facts, and voice are fixed. They were publish
 |---|---|---|
 | Step 1: Research | **Excluded** | The article's facts are already published. No new facts may be introduced. |
 | Step 1b: Archive Scan | **Excluded** | Duplicate-slant detection is moot; the article is already in the archive by definition. |
-| Step 2: Writer | **Excluded (structural)** | This pipeline never rewrites. See the constraint above. |
+| Step 2: Editor | **Replaced by R2 below** | R2 is the same edit-sheet format applied to a published article. |
 | **Step R1: Archive Lookup** | **Required, runs first** | Resolves whether and how the article exists in the archive. |
 | **Step R2: Body Edit Sheet** | **Required** | Replaces Step 2. Produces surgical, executable edits only. |
 | Step 3: Titles & SEO | **Runs in full** | `pipeline/production/03-titles-seo.md`, with the modifications in Step R3. |
@@ -44,7 +44,7 @@ This host cannot read files. When a step below needs one of those files, ask the
 - `your-second-publication` → YOUR_SECOND_PUBLICATION
 - any other publication slug → an external publication, recorded as `external:<publication-slug>`
 
-If the URL does not reveal the publication (the short form `https://medium.com/p/<article-id>` does not), infer it from the article text against each publication's scope, using the writer step's heuristic (`pipeline/production/02-edit.md`).
+If the URL does not reveal the publication (the short form `https://medium.com/p/<article-id>` does not), infer it from the article text against each publication's scope, using the same heuristic as `pipeline/production/02-edit.md`.
 Either way, state which method was used and record it in Flagged Items. Never ask. This matters because Step R5 runs the tags step in full and Step R6 runs the social step in full, and both are publication-routed.
 
 **Optional:**
@@ -162,7 +162,7 @@ Output folder: output/YYYY-MM-DD-<slug>-remediation/
 
 ## STEP R2: BODY EDIT SHEET
 
-Replaces the Writer step. Output a numbered edit list. Every item must be executable in the Medium editor without re-reasoning any paragraph.
+Replaces Step 2 for an already-published article. Output a numbered edit list. Every item must be executable in the Medium editor without re-reasoning any paragraph.
 
 Check these categories in order. Omit any category with nothing to report rather than padding with filler.
 

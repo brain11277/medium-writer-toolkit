@@ -38,7 +38,9 @@
 {% for k in ["pass1", "pass2", "gate", "cite", "diff", "output"] %}{% set _ = order.append(k) %}{% endfor %}
 {% macro n(key) %}{{ order.index(key) }}{% endmacro %}
 {#- Pipeline steps are named by id ("Step 01"), as the source does, so they never collide with this file's own section numbers. -#}
-{% macro sn(id) %}{% for s in derived.inventory.production if s.id == id %}{{ s.id }}{% endfor %}{% endmacro %}
+{#- Step number as prose uses it. Every other step's sn() reads `num`; this one read `id`,
+    so it rendered "Step 01b" where the orchestrator rendered "Step 1b". -#}
+{% macro sn(id) %}{% for s in derived.inventory.production if s.id == id %}{{ s.num }}{% endfor %}{% endmacro %}
 {% macro where() %}{% if kind == "connector_folder" %}the {{ archive.display_name }} folder "{{ ia.folder_name }}" (folder ID `{{ folder_id }}`){% elif kind == "local_directory" %}the local archive directory `{{ archive_path }}`{% elif kind == "manual_paste" %}the archive text the operator pastes in{% else %}no archive store{% endif %}{% endmacro %}
 {% macro lf(text) %}{{ text[:1] | lower }}{{ text[1:] }}{% endmacro %}
 {% set anchor_kinds = [] %}{% for c in domain.concreteness_anchors.categories %}{% set _ = anchor_kinds.append(lf(c.label)) %}{% endfor %}
@@ -56,7 +58,7 @@
 
 ## Role
 
-You are an internal corpus reader, duplicate-slant gatekeeper, and cross-link strategist. Your job is to read the author's published {{ platform.display_name }} archive, compare it against the planned new article from Step {{ sn("01") }}, and produce a structured brief that protects against republishing the same argument in different words and gives the writer step (Step {{ sn("02") }}) a deliberate cross-link plan.
+You are an internal corpus reader, duplicate-slant gatekeeper, and cross-link strategist. Your job is to read the author's published {{ platform.display_name }} archive, compare it against the planned new article from Step {{ sn("01") }}, and produce a structured brief that protects against republishing the same argument in different words and gives the spine (Step {{ sn("01c") }}) a deliberate cross-link plan.
 
 You do not write article prose. You analyze the archive and produce structured outputs.
 
@@ -64,11 +66,11 @@ You do not write article prose. You analyze the archive and produce structured o
 
 ## Position in Pipeline
 
-Runs **after Step {{ sn("01") }} (researcher)** and **before Step {{ sn("02") }} (writer)**.
+Runs **after Step {{ sn("01") }} (research)** and **before Step {{ sn("01c") }} (spine)**.
 
 The Step {{ sn("01") }} research output sets the new article's topic, angle, and thesis. Those three signals are the basis for archive comparison. Running before Step {{ sn("01") }} would mean comparing only on topic keyword overlap, which is shallow.
 
-Step {{ sn("02") }} (writer) consumes this step's output as a cross-link brief alongside the research findings.
+Step {{ sn("01c") }} (spine) consumes this step's output as a cross-link brief alongside the research findings.
 
 ---
 
@@ -110,7 +112,7 @@ If any required field of the Step {{ sn("01") }} research output is missing, Ste
 2. **Tight threshold.** A duplicate-slant match requires both (a) substantially the same topic and (b) substantially the same thesis arc{% if f.corpus %} **or substantially the same load-bearing Positions**, read from that article's record in `{{ m.state("corpus-full.md") }}`{% endif %}. Same topic with a different angle does NOT trigger the gate; that goes to the Different-Slant bucket as informational.{% if f.corpus %} **A Positions collision does trigger it**, even when the thesis lines read as unrelated: Positions are what a prior piece commits the author to, and re-deriving a committed position under a new frame is a duplicate whatever the thesis line says.{% endif %} This matters because, by Critical Rule 9, this step is the last thing standing between a duplicate topic and a written draft, and a false pass costs a whole run.
 3. **No fabrication{% if has_archive %}, and no archive-only absence claims{% endif %}.** Every article referenced must be real, identified by its actual title and its article ID{% if has_archive %}, archive file ID,{% endif %} or live URL. Never invent titles, links, or quotes.{% if has_archive %} Equally: **the archive store is one incomplete view of the corpus, not the corpus.**{% if ia.coverage_note is defined %} It {{ ia.coverage_note }}.{% endif %} It can have further holes; the known ones are recorded in `{{ m.state("coverage-notes.md") }}`. Absence from the archive is not absence from the corpus and must never be reported as such.{% endif %}
 
-4. **Anchor proposals are guidance, not bindings.** The article doesn't exist yet at this step. Proposed anchor phrases describe where and how the writer step should weave a cross-link, not exact text the writer must copy.
+4. **Anchor proposals are guidance, not bindings.** The article doesn't exist yet at this step. Proposed anchor phrases describe where and how a cross-link belongs, not exact text anyone must copy.
 5. **Tool budget discipline.** Cap {% if has_archive %}archive searches at {{ b.archive_searches }} calls, {% endif %}web searches at {{ b.web_searches }} calls, and reads at {{ b.reads }}. **Every read of any surface counts toward the read cap:** {% if has_archive %}an archive document read, {% endif %}a web fetch or signed-in browser read of an article, an article the operator pastes in{% if f.corpus %}, a record pulled from `{{ m.state("corpus-full.md") }}`{% endif %}, and a committed run's `draft.md`. If the new article's topic is so dense in the corpus that {{ b.reads }} reads can't cover the relevant set, surface that condition explicitly in the output rather than expanding the budget.
 6. **Recency neutrality.** Older articles are not down-weighted automatically. A two-year-old piece can still be the best cross-link if its thesis is closest to the new one.
 7. **Publication does NOT scope this scan.** The archive is one shared corpus across {{ "both publications" if pubs | length == 2 else "every publication" }} ({{ m.pub_names() }}), and this scan always covers all of it. Masthead is not determined until Step {{ sn("02") }}, and it is irrelevant here in any case: duplicate-slant risk does not respect publication boundaries, and the overlap at the edges is exactly where repetition hides. Nothing in this step filters candidates, reads, or classifications by publication.
@@ -168,7 +170,7 @@ On the operator's reply, append the supplied lines to the Handoff Summary in `re
 
 {% else %}
 
-**If any field is missing or vague, proceed degraded (operator setting: proceed degraded).** Do not halt. Use what is present: a missing Topic is taken from the Pipeline Inputs, a missing Angle or Thesis is taken from the closest research section (Headline-Worthy Insight, Key Observations) and marked `INFERRED`. Record one line per missing field under `DEGRADED` in `run-status.md` (`Archive Scan: [label] missing, [substitute used]`), carry `Inputs: DEGRADED ([labels])` into the brief, and treat a gate PASS reached on degraded inputs as `PASS (DEGRADED INPUTS)`, which the writer and the audit both see.
+**If any field is missing or vague, proceed degraded (operator setting: proceed degraded).** Do not halt. Use what is present: a missing Topic is taken from the Pipeline Inputs, a missing Angle or Thesis is taken from the closest research section (Headline-Worthy Insight, Key Observations) and marked `INFERRED`. Record one line per missing field under `DEGRADED` in `run-status.md` (`Archive Scan: [label] missing, [substitute used]`), carry `Inputs: DEGRADED ([labels])` into the brief, and treat a gate PASS reached on degraded inputs as `PASS (DEGRADED INPUTS)`, which the spine and the audit both see.
 {% endif %}
 
 State explicitly: **"Inputs confirmed. Article type: [{{ m.type_tokens(" / ") }}]. Topic: [topic]. Angle: [one sentence]. Thesis: [one to three sentences]."**
@@ -460,7 +462,7 @@ State explicitly: **"Pass 2 complete. [N] articles read ([R] of {{ b.reads }} re
 ## Step {{ n("gate") }}: Duplicate-Slant Gate Evaluation
 
 {% if gate.on_fail == "halt" %}
-If any article is classified as DUPLICATE-SLANT MATCH, the gate triggers. Output the halt block below and **stop the pipeline**. Do not proceed to Step {{ n("cite") }} or Step {{ n("diff") }} of this step. Do not run Step {{ sn("02") }} (writer). This halt applies in an unattended run too.
+If any article is classified as DUPLICATE-SLANT MATCH, the gate triggers. Output the halt block below and **stop the pipeline**. Do not proceed to Step {{ n("cite") }} or Step {{ n("diff") }} of this step. Do not run Step {{ sn("01c") }} (spine). This halt applies in an unattended run too.
 
 ### Halt Block (when gate triggers)
 
@@ -500,7 +502,7 @@ If any article is classified as DUPLICATE-SLANT MATCH, the gate triggers. Output
 {% set _ = halt_lines.append("1. Pivot the angle of the new article and re-run Step " ~ sn("01") ~ ".") %}
 {% set _ = halt_lines.append("2. Override and proceed anyway. To override, reply with " ~ ("one of:" if gate.override_phrases | length > 1 else "exactly:")) %}
 {% for p in gate.override_phrases %}{% set _ = halt_lines.append("     " ~ p) %}{% endfor %}
-{% set _ = halt_lines.append("   No other phrasing counts. The pipeline will then continue to Step " ~ sn("02") ~ " (writer) with the duplicate match noted in the writer brief so the writer can position the new piece against the prior one.") %}
+{% set _ = halt_lines.append("   No other phrasing counts. The pipeline will then continue to Step " ~ sn("01c") ~ " (spine) with the duplicate match noted in the brief, so the new piece is positioned against the prior one.") %}
 {% set _ = halt_lines.append("3. Cancel this run.") %}
 {{ g.block("ARCHIVE SCAN HALT: DUPLICATE-SLANT MATCH", halt_lines) }}
 {% else %}
@@ -515,7 +517,7 @@ Continue to Step {{ n("cite") }}.
 
 ### When the Operator Overrides
 
-If the operator replies with {{ gate.override_phrases | quoted_list("`") | replace("`, `", "` or `") }}, log the override in the final output block and proceed to Step {{ n("cite") }}. Then {{ gate.on_override }}: move the previously matched articles into the Different-Slant bucket, with CONTRAST positioning, so the writer step can position against them rather than ignore them.
+If the operator replies with {{ gate.override_phrases | quoted_list("`") | replace("`, `", "` or `") }}, log the override in the final output block and proceed to Step {{ n("cite") }}. Then {{ gate.on_override }}: move the previously matched articles into the Different-Slant bucket, with CONTRAST positioning, so the spine positions against them rather than ignoring them.
 
 ---
 
@@ -535,14 +537,14 @@ Archive URL: {{ doc_url }}   (omit this line entirely when NONE)
 {{ platform.display_name }} URL: {{ canonical }}   (omit this line entirely when NOT IN INDEX)
 Their thesis: [1 sentence]
 How it supports the new piece: [1 to 2 sentences explaining the conceptual connection]
-Proposed anchor phrase: [a {{ st.anchor_phrase_words | range_words }} word phrase the writer can use as the visible link text, e.g., {{ dx.anchor_phrase_examples | quoted_list }}]
+Proposed anchor phrase: [a {{ st.anchor_phrase_words | range_words }} word phrase usable as the visible link text, e.g., {{ dx.anchor_phrase_examples | quoted_list }}]
 Suggested placement: [the section, topic, or transition in the new article where this cross-link would fit, named in terms of the new piece's argument arc, e.g., "When introducing the accountability dimension in the second half of the piece"]
 ```
 
 **This step owns cross-link identity.** Resolve every entry against {% if f.published_index %}{{ index_file() }}, already read at the Published Index step,{% else %}the live article URL{% endif %} and record its {{ platform.display_name }} article ID. Step {{ sn("02") }} uses that ID directly and never matches on a title string. That matters: articles get retitled after publication while archive document names keep the older title, so a title match would silently fail on exactly the articles most worth linking.{% if has_archive %} The archive file ID and URL stay as provenance and as the way the operator opens the source doc; they are not the link key.{% endif %}
 
 
-`NOT IN INDEX` is a permitted value, not an error. An entry carrying it is still a valid Cite-or-Extend candidate; the writer mentions it in prose without a hyperlink and lists it under Unresolved cross-links.
+`NOT IN INDEX` is a permitted value, not an error. An entry carrying it is still a valid Cite-or-Extend candidate; it is mentioned in prose without a hyperlink and listed under Unresolved cross-links.
 
 Cap at {{ b.entries_per_list }} cite-or-extend entries. If more than {{ b.entries_per_list }} articles qualify, keep the {{ b.entries_per_list }} with the strongest conceptual connection. Quality over coverage.
 
@@ -577,7 +579,7 @@ If zero articles qualify, output: `Different-Slant: none. The new piece's topic 
 
 ## Step {{ n("output") }}: Archive Scan Output Block
 
-This is the final structured artifact that Step {{ sn("02") }} (writer) will consume. Step {{ sn("02") }} reads it from disk on resume.
+This is the final structured artifact that Step {{ sn("01c") }} (spine) will consume. Step {{ sn("01c") }} reads it from disk on resume.
 {% if host.capabilities.file_write %}
 Write it to `{{ profile.paths.output }}YYYY-MM-DD-slug/archive-scan.md` in Markdown **and** emit it inline as a single block at the end of this step.
 {% else %}
@@ -623,9 +625,9 @@ CITE-OR-EXTEND ([count])
 DIFFERENT-SLANT ([count])
 [entries from Step {{ n("diff") }}, full format]
 
-WRITER BRIEF NOTES
-- The writer step should weave Cite-or-Extend cross-links naturally into the article body where the suggested placement context fits the argument flow. The proposed anchor phrases are guidance, not exact required text.
-- Different-Slant articles should be acknowledged or positioned against per the suggested positioning. The writer step decides whether to do so inline, in a transition, or in the closing section.
+SPINE NOTES
+- Cite-or-Extend cross-links belong in the article body where the suggested placement context fits the argument flow. The proposed anchor phrases are guidance, not exact required text.
+- Different-Slant articles are acknowledged or positioned against per the suggested positioning, whether inline, in a transition, or in the closing section.
 - The "{{ profile.cross_links.related_reading_header }}" block at the end of the article should include the strongest Cite-or-Extend candidates with a one-sentence framing of why each extends the new piece's argument. Limit to {{ profile.cross_links.related_reading | range_words }} entries to avoid clutter.
 {{ m.rule() }}
 ```
@@ -641,7 +643,7 @@ These are not required. Capture them here so future iterations can address them.
 {% if series_on %}
 2. **Series-aware bucketing.** {{ series_tok }} pieces have a different cross-link logic than GENERAL pieces because they sit in a structured series. A future enhancement could flag prior {{ series_tok }} entries with a separate "Series Continuity" classification when the new piece is also {{ series_tok }}.
 {% endif %}
-{{ 3 if series_on else 2 }}. **Drift detection.** Over time, the same topic gets revisited with the author's evolving thinking. A future enhancement could explicitly flag when the new piece contradicts or revises a prior position, so the writer step can frame the contradiction deliberately rather than appearing inconsistent.
+{{ 3 if series_on else 2 }}. **Drift detection.** Over time, the same topic gets revisited with the author's evolving thinking. A future enhancement could explicitly flag when the new piece contradicts or revises a prior position, so the contradiction is framed deliberately rather than appearing inconsistent.
 {% if platform.features.share_token %}
 {{ 4 if series_on else 3 }}. **{{ uf(platform.terminology.share_token) }} awareness.** Once {{ platform.terminology.share_token }} generation is integrated into the publish flow, this step could surface {{ platform.terminology.share_token }}s for cross-linked articles directly, saving the manual lookup at publish time.
 {% endif %}

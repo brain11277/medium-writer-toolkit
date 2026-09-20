@@ -17,9 +17,11 @@
     "unassigned": "UNASSIGNED",
 } %}
 {% set drafts = derived.inventory.production | selectattr("id", "equalto", "02") | list %}
+{% set spines = derived.inventory.production | selectattr("id", "equalto", "01c") | list %}
 {% set commitment_schema = {
     "file": "publish-checklist.md",
     "draft_file": drafts[0].artifact if drafts else "draft.md",
+    "spine_file": spines[0].artifact if spines else "",
     "marker": "COMMITMENT",
     "fields": {"Slug": "slug", "Article Type": "type", "Publication": "pub", "Lifecycle": "lifecycle", "Target slot": "slot", "Article ID": "id"},
     "min_fields": 4,

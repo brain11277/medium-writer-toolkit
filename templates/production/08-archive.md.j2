@@ -184,9 +184,9 @@ Assemble the document in this exact order. Each numbered section label is a navi
 
 {% endfor %}
 {{ step_sections | length + 2 }}. **Cross-Link Index**
-   - The CROSS-LINK INDEX block from the writer output, retained verbatim in content for traceability, **rendered one entry per line**{% if soft_wrap %} (it collapses onto a single line otherwise, for the reason given in the Pre-Write Formatting Transform){% endif %}.
+   - The CROSS-LINK INDEX block from Step {{ sn("02") }}, retained verbatim in content for traceability, **rendered one entry per line**{% if soft_wrap %} (it collapses onto a single line otherwise, for the reason given in the Pre-Write Formatting Transform){% endif %}.
 
-{{ step_sections | length + 3 }}. **Unresolved cross-links**: present only if the writer's CROSS-LINK INDEX block carries a non-empty `Unresolved cross-links` list. Reproduce that list verbatim; this step does not generate it. See **Cross-Link Verification** below.
+{{ step_sections | length + 3 }}. **Unresolved cross-links**: present only if the CROSS-LINK INDEX block carries a non-empty `Unresolved cross-links` list. Reproduce that list verbatim; this step does not generate it. See **Cross-Link Verification** below.
 
 Place a clear section break between the article and each step block so the boundaries are unambiguous.
 
@@ -232,7 +232,7 @@ Verify, in the assembled document:
 
 Either one is a **defect**. Report it in the confirmation output, name the offending link text, and do not silently pass. This step does not repair the link itself; it names it for manual fix.
 {% else %}
-The draft arrives from Step {{ sn("02") }} with cross-links written as `{ARCHIVE_LINK:<title>}` placeholders. Resolve each one here, in both copies: find the article in `{{ m.state("published-index.md") }}` by its article ID where the writer recorded one, otherwise by exact title, and replace the placeholder with its canonical URL `{{ canonical }}`. A placeholder that matches no row stays as it is and is added to the `Unresolved cross-links` list; never guess a match.
+The draft arrives from Step {{ sn("02") }} with cross-links written as `{ARCHIVE_LINK:<title>}` placeholders. Resolve each one here, in both copies: find the article in `{{ m.state("published-index.md") }}` by its article ID where the index recorded one, otherwise by exact title, and replace the placeholder with its canonical URL `{{ canonical }}`. A placeholder that matches no row stays as it is and is added to the `Unresolved cross-links` list; never guess a match.
 
 Then verify, in the assembled document, that the string `about:blank` does not occur anywhere. A hit is a **defect**: report it in the confirmation output, name the offending link text, and do not silently pass.
 {% endif %}

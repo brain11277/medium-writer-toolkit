@@ -1,39 +1,36 @@
-# Improvement Plan
+# Habits Log
 
-The single home for defects found in this pipeline and the fixes proposed for them. Advisory: nothing here changes a step until the operator adopts it and rebuilds.
+Findings that keep coming back. One article's flagged word is noise; the same word flagged in six of the last ten is a habit, and a habit is worth a minute of attention in a way a single instance is not.
+
+This is advisory. Nothing here changes a step or a rule; it changes what the author watches for while writing.
 
 ## Usage
 
 | Concern | Step |
 |---|---|
-| **Read** | The operator, before changing the profile or rebuilding. Production Step 7 (Audit) reads it to avoid re-filing a known item. |
-| **Write** | Production Step 7 (Audit) appends an item when the audit finds a defect in the pipeline itself rather than in the draft. The operator appends items and advances their `Status` by hand. |
+| **Read** | The author, before the next piece. Production Step 7 (Audit) reads it to avoid re-filing a known habit. |
+| **Write** | Production Step 2 (Editor) appends when an edit-sheet item recurs across recent drafts. Production Step 7 (Audit) appends when an audit finding recurs. The author appends items and advances their `Status` by hand. |
 
-**Write discipline: advisory; append, operator advances status.** Steps only append new items. `Status` is advanced in place by the operator, and an item is never deleted: a rejected item is marked `REJECTED` with its reason, so it is not proposed again.
+**Write discipline: advisory; append, the author advances status.** Steps only append new items. `Status` is advanced in place by the author, and an item is never deleted: a habit the author decides to keep is marked `ACCEPTED` with its reason, so it is not raised again.
 
-The audit's append is a direct write to this file.
+**A recurrence threshold, not a first sighting.** A step files a habit only when the same finding appears in at least 3 of the last 5 drafts. Below that it belongs on the edit sheet for that article and nowhere else.
 
-**A one-time bypass never becomes a standing rule** without an explicit, dated instruction from the operator.
+An append is a direct write to this file.
 
-A defect that needs a decision only the operator can make goes to `state/open-decisions.md`, not here.
+A question only the author can answer goes to `state/open-decisions.md`, not here.
 
 ## Status vocabulary
 
 | Word | Meaning |
 |---|---|
-| `PROPOSED` | Filed, not yet reviewed. |
-| `CONFIRMED` | Verified by opening the file and reading the text. |
-| `DECIDE` | Not schedulable until the operator answers a question. |
-| `ADOPTED` | Landed in the profile or a template, with the build that carried it. |
-| `REJECTED` | Declined, with the reason. |
-
-## Do this before the next publication
-
-Items that block the next run, one per bullet, each pointing at its item below.
+| `OPEN` | Filed, being watched. |
+| `WORKING` | The author is actively trying to change it. |
+| `RESOLVED` | Gone: not flagged in the last 5 drafts. |
+| `ACCEPTED` | A deliberate part of the voice, with the reason. Not raised again. |
 
 ## Items
 
-| # | Filed | Finding | Evidence | Proposed fix | Status |
+| # | Filed | Habit | Evidence | What to do differently | Status |
 |---|---|---|---|---|---|
 
-`#` is a stable integer, never reused. `Evidence` names the file and the run folder the finding is reproducible from.
+`#` is a stable integer, never reused. `Evidence` names the runs the habit was counted across, for example "6 of the last 10 drafts, most recently 2026-09-19-my-slug".

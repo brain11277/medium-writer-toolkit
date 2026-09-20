@@ -14,13 +14,25 @@ exact phrase counts.
 Pipeline: `{{ profile.id }}`, rendered for `{{ host.id }}`.
 
 {% if profile.pipeline.production %}
-## Production: write one article
+## Production: research, write, polish
+
+A production run has two halves and **you write the article in between**.
 
 Start a run (the orchestrator is `{{ profile.paths.pipeline }}production/00-orchestrator.md`):
 
 ```
 Run the {{ P }} pipeline on: [your topic]
 ```
+{% if g.human_draft is defined and g.human_draft.enabled %}
+
+The run researches the topic{% if "01b" in profile.pipeline.production %}, checks it against your archive{% endif %}, writes a spine, and stops with a pause block. Write your draft from the spine, save it as `{{ g.human_draft.draft_file }}` in the run folder, then continue with:
+
+```
+Resume pipeline from Step {{ (derived.inventory.production | selectattr("id", "equalto", g.human_draft.resume_step) | first).num }} in {{ profile.paths.output }}YYYY-MM-DD-[slug]/
+```
+
+The second half edits what you wrote and produces the title, images, tags, social copy, audit and archive document.
+{% endif %}
 
 {% if series %}
 A {{ m.type_token("SERIES") }} installment:

@@ -98,9 +98,9 @@ Assemble the document in this exact order. Each numbered section label is a navi
    - The 4 winner posts (LinkedIn, Bluesky, Mastodon, Reddit) verbatim, the publishing sequence, and the LinkedIn Native Article (GENERAL) or the LinkedIn Newsletter Edition (SERIES) verbatim.
 
 6. **Cross-Link Index**
-   - The CROSS-LINK INDEX block from the writer output, retained verbatim in content for traceability, **rendered one entry per line** (it collapses onto a single line otherwise, for the reason given in the Pre-Write Formatting Transform).
+   - The CROSS-LINK INDEX block from Step 2, retained verbatim in content for traceability, **rendered one entry per line** (it collapses onto a single line otherwise, for the reason given in the Pre-Write Formatting Transform).
 
-7. **Unresolved cross-links**: present only if the writer's CROSS-LINK INDEX block carries a non-empty `Unresolved cross-links` list. Reproduce that list verbatim; this step does not generate it. See **Cross-Link Verification** below.
+7. **Unresolved cross-links**: present only if the CROSS-LINK INDEX block carries a non-empty `Unresolved cross-links` list. Reproduce that list verbatim; this step does not generate it. See **Cross-Link Verification** below.
 
 Place a clear section break between the article and each step block so the boundaries are unambiguous.
 
