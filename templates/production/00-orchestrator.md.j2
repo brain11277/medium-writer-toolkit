@@ -578,11 +578,11 @@ Banned formulas          N of {{ v.banned_count() }} present, near-variants chec
 Word count               N words, target A to B           [IN BAND | ON SHEET]
 Research containment     N claims untraceable, N on edit sheet
 {{ "%-25s"|format(lang.spelling ~ " spelling") }}N non-{{ lang.spelling }} forms across ALL emitted files, N fixed (list them, by file)
-Subheader title case     N of M conform, N rewritten   (ALL emitted files{% if lf %}, incl. {{ art("06") }}{% endif %})
+Subheader title case     N of M conform, N corrected   (ALL emitted files{% if lf %}, incl. {{ art("06") }}{% endif %})
 Concrete anchors         N found, threshold M
-Opening anchor           [OK | REWRITTEN]
-Per-section anchor       N of M sections anchored, N fixed
-Closing CTA              [OK | FIXED]
+Opening anchor           [OK | ON SHEET]
+Per-section anchor       N of M sections anchored, N on sheet
+Closing CTA              [OK | ON SHEET]
 {{ "%-25s"|format(profile.cross_links.related_reading_header ~ " header") }}[OK | n/a | FIXED]
 {% if profile.disclosure.mode == "fixed_line" %}
 Disclosure line          [PRESENT | INSERTED]
@@ -640,7 +640,7 @@ Disclosure line          [PRESENT | INSERTED]
 - [ ] **Series CTA:** Confirm the closing carries {{ profile.closing.series }}, naming the series cadence and, when known, the next installment. No {{ reaction }} ask, no share ask, no "if you found this useful" framing.
 - [ ] **Series tagline footer:** Confirm the fixed tagline appears as the final line **of the article body, before any {{ profile.cross_links.related_reading_header }} block**, which is where Step {{ n("02") }} Section 4b puts it. Do not move the tagline or the {{ profile.cross_links.related_reading_header }} block to satisfy a literal reading of "final line": on any {{ SER }} run with cross-links, which is the normal case, that silently breaks the writer's fixed closing order. The tagline text: "{{ ser.tagline }}"
 {% if tc_on %}
-- [ ] **Topic Concreteness Override compensation:** If the Topic Concreteness Gate was OVERRIDDEN, confirm the body uses {{ m.mode_label("DEEP_DIVE") if "DEEP_DIVE" in profile.modes else "the highest" }}-tier anchor density ({{ amax }}+) regardless of selected mode. If under threshold, add anchors from research notes.
+- [ ] **Topic Concreteness Override compensation:** If the Topic Concreteness Gate was OVERRIDDEN, confirm the body uses {{ m.mode_label("DEEP_DIVE") if "DEEP_DIVE" in profile.modes else "the highest" }}-tier anchor density ({{ amax }}+) regardless of selected mode. If under threshold, list the unused anchors from the research notes against the sections that lack them, as sheet items. Do not add them yourself.
 {% endif %}
 
 {% endif %}

@@ -243,7 +243,9 @@ The YOUR_SECOND_PUBLICATION list is a starting placeholder pending the operator'
 
 ## House style for every long-form edition this step emits
 
-**The LinkedIn Native Article and LinkedIn Newsletter Edition are the author's prose under the author's byline, and every house rule that governs `draft.md` governs them too.** The quality gate scans `draft.md` alone, so a house rule not stated here does not reach this copy.
+**These are the one place in this pipeline where you write prose that gets published.** The LinkedIn Native Article and LinkedIn Newsletter Edition are derived from the author's finished article, but the sentences are yours, and they go out under the author's byline on another platform. Every house rule that governs `draft.md` governs them too. The quality gate scans `draft.md` alone, so a house rule not stated here does not reach this copy.
+
+**Say so in your output.** Head this section with one line the author cannot miss: `The LinkedIn Native Article and LinkedIn Newsletter Edition below are written by the assistant and publish under your name. Read them before posting.` The author writes the article itself precisely so that nothing goes out in their voice unread; this copy is the exception, and an exception that announces itself is a choice rather than a surprise.
 
 - **Subheaders are title case.** The LinkedIn Newsletter Edition editor has no markdown H2, so subheads are emitted as bolded standalone lines. That is a formatting difference, not a style exemption. First and last words capitalized; articles (a, an, the), coordinating conjunctions (and, but, or, nor, for, yet, so), and short prepositions (at, by, in, of, on, to, up, for) lowercase unless first or last; words after a colon capitalized; all other words, including short verbs (Is, Are, Be, Do) and adverbs (Not, No, So), capitalized. `**Why the Usual Handling Fails**`, not `**Why the usual handling fails**`.
 - **US spelling**, with the carve-outs: a direct quotation keeps its source's spelling verbatim and proper nouns are never touched. This copy has no editor pass behind it: it is pasted into LinkedIn as written.

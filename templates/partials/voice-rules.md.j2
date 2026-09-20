@@ -33,7 +33,7 @@
 {%- endmacro %}
 
 {%- macro banned_rule() -%}
-**Banned formulas**, removed on sight: {{ profile.voice.banned_formulas | quoted_list }}.{% if profile.voice.banned_near_variants %} Watch for near-variants: {{ profile.voice.banned_near_variants | quoted_list }} are the same formula wearing a different coat.{% endif %}
+**Banned formulas**, none of which may appear: {{ profile.voice.banned_formulas | quoted_list }}.{% if profile.voice.banned_near_variants %} Watch for near-variants: {{ profile.voice.banned_near_variants | quoted_list }} are the same formula wearing a different coat.{% endif %}
 {%- endmacro %}
 
 {%- macro banned_count() -%}

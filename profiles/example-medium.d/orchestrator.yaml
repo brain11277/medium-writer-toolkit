@@ -1,15 +1,15 @@
 # Orchestrator (production 00) values that belong to no shared area yet.
-# Candidates for promotion to a shared key once the writer, audit and archive-scan
-# templates settle: title_placeholder (writer), series_closing_header (writer),
-# published_index section names (archive scan, docgen, corpus tools).
+# Candidates for promotion to a shared key once the edit, audit and archive-scan
+# templates settle: title_placeholder and series_closing_header (both read by the edit
+# step), published_index section names (archive scan, archive doc, corpus tools).
 steps:
   orchestrator:
-    # Literal first line the writer puts in draft.md until titles are chosen.
+    # Literal first line the edit step inserts when the author left the draft untitled.
     # Titles handoff: how many secondary terms travel with the primary keyphrase.
     secondary_terms: 3
     # Publish checklist: highlight-worthy sentences reproduced verbatim.
     pull_quote_candidates: 3
-    # Header of the series closing section (the writer's fixed series closing).
+    # Header of the series closing section, as the spine specifies it.
     published_index:
       scheduled_section: "Scheduled, not yet published"
       scheduled_columns: [Scheduled, Title, Publication]

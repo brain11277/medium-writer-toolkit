@@ -44,6 +44,19 @@ the assistant writing an article, `build.py lint` fails on them in templates, do
 and rendered output, and `tests/test_vocabulary.py` checks the rules still catch what they
 are supposed to.
 
+**Where the rule stops, stated plainly.** "The article" means the piece published on the
+publishing platform. The assistant does write everything around it: titles, subtitles, SEO
+fields, tags, image prompts, captions, alt text, social posts, and the long-form editions
+for social platforms, which run to several hundred words of original prose and publish under
+the author's byline elsewhere. That last one is a real exception and it is not hidden: the
+distribution step heads its own output with a line telling the author that this copy is
+assistant-written and needs reading before it is posted.
+
+The line is drawn where it is because the article is the work, and the rest is packaging that
+points at it. Someone who wants no assistant-written prose under their name at all should
+drop the long-form editions from `distribution.surfaces` and keep the short social posts,
+which never exceed a few sentences and may contain no claim the article does not make.
+
 **Why the enforcement.** The generation-era phrasing reads naturally. Without a check it
 creeps back one reworded sentence at a time, and nothing else in the repo would notice.
 

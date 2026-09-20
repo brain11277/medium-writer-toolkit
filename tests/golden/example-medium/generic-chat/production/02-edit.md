@@ -135,7 +135,7 @@ Every figure, date, named study and named example in the draft must trace to a `
 This is the research containment rule. The author supplies voice, judgment, framing and synthesis; the underlying facts are bounded by what the research surfaced.
 
 ### 2. Banned formulas and generated-prose tells
-**Banned formulas**, removed on sight: "Here is my argument", "Here is the ... (as a paragraph opener)", "the honest answer", "the honest thing", "the trade-off I will accept up front", "the counterargument I take seriously", "what would have to exist", "which is exactly my point", "read honestly", "that is the machine", "I am not going to pretend", "I am not going to wave at". Watch for near-variants: "the trade-off I will concede early", "I should not pretend" are the same formula wearing a different coat.
+**Banned formulas**, none of which may appear: "Here is my argument", "Here is the ... (as a paragraph opener)", "the honest answer", "the honest thing", "the trade-off I will accept up front", "the counterargument I take seriously", "what would have to exist", "which is exactly my point", "read honestly", "that is the machine", "I am not going to pretend", "I am not going to wave at". Watch for near-variants: "the trade-off I will concede early", "I should not pretend" are the same formula wearing a different coat.
 
 Also flag, with counts:
 - **Throat-clearing openers**: It's worth noting, It's important to consider, It should be said, In today's world, In recent years, "More than ever" / "Now more than ever", The fact of the matter is, At the end of the day

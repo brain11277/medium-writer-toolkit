@@ -19,7 +19,9 @@ Renders three pipelines as plain markdown any capable AI assistant can run:
   rewriting it.
 
 **The assistant never writes the article.** That is enforced by a lint over templates, docs,
-tests and rendered output, not just asserted in a readme.
+tests and rendered output, not just asserted in a readme. One documented exception: the
+long-form LinkedIn editions are assistant-written and publish under your byline on that
+platform. The distribution step says so in its own output and tells you to read them first.
 
 ### Configuration
 

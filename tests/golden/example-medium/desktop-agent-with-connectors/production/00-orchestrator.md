@@ -543,11 +543,11 @@ Banned formulas          N of 12 present, near-variants checked
 Word count               N words, target A to B           [IN BAND | ON SHEET]
 Research containment     N claims untraceable, N on edit sheet
 US spelling              N non-US forms across ALL emitted files, N fixed (list them, by file)
-Subheader title case     N of M conform, N rewritten   (ALL emitted files, incl. social.md)
+Subheader title case     N of M conform, N corrected   (ALL emitted files, incl. social.md)
 Concrete anchors         N found, threshold M
-Opening anchor           [OK | REWRITTEN]
-Per-section anchor       N of M sections anchored, N fixed
-Closing CTA              [OK | FIXED]
+Opening anchor           [OK | ON SHEET]
+Per-section anchor       N of M sections anchored, N on sheet
+Closing CTA              [OK | ON SHEET]
 Related Reading header   [OK | n/a | FIXED]
 [GENERAL or SERIES type-specific checks, same shape]
 ```
@@ -559,7 +559,7 @@ Related Reading header   [OK | n/a | FIXED]
 - [ ] **Antithesis is rationed.** The construction "X is not A. It is B.", "was never A", and "not about A, it is about B" appears **at most once per thousand words**. Count it with a method that catches instances joined by a colon or a dash; a sentence-boundary regex undercounts it.
 - [ ] **Argue with the reader.** At least **3 direct questions to the reader** per story. Declarations alone read as generated.
 - [ ] **Opening rule.** The **first sentence** carries a first-person observation, a specific scene, or a direct question. The documentary anchor (the dated event, the named company, the published figure) follows within the first 3 paragraphs and never before the voice does.
-- [ ] **None of the 12 banned formulas present, near-variants included.** **Banned formulas**, removed on sight: "Here is my argument", "Here is the ... (as a paragraph opener)", "the honest answer", "the honest thing", "the trade-off I will accept up front", "the counterargument I take seriously", "what would have to exist", "which is exactly my point", "read honestly", "that is the machine", "I am not going to pretend", "I am not going to wave at". Watch for near-variants: "the trade-off I will concede early", "I should not pretend" are the same formula wearing a different coat.
+- [ ] **None of the 12 banned formulas present, near-variants included.** **Banned formulas**, none of which may appear: "Here is my argument", "Here is the ... (as a paragraph opener)", "the honest answer", "the honest thing", "the trade-off I will accept up front", "the counterargument I take seriously", "what would have to exist", "which is exactly my point", "read honestly", "that is the machine", "I am not going to pretend", "I am not going to wave at". Watch for near-variants: "the trade-off I will concede early", "I should not pretend" are the same formula wearing a different coat.
 - [ ] **Word count:**
   - STANDARD mode: Confirm 1,600 to 1,900 words.
   - DEEP DIVE mode: Confirm 2,400 to 3,200 words.
@@ -591,7 +591,7 @@ Related Reading header   [OK | n/a | FIXED]
 - [ ] **Final Thoughts header:** Confirm the closing section uses a "Final Thoughts: [X]" header.
 - [ ] **Series CTA:** Confirm the closing carries 1 to 2 follow-or-subscribe sentences naming next week's topic, naming the series cadence and, when known, the next installment. No clap ask, no share ask, no "if you found this useful" framing.
 - [ ] **Series tagline footer:** Confirm the fixed tagline appears as the final line **of the article body, before any Related Reading block**, which is where Step 2 Section 4b puts it. Do not move the tagline or the Related Reading block to satisfy a literal reading of "final line": on any SERIES run with cross-links, which is the normal case, that silently breaks the writer's fixed closing order. The tagline text: "Your Weekly Series is a weekly series on foundational topics in your field, one fixed sentence that closes every installment."
-- [ ] **Topic Concreteness Override compensation:** If the Topic Concreteness Gate was OVERRIDDEN, confirm the body uses DEEP DIVE-tier anchor density (8+) regardless of selected mode. If under threshold, add anchors from research notes.
+- [ ] **Topic Concreteness Override compensation:** If the Topic Concreteness Gate was OVERRIDDEN, confirm the body uses DEEP DIVE-tier anchor density (8+) regardless of selected mode. If under threshold, list the unused anchors from the research notes against the sections that lack them, as sheet items. Do not add them yourself.
 
 Once every check has been applied or recorded: proceed to Steps 3, 4, and 5. Open sheet items do not block the run.
 

@@ -7,11 +7,19 @@ topic and hand you a spine to write from, then edit what you wrote, and handle t
 SEO, images, tags, distribution, the audit and the archive. It also renders a topic
 discovery pipeline and a remediation pipeline for pieces already published.
 
-**The assistant never writes the article.** That is a design constraint, not a default.
-Medium's AI content policy requires disclosure for AI-generated prose and limits undisclosed
-AI writing to network-only distribution, while exempting research, outlining and fact,
-spelling and grammar checking. A human-written draft with AI research before it and
-mechanical editing after it sits on the safe side of that line.
+**The assistant never writes the article.** That is a design constraint, not a default, and
+a lint enforces it across the templates, the docs and the rendered output. Medium's AI
+content policy requires disclosure for AI-generated prose and limits undisclosed AI writing
+to network-only distribution, while exempting research, outlining and fact, spelling and
+grammar checking. A human-written draft with AI research before it and mechanical editing
+after it sits on the safe side of that line.
+
+**One exception, stated here rather than buried.** "The article" means the piece you publish
+on Medium. The assistant does write the packaging around it: titles, tags, captions, social
+posts, and the long-form LinkedIn editions, which run to several hundred words and go out
+under your name on that platform. The distribution step says so in its own output and tells
+you to read that copy before posting. If you want none of your byline written for you, drop
+the long-form editions from your profile and keep the short social posts.
 
 What is specific to one subject area, one person or one AI tool lives in configuration.
 Point the pipelines at a different topic or assistant by editing YAML, not by rewriting

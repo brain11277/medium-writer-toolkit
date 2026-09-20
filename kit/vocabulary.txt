@@ -1,13 +1,23 @@
-# Phrases that describe the assistant writing the article.
+# Phrases that would have the assistant write the article.
 #
-# The toolkit's whole premise is that the author writes and the assistant edits. That
-# division survives a rewrite of any one file only if something checks it, because the
-# generation-era phrasing reads naturally and creeps back a sentence at a time.
+# The toolkit's premise is that the author writes and the assistant edits. That division
+# survives a rewrite of any one file only if something checks it, because the generation-era
+# phrasing reads naturally and creeps back a sentence at a time.
 #
-# Match PHRASES that assign authorship to the assistant, never bare words. Banning
-# "writer" or "write" would fire on "the author writes", on `file_write`, and on every
-# legitimate instruction to write a file. A rule that noisy gets suppressed, and then it
-# checks nothing.
+# WHAT THIS IS AND IS NOT. These are regexes over lines of text. They catch the phrasings
+# that actually occur when someone reverts to a generating pipeline, and they are deliberately
+# precise rather than exhaustive: "author" and "draft" are nouns here at least as often as
+# verbs ("the author's draft", "one draft may position the article"), so a rule that treats
+# every occurrence as a verb fires constantly and gets ignored, and then it checks nothing.
+#
+# So this is a safety net over known phrasings, not a proof. The positive guarantee lives in
+# tests/parity_checklist.py, which asserts that the spine and the edit step each state, in
+# their rendered text, what they will not do.
+#
+# The assistant MAY produce titles, subtitles, SEO fields, tags, image prompts, captions,
+# alt text, social posts, long-form editions of an already-written article, briefs, outlines,
+# spines, evidence maps, edit sheets, audit reports, archive documents and state rows. None
+# of that is article prose.
 #
 # One regex per line, case-insensitive. Lines starting with # are comments.
 # A line starting with "allow:" exempts any line matching it, and is applied first.
@@ -16,28 +26,46 @@
 # so that "never" sits on one line and the verb on the next, the verb line fires on its own.
 # Rephrase the sentence rather than widening a rule to cover the fragment.
 
-# Exemptions, applied before the bans below.
-allow:the author (writes|wrote|will write|to write)
-allow:you (do not|never) write
-allow:does not write|never writes|not yours to write
-# Prohibitions and option descriptions have to name the thing they forbid.
-allow:(may not|must not|never|no template may|does not) .{0,40}(write|draft|generate|produce)
-allow:never generate prose
-allow:it never writes|edits; it does not write|You did not, and you will not
-allow:writes? (it|them|the file|to disk|its own|each file|the row|a row|one line)
-allow:file_write|state_append|archive_write|write_db
-allow:write the article'?s? (corpus record|record)
+# --- Exemptions, applied before the bans. -------------------------------------------
+allow:the author (writes|wrote|will write|to write|is asked to write)
 allow:Write the article from the spine
 allow:This part is yours
+# Prohibitions have to name the thing they forbid.
+allow:(may not|must not|never|not|no template may|does not|cannot|refuses to|declines to) [^.]{0,60}(write|writes|draft|drafts|generate|produce|compose|rewrite|expand|fill in|supply)
+allow:(without|instead of|rather than) [^.]{0,40}(writing|drafting|generating|rewriting|composing)
+allow:you (do not|never) (write|draft|compose|rewrite)
+allow:it never writes|edits; it does not write|You did not, and you will not
+# The documented exception (ADR-001): the long-form editions for social platforms are
+# assistant-written prose, derived from the finished article and published under the
+# author's byline elsewhere. The distribution step announces this in its own output.
+allow:(Native Article|Newsletter Edition|long-form edition)
+allow:article'?s? (corpus )?record
+# Label forms: "Draft:" in a report block, "Draft 2:" for a social post variant.
+allow:^\s*[-*>]?\s*\**Draft(\s+\d+)?:
+# "must not invent unless the article ..." is a prohibition whose object follows the verb.
+allow:(must not|do not|never) [^.]{0,30}invent
 
-# The assistant producing article prose.
-you (will |must |should )?write the (article|essay|piece|draft|body)
-write the finished (article|essay|piece|draft)
-(draft|write) the article
-writer step
-the writer (will|must|should|can|decides|places|weaves|mentions|receives)
-generate (the )?(prose|the article|the draft|the body)
-produce (the |a )?(finished )?(article|essay) (text|body|prose)
+# --- Bans. --------------------------------------------------------------------------
+# Second person, aimed at the article.
+\b(you|the assistant)\s+(will\s+|must\s+|should\s+|can\s+|may\s+)?(write|draft|compose|produce|generate)s?\s+(the|a|an|this|each)\s+[^.]{0,20}\b(article|essay|story|piece|draft|body|prose)\b
 
-# The step that no longer exists.
+# An imperative at the start of a line or list item, aimed at the article.
+^\s*(?:[-*>]|\d+[.)])?\s*\**(?:write|draft|compose|produce|generate|expand|rewrite|revise)\b[^.]{0,35}\b(article|essay|story|piece|draft|body|prose)\b
+
+# Verbs that have no innocent reading in these files.
+\b(compose|flesh out)\b[^.]{0,30}\b(article|essay|piece|draft|body|prose|paragraph|section|opening|closing)\b
+\bfill (in|out) the\b[^.]{0,20}\b(article|essay|body|draft|piece|section|paragraph)\b
+\brewrite\b[^.]{0,25}\b(paragraphs?|sections?|sentences?|opening|closing|prose|body)\b
+\bexpand\b[^.]{0,30}\binto\b[^.]{0,25}\b(paragraphs?|prose|sections?)\b
+\b(turn|convert|develop)\b[^.]{0,35}\binto\b[^.]{0,25}\b(a |the )?(finished|complete|full)\b
+
+# Supplying a draft that does not exist. The reflexive is the tell when the noun is elsewhere.
+\b(supply|provide|furnish|invent)\b[^.]{0,25}\b(draft|article|essay|piece|opening|closing|ending)\b
+\b(supply|provide|write|draft|produce|create|compose)\s+(one|it|them)\s+yourself
+
+# A word count is an article instruction whatever nouns it avoids.
+\b(write|draft|produce|generate|compose)\b[^.]{0,20}[\d,]+\s*(to\s*[\d,]+\s*)?words
+
+# Roles and files that no longer exist.
 02-write\.md
+writer step|the writer (will|must|should|can|decides|places|weaves|mentions|receives|produces)
