@@ -1,5 +1,5 @@
-# Production step 2 (writer). Values from the source step.
-# Also read by the writer: structure.title_placeholder, closing.series_header (base profile),
+# Production step 1c (spine): what the outline tells the author to aim for.
+# Also read via the base profile: structure.title_placeholder, closing.series_header,
 # steps.archive_scan.anchor_phrase_words (archive scan fragment).
 
 modes:
@@ -29,10 +29,5 @@ voice:
   documentary_variance:
     publications: [secondary]
     example: 'A piece on a regulation, an enforcement action, or a published governance framework may lean on citation density and carry fewer "I''ve watched" markers, because the authority is the record rather than the room.'
-  # Highlight-worthy sentences the writer engineers into the draft.
+  # Highlight-worthy sentences the spine asks the author to aim for.
   pull_quotes: [2, 3]
-
-steps:
-  writer:
-    # Header names a general article must not use (content ban fixed_section_names).
-    fixed_section_name_examples: ["The Counterargument I Take Seriously", "What Would Have to Exist"]

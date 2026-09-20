@@ -116,7 +116,7 @@ This profile keeps neither a corpus index nor a published index, so Step 2 has n
 The discovery log **write** is not optional: a Discovery run that ends without appending to `{{ log_file }}` is a defect.
 
 {% if profile.features.open_decisions %}
-**Open decisions check, before Step 1.** Read `{{ m.state("open-decisions.md") }}`. Increment the `Flags` count on any row this run would otherwise have re-flagged, and write the incremented count back. **Discovery flags but never halts on this.** Report every row at {% if od.status == "measured" %}{{ od.value }} or more flags{% else %}or over the production halt threshold{% endif %} in the Discovery Output Block under `OPEN DECISIONS AT OR OVER THRESHOLD`, so the count is visible without the run stopping. A production run started afterwards is what halts, because production is where an unclosed decision costs a rewrite. If the register does not exist, say so and continue.
+**Open decisions check, before Step 1.** Read `{{ m.state("open-decisions.md") }}`. Increment the `Flags` count on any row this run would otherwise have re-flagged, and write the incremented count back. **Discovery flags but never halts on this.** Report every row at {% if od.status in ("measured", "rule") %}{{ od.value }} or more flags{% else %}or over the production halt threshold{% endif %} in the Discovery Output Block under `OPEN DECISIONS AT OR OVER THRESHOLD`, so the count is visible without the run stopping. A production run started afterwards is what halts, because production is where an unclosed decision costs a rewrite. If the register does not exist, say so and continue.
 {% if host.capabilities.state_edit_in_place %}
 
 Edit the `Flags` cells in place; never rewrite or reorder other rows.
@@ -315,7 +315,7 @@ KICKOFF SCRIPT(S)
 {{ m.thin_rule() }}
 OPEN DECISIONS AT OR OVER THRESHOLD
 {{ m.thin_rule() }}
-[Each row of {{ m.state("open-decisions.md") }} at {% if od.status == "measured" %}{{ od.value }} or more flags{% else %}or over the threshold{% endif %}, with its current count. Or "None". Or "Register not found".]
+[Each row of {{ m.state("open-decisions.md") }} at {% if od.status in ("measured", "rule") %}{{ od.value }} or more flags{% else %}or over the threshold{% endif %}, with its current count. Or "None". Or "Register not found".]
 
 {% endif %}
 {{ m.thin_rule() }}

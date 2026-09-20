@@ -44,7 +44,7 @@ This host cannot read files. When a step below needs one of those files, ask the
 - `your-second-publication` → YOUR_SECOND_PUBLICATION
 - any other publication slug → an external publication, recorded as `external:<publication-slug>`
 
-If the URL does not reveal the publication (the short form `https://medium.com/p/<article-id>` does not), infer it from the article text against each publication's scope, using the writer step's heuristic (`pipeline/production/02-write.md`).
+If the URL does not reveal the publication (the short form `https://medium.com/p/<article-id>` does not), infer it from the article text against each publication's scope, using the writer step's heuristic (`pipeline/production/02-edit.md`).
 Either way, state which method was used and record it in Flagged Items. Never ask. This matters because Step R5 runs the tags step in full and Step R6 runs the social step in full, and both are publication-routed.
 
 **Optional:**

@@ -1,0 +1,6 @@
+# Production step 2 (editor): what the edit step checks the author's draft against.
+
+steps:
+  edit:
+    # Header names a general article must not use (content ban fixed_section_names).
+    fixed_section_name_examples: ["The Counterargument I Take Seriously", "What Would Have to Exist"]

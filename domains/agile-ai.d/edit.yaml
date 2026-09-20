@@ -1,0 +1,5 @@
+# Production step 2 (editor): subject-area examples the edit step checks against.
+steps:
+  edit:
+    # Framework names whose capitalization follows the field.
+    framework_capitalization_examples: [Scrum, Kanban, SAFe]

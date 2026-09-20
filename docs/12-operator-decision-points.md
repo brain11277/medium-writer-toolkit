@@ -192,6 +192,21 @@ AI disclosure in the article body.
 
 Register reference: R-disclosure.
 
+## Editing the author's draft
+
+### `edit.apply_mode`
+
+What the edit step is allowed to change in the draft you wrote.
+
+- `mechanical_inline`: apply mechanical corrections in place, logging every one, and put everything needing judgment on the edit sheet
+- `sheet_only`: change nothing; every finding, mechanical or not, goes on the edit sheet for you to apply
+
+**Trade-off.** Inline correction saves you a pass over things that have exactly one right answer, but it edits your file. Sheet-only leaves your file untouched and costs you that pass. Neither mode ever rewrites a sentence for style: that always goes on the sheet.
+
+- In `example-medium`: `mechanical_inline`
+
+Register reference: R-edit.
+
 ## Titles
 
 ### `titles.swap_trigger`

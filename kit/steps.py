@@ -6,6 +6,12 @@ lint: a required input must be produced by an earlier enabled step.
 
 `num` is the step number as rendered prose uses it ("1b"), `artifact` is the file the step
 writes into the run folder, and `short` is its label in run-status.md.
+
+Step 02 is the one step whose artifact it does not create: `draft.md` is the author's file,
+written by hand between step 01c and step 02, and step 02 normalises and corrects it in
+place. Step 02 also writes a second file, the edit sheet, which this inventory does not
+model because a step carries one artifact; templates reach it through
+`profile.edit.sheet_file`.
 """
 
 from __future__ import annotations
@@ -44,8 +50,10 @@ PIPELINES: Dict[str, Dict[str, Step]] = {
                    produces=("research",)),
         "01b": Step("01b", P + "01b-archive-scan.md.j2", "01b-archive-scan.md", "Archive Scan", "1b", "archive-scan.md", "archive-scan",
                     produces=("archive_scan_brief",), requires=("research",)),
-        "02": Step("02", P + "02-write.md.j2", "02-write.md", "Writer", "2", "draft.md", "draft",
-                   produces=("draft", "positions_digest"), requires=("research",), optional=("archive_scan_brief",)),
+        "01c": Step("01c", P + "01c-spine.md.j2", "01c-spine.md", "Spine", "1c", "spine.md", "spine",
+                    produces=("spine",), requires=("research",), optional=("archive_scan_brief",)),
+        "02": Step("02", P + "02-edit.md.j2", "02-edit.md", "Editor", "2", "draft.md", "draft",
+                   produces=("draft", "positions_digest"), requires=("spine", "research"), optional=("archive_scan_brief",)),
         "03": Step("03", P + "03-titles-seo.md.j2", "03-titles-seo.md", "Titles and SEO", "3", "titles.md", "titles",
                    produces=("titles",), requires=("draft",)),
         "04": Step("04", P + "04-images.md.j2", "04-images.md", "Images", "4", "images.md", "images",

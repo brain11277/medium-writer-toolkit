@@ -12,7 +12,7 @@ You do not modify the article or any pipeline output. You score, prioritize, and
 
 ## Position in Pipeline
 
-Runs **after Step 6 (Distribution) and before Step 8 (Archive Document)**. Prior step outputs are read from `output/<slug>/` on disk: `draft.md`, `titles.md`, `images.md`, `tags.md`, `social.md`. The Publish Checklist is produced after this step (the audit report sits between Step 6 and the checklist).
+Runs **after Step 6 (Distribution) and before Step 8 (Archive Document)**. Prior step outputs are read from `output/<slug>/` on disk: `spine.md`, `draft.md`, `titles.md`, `images.md`, `tags.md`, `social.md`. The Publish Checklist is produced after this step (the audit report sits between Step 6 and the checklist).
 
 ---
 
@@ -239,7 +239,7 @@ Severity: MEDIUM.
 
 ### B6: Closing CTA Compliance
 
-Check the article's closing against the writer step's closing rules (`02-write.md`).
+Check the article's closing against the writer step's closing rules (`02-edit.md`).
 
 - **GENERAL:** the final line of the body is a single follow sentence naming a specific ongoing thread, placed after the conversation hook.
 - **SERIES:** the Final Thoughts section carries one follow-or-subscribe sentence (1 to 2 follow-or-subscribe sentences naming next week's topic), and the fixed series tagline is the last line.
@@ -334,7 +334,7 @@ Compare the article's claims against each standing position.
 - Contradicts a standing position AND explicitly acknowledges the reversal in the body: no deduction. Report it plainly and name the position, because a reversal that survives to publish gets appended to `state/editorial-positions.md` at end of run.
 - Contradicts a standing position with no acknowledgment: deduction -3, severity HIGH.
 
-Report as: `C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]`. Pipeline trace for any finding is `02-write.md`, which owns the pre-draft read of the positions file.
+Report as: `C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]`. Pipeline trace for any finding is `02-edit.md`, which owns the pre-draft read of the positions file.
 
 ### Dimension C Score
 
@@ -348,7 +348,7 @@ These are the checks the Quality Gate performs. The audit does not fix them; it 
 
 ### D0: The Measured Voice Rules
 
-**This is the highest-signal block in the audit.** Measured on 15 published stories (as of 2026-09-19), the prose fingerprint separating the earning-period stories from recent ones, per 1,000 words, is: em dashes 8.6 vs 0.0; antithesis 0.03 vs 2.6; reader questions 3.0 vs 0.9; negations 1.2 vs 9.2; short paragraph share 31% vs 99%. Report each rule below with its number.
+**This is the highest-signal block in the audit.** Report each rule below with its number.
 
 The rules as the writer received them:
 
@@ -437,14 +437,14 @@ For each issue in the fix list, trace it back to the responsible step file and p
 
 | Issue type | Responsible step file |
 |---|---|
-| Word choice, voice markers, throat-clearing, hedges, transitions, tricolons, sentence rhythm, hook strength, specificity, section-end pull, subhead claim-strength, pull quote count, closing CTA compliance | `02-write.md` |
+| Word choice, voice markers, throat-clearing, hedges, transitions, tricolons, sentence rhythm, hook strength, specificity, section-end pull, subhead claim-strength, pull quote count, closing CTA compliance | `02-edit.md` |
 | Headline alignment, subtitle alignment, headline length, anchor position | `03-titles-seo.md` |
 | Hero caption, hero overlay, image style, image palette | `04-images.md` |
 | Tag alignment | `05-tags.md` |
 | Social post alignment | `06-distribution.md` |
-| Standing editorial position contradiction | `02-write.md` |
-| D0 voice rules, D1 paragraph rhythm, D5 word count and disclosure | `02-write.md` |
-| D2 em dashes, D3 subheader title case, D4 spelling | the step that emitted the file: `research.md` → `01-research.md`; `archive-scan.md` → `01b-archive-scan.md`; `draft.md` → `02-write.md`; `titles.md` → `03-titles-seo.md`; `images.md` → `04-images.md`; `tags.md` → `05-tags.md`; `social.md` → `06-distribution.md`; `audit.md` → `07-audit.md` |
+| Standing editorial position contradiction | `02-edit.md` |
+| D0 voice rules, D1 paragraph rhythm, D5 word count and disclosure | `02-edit.md` |
+| D2 em dashes, D3 subheader title case, D4 spelling | the step that emitted the file: `research.md` → `01-research.md`; `archive-scan.md` → `01b-archive-scan.md`; `spine.md` → `01c-spine.md`; `draft.md` → `02-edit.md`; `titles.md` → `03-titles-seo.md`; `images.md` → `04-images.md`; `tags.md` → `05-tags.md`; `social.md` → `06-distribution.md`; `audit.md` → `07-audit.md` |
 | D6 provenance | `01-research.md` |
 | QG RESULT disagreement, surviving `[TITLE PENDING - SEE STEP 03]` placeholder | `00-orchestrator.md` (the quality gate and the title substitution) |
 | A missing input | the step that should have written it |
@@ -463,10 +463,10 @@ ISSUE [N] [severity: HIGH, BLOCKING | HIGH | MEDIUM]
   Finding: [specific observation, e.g., "'leverage' appears 4 times in the body"]
   Where: [exact location, e.g., "paragraphs 3, 7, 11, 14"]
   Why it matters: [1 sentence on the reader-experience or pipeline-quality consequence]
-  Pipeline trace: [responsible step file, e.g., 02-write.md]
+  Pipeline trace: [responsible step file, e.g., 02-edit.md]
   Suggested edit:
     Confidence: [HIGH | MEDIUM | LOW]
-    [HIGH: specific proposed wording, e.g., "Add 'leverage' to the AI-flavor word avoidance list in 02-write.md. Proposed line: 'Avoid AI-flavor verbs: leverage, harness, unlock, navigate, delve, embark, foster.'"]
+    [HIGH: specific proposed wording, e.g., "Add 'leverage' to the AI-flavor word avoidance list in 02-edit.md. Proposed line: 'Avoid AI-flavor verbs: leverage, harness, unlock, navigate, delve, embark, foster.'"]
     [MEDIUM: directional change with example, e.g., "Strengthen the writer's voice rules to require explicit avoidance of metaphorical-journey vocabulary. Example wording: 'Avoid metaphorical journey/landscape/realm framings.'"]
     [LOW: directional change only, e.g., "The writer's opening rule may need sharper guidance on what constitutes a hook. Worth reviewing across the next 3 articles before changing."]
   Dismissible: yes

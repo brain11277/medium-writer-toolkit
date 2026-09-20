@@ -141,7 +141,7 @@ When a source cannot be reached after a genuine attempt, say so explicitly with 
 
 ## 5. Output Format (Thinking-Oriented)
 
-**Output location:** **FILE WRITE UNAVAILABLE on this host.** Output the full content for `output/YYYY-MM-DD-slug/research.md` as one fenced block headed `SAVE AS output/YYYY-MM-DD-slug/research.md`, so the operator can save it by hand. Return it in the response as well. Step 1b (Archive Scan) and Step 2 (Writer) read `research.md` from the saved file, not from the conversation.
+**Output location:** **FILE WRITE UNAVAILABLE on this host.** Output the full content for `output/YYYY-MM-DD-slug/research.md` as one fenced block headed `SAVE AS output/YYYY-MM-DD-slug/research.md`, so the operator can save it by hand. Return it in the response as well. Step 1b (Archive Scan), Step 1c (Spine), and Step 2 (Editor) read `research.md` from the saved file, not from the conversation.
 
 Open `research.md` with the Inputs confirmation line from **Run Inputs** below, so the topic travels with the file. Then structure your response in this exact order:
 

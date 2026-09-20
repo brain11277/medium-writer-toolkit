@@ -40,6 +40,7 @@ The operator made the choices below when configuring this pipeline. They are set
 | Permitted forms for the first sentence. | `voice.opening.first_sentence`: `["observation", "scene", "question"]` | as set |
 | What a subhead does. | `voice.subheads.style`: `"claim"` | makes a claim or signals a tension |
 | AI disclosure in the article body. | `disclosure.mode`: `"situational"` | only when the story contains generated prose or images, in the author's own words |
+| What the edit step is allowed to change in the draft you wrote. | `edit.apply_mode`: `"mechanical_inline"` | apply mechanical corrections in place, logging every one, and put everything needing judgment on the edit sheet |
 | Labels the archive scan requires in the research brief. | `handoffs.research_to_archive_scan.required_fields` | stated in full in the step it governs |
 | What the archive scan does when a required field is missing. | `handoffs.research_to_archive_scan.on_missing`: `"prompt_and_halt"` | name the missing inputs, ask the operator to supply them, resume on reply |
 | Archive scan tool budget per surface. Every read of any surface counts. | `budgets.archive_scan` | stated in full in the step it governs |
@@ -102,6 +103,7 @@ These are the only conditions that may stop a run. Every other gate, check or am
 - **Two files exist for one step.** Stop and report the conflict rather than guessing which to run.
 - **An open decision reaches 3 or more flags** (Open Decisions Check, before Step 1). Output the PIPELINE PAUSED block. The operator's choice, or "defer #N", resumes the run.
 - **A numeric topic reference does not resolve to an `OPEN` row** in `state/topic-queue.md` (the number does not exist, or its Status is not `OPEN`, including `COMMITTED`). Say what was found and stop.
+- **The human draft gate fails.** Output its block and wait for the operator.
 - **The archive scan finds a duplicate-slant match** (Archive Scan Gate, after Step 1b). Output the halt block from the Step 1b file. Only "proceed past archive gate", "override archive gate" count as an override; a pivot re-runs from Step 1; a cancel ends the run.
 - **The research brief lacks a field the archive scan requires** (Step 1b inputs confirmation). The scan names each missing input and how to supply it, then resumes on the operator's reply.
 - **A resume names no run folder and two folders qualify** (Resume Protocol). Ask which one; never guess.
@@ -115,7 +117,8 @@ Each step is defined in its own file in `pipeline/production/`. This pipeline wa
 
 - Step 1, Research: `01-research.md`
 - Step 1b, Archive Scan: `01b-archive-scan.md`
-- Step 2, Writer: `02-write.md`
+- Step 1c, Spine: `01c-spine.md`
+- Step 2, Editor: `02-edit.md`
 - Step 3, Titles and SEO: `03-titles-seo.md`
 - Step 4, Images: `04-images.md`
 - Step 5, Tags: `05-tags.md`
@@ -160,7 +163,8 @@ PRE-RUN FILE INVENTORY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Step 1  Research:           01-research.md            → [present | ⚠ MISSING]
 Step 1b Archive Scan:       01b-archive-scan.md       → [present | ⚠ MISSING]
-Step 2  Writer:             02-write.md               → [present | ⚠ MISSING]
+Step 1c Spine:              01c-spine.md              → [present | ⚠ MISSING]
+Step 2  Editor:             02-edit.md                → [present | ⚠ MISSING]
 Step 3  Titles and SEO:     03-titles-seo.md          → [present | ⚠ MISSING]
 Step 4  Images:             04-images.md              → [present | ⚠ MISSING]
 Step 5  Tags:               05-tags.md                → [present | ⚠ MISSING]
@@ -192,17 +196,17 @@ Reply with your choice and the run resumes from here. Reply "defer #N" to add on
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
-The threshold of 3 is not arbitrary: it is the flag count at which flagging demonstrably stopped working. Discovery runs flag but never halt on this; only production halts, because production is where an unclosed decision costs a rewrite. Record the halt and its resolution in `run-status.md`.
+Discovery runs flag but never halt on this; only production halts, because production is where an unclosed decision costs a rewrite. Record the halt and its resolution in `run-status.md`.
 
 **Write `run-status.md` now**, before Step 1, per Run Output Location below.
 
-Only proceed to Step 1 (or to the YWS Topic Concreteness Check if Article Type is SERIES) after confirming all 9 files are present.
+Only proceed to Step 1 (or to the YWS Topic Concreteness Check if Article Type is SERIES) after confirming all 10 files are present.
 
 ---
 
 ## Resume Protocol
 
-When the operator says "Resume pipeline from Step [N]" (where N can be `topic-check`, 1, 1b, 2, 3, 4, 5, 6, 7, or 8).
+When the operator says "Resume pipeline from Step [N]" (where N can be `topic-check`, 1, 1b, 1c, 2, 3, 4, 5, 6, 7, or 8).
 
 **The command may name the run folder, and should: "Resume pipeline from Step 7 in output/YYYY-MM-DD-my-slug/".** If no folder is named, list `output/` and resolve the most recent folder whose `run-status.md` shows a step that is not `DONE`; if two match, stop and ask which. Never re-derive the slug from the Topic, and never rely on conversation scrollback: a resuming session usually has none.
 
@@ -269,6 +273,7 @@ At the start of every run, create `output/YYYY-MM-DD-<slug>/` where the date is 
 |---|---|
 | 1 | `research.md` |
 | 1b | `archive-scan.md` |
+| 1c | `spine.md` |
 | 2 (post quality gate) | `draft.md` |
 | 3 | `titles.md` |
 | 4 | `images.md` |
@@ -298,7 +303,8 @@ Article Mode:  STANDARD | DEEP DIVE
 
 Step 1  research           DONE      HH:MM
 Step 1b archive-scan       DONE      HH:MM
-Step 2  draft              IN_PROGRESS
+Step 1c spine              IN_PROGRESS
+Step 2  draft              PENDING
 Step 3  titles             PENDING
 Step 4  images             PENDING
 Step 5  tags               PENDING
@@ -427,7 +433,7 @@ This gate runs from the Step 1b file. The orchestrator acknowledges and enforces
 
 ## STEP 2: WRITE THE ARTICLE
 
-**Step file:** `02-write.md`
+**Step file:** `02-edit.md`
 
 **Inputs to pass:** Article Type, Article Mode, Reader Level, Tone Mode, full Step 1 output (research notes + Handoff Summary), **Archive Scan Brief from Step 1b (cite-or-extend list, different-slant list, override status if applicable),** Author context, Prior articles, Audience, contents of `state/editorial-positions.md`
 For SERIES: also pass Series Name, Series Position, Series Publication, Topic Concreteness Gate result
@@ -440,7 +446,7 @@ A voice variance never licenses a neutral explainer, and a citation-heavy piece 
 
 Step 2 reads `state/editorial-positions.md` before drafting; a draft that contradicts a standing position without explicitly acknowledging the reversal is a Step 7 audit finding, not a style preference.
 
-**Read and execute `02-write.md`.**
+**Read and execute `02-edit.md`.**
 
 **Output passes to:** Quality Gate (below), then Steps 3, 4, and 5 **in parallel**
 
@@ -827,7 +833,8 @@ PLATFORM: Reddit
 STEP FILES USED (for your records)
 Step 1  Research:           [01-research.md]
 Step 1b Archive Scan:       [01b-archive-scan.md]
-Step 2  Writer:             [02-write.md]
+Step 1c Spine:              [01c-spine.md]
+Step 2  Editor:             [02-edit.md]
 Step 3  Titles and SEO:     [03-titles-seo.md]
 Step 4  Images:             [04-images.md]
 Step 5  Tags:               [05-tags.md]
@@ -871,7 +878,7 @@ Article ID: not yet assigned; promote this row after publishing (see ★ above).
 
 **To resume after a stopped pipeline:**
 > "Resume pipeline from Step [N]"
-> (where N can be `topic-check`, 1, 1b, 2, 3, 4, 5, 6, 7, or 8)
+> (where N can be `topic-check`, 1, 1b, 1c, 2, 3, 4, 5, 6, 7, or 8)
 
 **If the YWS Topic Concreteness Check finds no anchor (SERIES only):**
 The pipeline does not stop. It displays a notice block with the original Topic and a recommended rephrase pattern, logs a `NEEDS YOU` line, and continues on the compensation path: the writer step enforces higher anchor density in the body. To run on a revised Topic instead, reply:

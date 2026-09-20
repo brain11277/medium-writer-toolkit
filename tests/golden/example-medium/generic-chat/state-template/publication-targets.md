@@ -6,7 +6,7 @@ External publications an article can be submitted to instead of a home publicati
 
 | Concern | Step |
 |---|---|
-| **Read** | Production Step 2 (Writer) picks the target when it infers the publication. Production Step 5 (Tags) routes tags to it. Production Step 6 (Distribution) routes community sharing by it. The production orchestrator records it in the COMMITMENT block and the Scheduled row. |
+| **Read** | Production Step 2 (Editor) picks the target when it infers the publication. Production Step 5 (Tags) routes tags to it. Production Step 6 (Distribution) routes community sharing by it. The production orchestrator records it in the COMMITMENT block and the Scheduled row. |
 | **Write** | Operator maintained. No step writes this file. |
 
 **Write discipline: operator maintained.** Only the operator edits this file. A run that finds a target inactive, closed or wrong reports it in its output for the operator to fix here; it never edits the table itself.

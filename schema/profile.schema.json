@@ -357,8 +357,67 @@
         }
       }
     },
+    "edit": {
+      "type": "object",
+      "required": [
+        "apply_mode"
+      ],
+      "properties": {
+        "apply_mode": {
+          "type": "string",
+          "enum": [
+            "mechanical_inline",
+            "sheet_only"
+          ],
+          "x-decision": {
+            "id": "R-edit",
+            "group": "editing",
+            "summary": "What the edit step is allowed to change in the draft you wrote.",
+            "choices": {
+              "mechanical_inline": "apply mechanical corrections in place, logging every one, and put everything needing judgment on the edit sheet",
+              "sheet_only": "change nothing; every finding, mechanical or not, goes on the edit sheet for you to apply"
+            },
+            "tradeoff": "Inline correction saves you a pass over things that have exactly one right answer, but it edits your file. Sheet-only leaves your file untouched and costs you that pass. Neither mode ever rewrites a sentence for style: that always goes on the sheet."
+          }
+        },
+        "mechanical": {
+          "type": "array",
+          "description": "Which mechanical categories may be corrected in place under mechanical_inline. Removing one moves it to the sheet."
+        },
+        "sheet_file": {
+          "type": "string"
+        },
+        "keep_original": {
+          "type": "boolean",
+          "description": "Copy the draft as the author wrote it to draft-as-written.md before any correction."
+        }
+      }
+    },
     "gates": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "human_draft": {
+          "type": "object",
+          "description": "The halt between the spine and the edit step, while the author writes. Its only behaviour is halt: a run cannot default its way past a draft that does not exist.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "on_fail": {
+              "type": "string",
+              "enum": [
+                "halt"
+              ]
+            },
+            "resume_step": {
+              "type": "string"
+            },
+            "draft_file": {
+              "type": "string"
+            }
+          }
+        }
+      }
     },
     "handoffs": {
       "type": "object",

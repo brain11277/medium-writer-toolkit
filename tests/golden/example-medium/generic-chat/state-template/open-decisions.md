@@ -22,7 +22,7 @@ Every run reads this file before Step 1 and increments `Flags` on any row the ru
 - **A production run halts** before Step 1 on any row at `Flags` 3 or more, and puts the decision to the operator with its options already written out. It resumes on the answer. Replying `defer #N` adds a flag and continues.
 - **A discovery run never halts on this.** It reports rows at or over the threshold in its output block and carries on.
 
-The threshold is 3: the flag count at which flagging demonstrably stopped working.
+The threshold is 3, a rule rather than a measurement.
 
 **Closing a row:** set `Status` to `CLOSED YYYY-MM-DD` and write the decision in `Resolution`. Never delete a row, and never reset a flag count: the count is the record of how long the decision went unmade.
 

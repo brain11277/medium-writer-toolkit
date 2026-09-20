@@ -104,7 +104,15 @@ Worked example: `"claim"`.
 Trade-off: A fixed line is simple and always compliant but repeats on every piece; situational disclosure is precise but relies on judgment each time; none suits pipelines that never generate prose or images.
 Worked example: `"situational"`.
 
-### 5. Titles
+### 5. Editing your draft
+
+**`edit.apply_mode`**: What the edit step is allowed to change in the draft you wrote.
+- `mechanical_inline`: apply mechanical corrections in place, logging every one, and put everything needing judgment on the edit sheet
+- `sheet_only`: change nothing; every finding, mechanical or not, goes on the edit sheet for you to apply
+Trade-off: Inline correction saves you a pass over things that have exactly one right answer, but it edits your file. Sheet-only leaves your file untouched and costs you that pass. Neither mode ever rewrites a sentence for style: that always goes on the sheet.
+Worked example: `"mechanical_inline"`.
+
+### 6. Titles
 
 **`titles.swap_trigger`**: Numeric headline swap trigger. Requires a measured empirical value when set.
 Trade-off: A numeric trigger automates the call but needs a measured baseline from your own stats; null means you decide by eye.
@@ -114,7 +122,7 @@ Worked example: `null`.
 Trade-off: Auditor judgment handles odd lengths sensibly; a fixed score is more predictable.
 Worked example: `"auditor_judgment"`.
 
-### 6. Images
+### 7. Images
 
 **`images.overlay_color_source`**: Where overlay text colors may come from.
 - `palette_only`: only the palette's own colors
@@ -122,7 +130,7 @@ Worked example: `"auditor_judgment"`.
 Trade-off: Palette-only keeps images strictly on palette; allowing neutrals gives more legible overlay text.
 Worked example: `"palette_or_neutral"`.
 
-### 7. Distribution
+### 8. Distribution
 
 **`rotation.row_date`**: Which date a rotation log row carries.
 - `run_date`: the date the run wrote the row; slot noted when known
@@ -144,7 +152,7 @@ Worked example: `null`.
 Trade-off: Target topics fit the reader who found the piece through its destination; the fallback masthead keeps your usual communities.
 Worked example: `"target_topics"`.
 
-### 8. Archive
+### 9. Archive
 
 **`archive.on_existing`**: When a doc for this article already exists.
 - `replace`: one doc per article, same title
@@ -152,7 +160,7 @@ Worked example: `"target_topics"`.
 Trade-off: One document per article keeps the archive clean; version suffixes keep every past copy.
 Worked example: `"replace"`.
 
-### 9. Audit
+### 10. Audit
 
 **`audit.dedupe_overlaps`**: Score overlapping checks once (rhythm, opening hook) instead of twice.
 Trade-off: Scoring once keeps scores honest; scoring twice keeps each dimension self-contained.
@@ -165,7 +173,7 @@ Worked example: `true`.
 Trade-off: Stamp-only is cheapest; re-verify catches mechanical regressions; forbid is strictest and slowest.
 Worked example: `"stamp_only"`.
 
-### 10. Discovery
+### 11. Discovery
 
 **`discovery.series_approval_modes`**: Discovery modes that may approve a new series.
 Trade-off: Allowing both modes lets a single-topic run start a series; Mode 2 only keeps series decisions to broad scans.

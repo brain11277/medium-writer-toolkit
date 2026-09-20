@@ -6,7 +6,7 @@ This folder is a complete, self-contained content pipeline rendered for **Generi
 
 | Path | What it is |
 |---|---|
-| `production/` | 9 steps plus an orchestrator: topic to a publish-ready Medium article and its distribution package |
+| `production/` | 10 steps plus an orchestrator: topic to a publish-ready Medium article and its distribution package |
 | `discovery/` | 6 steps plus an orchestrator: is a topic worth writing, and at what angle |
 | `remediation/` | fixing and re-sharing an article that is already published |
 | `state-template/` | empty state files; copy them to `state/` once (see `STATE-README.md`) |

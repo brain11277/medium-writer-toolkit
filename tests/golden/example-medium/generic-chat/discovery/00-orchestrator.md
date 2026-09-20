@@ -15,6 +15,7 @@ The operator made the choices below when configuring this pipeline. They are set
 | Permitted forms for the first sentence. | `voice.opening.first_sentence`: `["observation", "scene", "question"]` | as set |
 | What a subhead does. | `voice.subheads.style`: `"claim"` | makes a claim or signals a tension |
 | AI disclosure in the article body. | `disclosure.mode`: `"situational"` | only when the story contains generated prose or images, in the author's own words |
+| What the edit step is allowed to change in the draft you wrote. | `edit.apply_mode`: `"mechanical_inline"` | apply mechanical corrections in place, logging every one, and put everything needing judgment on the edit sheet |
 | Labels the archive scan requires in the research brief. | `handoffs.research_to_archive_scan.required_fields` | stated in full in the step it governs |
 | What the archive scan does when a required field is missing. | `handoffs.research_to_archive_scan.on_missing`: `"prompt_and_halt"` | name the missing inputs, ask the operator to supply them, resume on reply |
 | Archive scan tool budget per surface. Every read of any surface counts. | `budgets.archive_scan` | stated in full in the step it governs |

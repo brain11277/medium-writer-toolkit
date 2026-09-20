@@ -29,7 +29,7 @@ paths:
   tools: "tools/"
 
 pipeline:
-  production: ["01", "01b", "02", "03", "04", "05", "06", "07", "08"]
+  production: ["01", "01b", "01c", "02", "03", "04", "05", "06", "07", "08"]
   discovery: ["1", "2", "3", "4", "5", "6"]
   remediation: ["00"]
   step_lookup: single_listing
@@ -195,7 +195,20 @@ content_bans:
 disclosure:
   mode: situational
 
+edit:
+  apply_mode: mechanical_inline
+  # Categories the edit step may correct in place. Each has exactly one right answer, so
+  # correcting it is not a judgment about the writing. Remove one and it moves to the sheet.
+  mechanical: [em_dashes, spelling, subhead_case, mid_prose_bold]
+  sheet_file: edit-sheet.md
+  keep_original: true
+
 gates:
+  human_draft:
+    enabled: true
+    on_fail: halt
+    resume_step: "02"
+    draft_file: draft.md
   topic_concreteness:
     enabled: true
     applies_to: [SERIES]
@@ -442,15 +455,15 @@ empirical:
     metaphorical_vs_anchored_a:
       value: {metaphorical: [0.01, 0.02], anchored: [0.20, null]}
       status: asserted
-      note: "retired as a live figure (ADR-006); kept for the record"
+      note: "example figure, never measured; kept only to show the shape of the key"
     metaphorical_vs_anchored_b:
       value: {abstract: [0.01, 0.03], anchored: [0.06, 0.12]}
       status: asserted
-      note: "retired upstream as ASSERTED"
+      note: "example figure, never measured"
   read_ratio:
     value: {diagnostic_below: 0.30, dataset_mean: 0.30}
     status: asserted
-    note: "from the operator's archive data; sample size not recorded, so it is a diagnostic only, never a trigger"
+    note: "example value; replace with your own from your stats page. See docs/07-state-files.md, How to measure yours"
   stylometry:
     value:
       em_dashes_per_1000: {earners: 8.6, recent: 0.0}
@@ -458,10 +471,8 @@ empirical:
       reader_questions_per_1000: {earners: 3.0, recent: 0.9}
       negations_per_1000: {earners: 1.2, recent: 9.2}
       short_paragraph_share: {earners: 0.31, recent: 0.99}
-    status: measured
-    sample_size: 15
-    source_file: "performance review (operator state)"
-    note: "seven stories from the earning period, eight recent; per 1,000 words"
+    status: asserted
+    note: "example values, per 1,000 words, contrasting a set of well-performing stories with a set of weaker ones. Yours will differ and these are not applied as evidence while the status is asserted. See docs/07-state-files.md, How to measure yours"
   audit_thresholds:
     value:
       sentence_length_stddev: {pass: 7, fail_below: 5}
@@ -471,11 +482,11 @@ empirical:
       section_end_share: 0.50
       subhead_share: 0.50
     status: asserted
-    note: "zero deductions in thirteen runs for A1, A2, A3, A5, A6; re-baselining is proposed in the improvement plan, not invented here"
+    note: "example thresholds; re-baseline them from your own audit history rather than trusting these"
   open_decisions_threshold:
     value: 3
-    status: measured
-    note: "the flag count at which flagging demonstrably stopped working"
+    status: rule
+    note: "a policy choice, not a measurement: the number of unanswered questions after which a run stops and asks. Raise it if you would rather push through."
   metrics_staleness_days: {value: 60, status: rule}
   occupancy_window_days: {value: 30, status: rule}
   hard_exclusions_review_days: {value: 90, status: rule}

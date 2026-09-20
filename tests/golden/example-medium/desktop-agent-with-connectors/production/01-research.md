@@ -141,7 +141,7 @@ When a source cannot be reached after a genuine attempt, say so explicitly with 
 
 ## 5. Output Format (Thinking-Oriented)
 
-**Output location:** Write the full research output to `output/YYYY-MM-DD-slug/research.md` in Markdown, **and** return it in the response. Step 1b (Archive Scan) and Step 2 (Writer) read `research.md` from disk, not from the conversation.
+**Output location:** Write the full research output to `output/YYYY-MM-DD-slug/research.md` in Markdown, **and** return it in the response. Step 1b (Archive Scan), Step 1c (Spine), and Step 2 (Editor) read `research.md` from disk, not from the conversation.
 
 Open `research.md` with the Inputs confirmation line from **Run Inputs** below, so the topic travels with the file. Then structure your response in this exact order:
 

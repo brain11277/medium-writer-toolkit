@@ -215,6 +215,10 @@ def _decision_applies(key: str, profile: dict, host: dict) -> bool:
         return "01b" in profile.get("pipeline", {}).get("production", [])
     if key == "budgets.archive_scan":
         return "01b" in profile.get("pipeline", {}).get("production", [])
+    if key.startswith("edit."):
+        return "02" in profile.get("pipeline", {}).get("production", [])
+    if key.startswith("gates.human_draft"):
+        return "01c" in profile.get("pipeline", {}).get("production", [])
     return True
 
 

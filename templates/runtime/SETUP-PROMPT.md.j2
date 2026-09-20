@@ -1,8 +1,8 @@
 {#- ADR-029: an interview an AI assistant runs to build a new operator's profile. A prompt,
     not a wizard: the assistant asks, explains trade-offs, and emits YAML for the operator to
     save. The option list is the schema's decision catalog, so it cannot drift. -#}
-{% set groups = ["run-safety", "orchestration", "structure", "voice", "titles", "images", "distribution", "archive", "audit", "discovery"] %}
-{% set group_titles = {"run-safety": "Run safety", "orchestration": "How the pipeline runs", "structure": "Article structure", "voice": "Voice", "titles": "Titles", "images": "Images", "distribution": "Distribution", "archive": "Archive", "audit": "Audit", "discovery": "Discovery"} %}
+{% set groups = ["run-safety", "orchestration", "structure", "voice", "editing", "titles", "images", "distribution", "archive", "audit", "discovery"] %}
+{% set group_titles = {"run-safety": "Run safety", "orchestration": "How the pipeline runs", "structure": "Article structure", "voice": "Voice", "editing": "Editing your draft", "titles": "Titles", "images": "Images", "distribution": "Distribution", "archive": "Archive", "audit": "Audit", "discovery": "Discovery"} %}
 # Setup Interview: Build Your Own Profile
 
 **For the operator:** paste everything below the line into your AI assistant. It will interview you, explain each choice, and write a profile you save as `profiles/<your-id>.yaml` in the kit, then build with `python build.py --profile <your-id>`. Nothing is published or sent anywhere.

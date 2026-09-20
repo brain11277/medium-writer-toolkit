@@ -1,7 +1,7 @@
-# Production step 2 (writer): subject-area examples.
+# Production step 1c (spine): subject-area examples for the outline the author writes from.
 steps:
-  writer:
-    # Appended to concreteness_anchors.does_not_count in the writer's list.
+  spine:
+    # Appended to concreteness_anchors.does_not_count in the spine's anchor list.
     does_not_count_more:
       - 'Generic group references ("Big Tech," "the industry," "experienced engineers")'
     # The general follow line: a specific thread versus a generic ask.
@@ -15,5 +15,3 @@ steps:
     series_technique_examples: [YAGNI, KISS, MVP]
     series_closing_example: "The Power of Doing Less, Better"
     series_conversation_hook_example: "How have you applied the principle of simplicity on your team, and what challenges or successes have you encountered in 'doing less' to achieve more?"
-    # Framework names whose capitalization follows the field.
-    framework_capitalization_examples: [Scrum, Kanban, SAFe]

@@ -1,0 +1,78 @@
+{#- Production step 1c: the spine. Turns the research (and the archive scan brief, when it
+    ran) into the plan the author writes the article from. It produces an outline and an
+    evidence map, never prose.
+
+    SKELETON: the section bodies land in the next phase. The contract below is final: the
+    inputs, the output file, the section order, and the halt that follows. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/voice-rules.md.j2" as v with context %}
+{% set series = identity.series[0] if (profile.features.series and identity.series) else none %}
+{% set S = m.type_token("SERIES") if series else "" %}
+{% set spine = m.run_file("spine.md") %}
+{% set draft = m.run_file(profile.gates.human_draft.draft_file) %}
+{% set research = m.run_file("research.md") %}
+{% set brief = m.run_file("archive-scan.md") %}
+{% set nums = {} %}
+{% for s in derived.inventory.production %}{% set _ = nums.update({s.id: s.num}) %}{% endfor %}
+{% set has_scan = "01b" in nums %}
+# {{ platform.display_name }} Article Spine
+<!-- Step {{ nums["01c"] }} of the {{ profile.id }} production pipeline, rendered for {{ host.id }} -->
+
+## Role
+
+You are a researcher and editor building the plan for an article **the author will write**. You produce a thesis, an outline, an evidence map and a related-reading plan. You do not write the article, you do not draft sections, and you do not produce sample paragraphs the author could paste. Where you are tempted to write a sentence of the piece, describe what belongs there instead.
+
+{% if platform.distribution.ai_text_policy is defined %}
+This division is deliberate. {{ platform.display_name }}'s policy on AI content is that {{ platform.distribution.ai_text_policy }}. Outlining and research sit inside that exemption. Prose does not.
+{% endif %}
+
+---
+
+## Inputs
+
+| Input | Where it comes from | Required |
+|---|---|---|
+| Full research notes and Handoff Summary | `{{ research }}` | yes |
+{% if has_scan %}
+| Archive Scan Brief | `{{ brief }}` | yes |
+{% endif %}
+| Article Type, Article Mode, Reader Level, Tone Mode | the run inputs | yes |
+{% if profile.features.editorial_positions %}
+| Standing editorial positions | `{{ m.state("editorial-positions.md") }}` | yes |
+{% endif %}
+
+{% if host.capabilities.file_read %}
+Read each one from disk before you begin. A missing required input is a halt, not something to work around.
+{% else %}
+{{ fb.file_read(research, "build the spine from the research") }} A missing required input is a halt, not something to work around.
+{% endif %}
+
+---
+
+## Output
+
+Write `{{ spine }}` with these sections, in this order:
+
+1. **Thesis.** One sentence, plus what goes wrong if the reader keeps doing the thing it argues against, and the trade-off it accepts.
+2. **Outline.** One entry per section: the working claim, the concrete anchor it is built on, and the verified evidence available for it with locators.
+3. **Opening options.** Two or three, each obeying the opening rule.
+4. **Closing guidance.** What the ending has to do, and the one ask it carries.
+5. **Related Reading plan.**{% if has_scan %} Which prior articles to cite or contrast, the anchor phrase for each, and where it belongs.{% else %} No archive scan ran, so this section records that no cross-links are planned.{% endif %}
+
+6. **What only you can supply.** The personal moment, the position, the lived scenario. Named, not written.
+7. **Targets.** Word band for the mode, section count, and the measured voice rules the edit step will check.
+
+Every factual item in the evidence map carries its provenance tag and locator from the research notes. An item that cannot be traced is listed under "resolve or drop before use" and never presented as available evidence.
+
+{% if host.capabilities.file_write %}
+Write the file, then return a short summary in the response. The file is the deliverable.
+{% else %}
+{{ fb.file_write(spine) }}
+{% endif %}
+
+---
+
+## Then stop
+
+The spine is the end of this leg of the run. The author writes `{{ draft }}` next, in the run folder, and the pipeline resumes at Step {{ nums["02"] }} once it exists. Do not continue to any later step, and do not begin the article yourself. The orchestrator's Human Draft Gate states the exact resume instruction; emit that gate block and wait.
