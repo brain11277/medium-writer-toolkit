@@ -25,6 +25,11 @@ identity_ref: identity.local.yaml   # your identity file (never committed)
 2. **`pipeline`**: which steps each pipeline runs. Leave a step out and the orchestrator,
    inventory and checklist leave it out too. The build refuses a list where a step's
    required input has no producer.
+
+   The steps you can drop are the tail (`03` through `08`, in any combination) and the
+   archive scan (`01b`). Research, the spine and the edit step (`01`, `01c`, `02`) are the
+   spine of the thing: the orchestrator assumes all three, and the handoff graph will refuse
+   a list that omits one while keeping anything downstream.
 3. **`features`**: optional machinery. Start with most of it off; turn things on as you need
    them. Each feature adds a state file (see `docs/07-state-files.md`).
 4. **`article_types` and `modes`**: what you publish and how long. A type with `series_ref`

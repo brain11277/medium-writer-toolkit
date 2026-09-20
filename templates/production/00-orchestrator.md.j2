@@ -23,9 +23,11 @@
 {% set as_on = asg and asg.enabled %}
 {% set hd = profile.gates.human_draft if ("01c" in S and profile.gates.human_draft is defined) else none %}
 {% set hd_on = hd and hd.enabled %}
-{#- The step the archive scan gate hands off to: the spine when it runs, else the editor.
-    Read off the inventory directly: the n() macro is not defined until further down. -#}
-{% set nxt = S["01c"].num if "01c" in S else S["02"].num %}
+{#- The step the archive scan gate hands off to: the spine when it runs, else the editor,
+    else whatever step follows the scan. Read off the inventory directly, because the n()
+    macro is not defined until further down. -#}
+{% set nxt_ids = ["01c", "02"] | select("in", S) | list %}
+{% set nxt = S[nxt_ids[0]].num if nxt_ids else (steps[-1].num if steps else "1") %}
 {% set qg = profile.gates.quality %}
 {% set PD = platform.display_name %}
 {% set share = platform.features.share_token %}
@@ -58,7 +60,7 @@
 {% macro art(id) %}{{ S[id].artifact }}{% endmacro %}
 {% macro steps_list(ids) %}{% set nums = [] %}{% for i in ids if i in S %}{% set _ = nums.append(S[i].num) %}{% endfor %}{{ "Step" if nums | length == 1 else "Steps" }} {{ nums | oxford("and") }}{% endmacro %}
 # {{ PD }} Article Pipeline: Full Orchestrator
-<!-- Rendered by content-pipeline-kit: profile {{ profile.id }}, host {{ host.id }}. -->
+<!-- Rendered by medium-writer-toolkit: profile {{ profile.id }}, host {{ host.id }}. -->
 
 ## Instructions for the Assistant
 
@@ -259,11 +261,13 @@ A parked topic gets no special treatment once resolved. It runs {% if tc_on %}th
 **Reader Level:** {{ profile.voice.reader_level_default }} (default){% for l in profile.voice.reader_levels if l != profile.voice.reader_level_default %} | {{ l }}{% endfor +%}
 **Tone Mode:** {{ profile.voice.tone_mode_default }} (default){% for l in profile.voice.tone_modes if l != profile.voice.tone_mode_default %} | {{ l }}{% endfor +%}
 **Author context (optional):** [Any vantage point, experience, or angle]
-**Search anchor (optional, supplied by Discovery):** [Named entity, artifact, role, or comparison the angle is anchored to | or: SEARCH-EXEMPT]. Passed through to Step {{ n("03") }}, which uses it to seed the primary keyphrase. When SEARCH-EXEMPT, Step {{ n("03") }} skips its keyphrase demand check. When absent (the article did not run through Discovery), Step {{ n("03") }} runs its own demand check as normal. Do not invent a value for this field; leave it blank if Discovery did not supply one.
+**Search anchor (optional, supplied by Discovery):** [Named entity, artifact, role, or comparison the angle is anchored to | or: SEARCH-EXEMPT].{% if "03" in S %} Passed through to Step {{ n("03") }}, which uses it to seed the primary keyphrase. When SEARCH-EXEMPT, Step {{ n("03") }} skips its keyphrase demand check. When absent (the article did not run through Discovery), Step {{ n("03") }} runs its own demand check as normal.{% endif %} Do not invent a value for this field; leave it blank if Discovery did not supply one.
 **Constraints (optional):** [Anything to avoid, specific angle preference]
 **Prior articles (optional but recommended):** [Title + one-line summary. Used for cross-linking, style rotation, thematic continuity.{% if "01b" in S %} Note: Step {{ n("01b") }} also performs an automated archive scan against the {{ archive.display_name }} archive of published articles, so this manual list is supplementary, not the primary source.{% endif %}]
 **Closing CTA mode:** {{ profile.closing.cta_mode_default }} (default){% for c in profile.closing.cta_modes if c != profile.closing.cta_mode_default %} | {{ c }}{% endfor +%}
-  Scope: social and promo copy in Step {{ n("06") }} only. The article's own closing is owned by Step {{ n("02") }} Section 4c for every article type and is not governed by this setting.
+{% if "06" in S %}
+  Scope: social and promo copy in Step {{ n("06") }} only. The article's own closing is the author's, per the closing plan{% if "01c" in S %} Step {{ n("01c") }} sets{% endif %}, and is not governed by this setting.
+{% endif %}
 **{{ PD }} URL:** {{ URL_PH }} (placeholder, replace at publish time)
 {% if share %}
 **{{ PD }} {{ ST }}:** {{ ST_PH }} (placeholder, generate from {{ PD }}'s share menu after publishing)
@@ -310,7 +314,7 @@ At the start of every run, create `{{ RUN }}` where the date is the run date and
 
 This check runs only for {{ SER }} article runs. {% for t in profile.article_types if t.gates is not defined or "topic_concreteness" not in t.gates %}{{ m.type_token(t.id) }}{% if not loop.last %} and {% endif %}{% endfor %} articles skip this check entirely and proceed directly to Step {{ n("01") }}.
 
-**Why this gate exists.** The {{ ser_abbr }} compound title format `{{ ser.title_prefix }}[Topic]{{ ser.separator }}[Subtitle]` carries about {{ tc_ph }} characters of fixed prefix overhead before the Topic field begins. A metaphorical or abstract Topic ({% for t in domain.examples.abstract_series_topics %}"{{ t }}"{% if not loop.last %}, {% endif %}{% endfor %}) leaves no concrete anchor for feed readers to lock onto. **Keep this gate on editorial grounds** (an abstract Topic wastes the fixed series prefix and gives Step {{ n("03") }} no anchor to build on), not on a view-rate statistic: no such figure is applied unless it is measured and recorded with its date and source. The metaphor or reframe belongs in the Subtitle, anchored to a concrete Topic.
+**Why this gate exists.** The {{ ser_abbr }} compound title format `{{ ser.title_prefix }}[Topic]{{ ser.separator }}[Subtitle]` carries about {{ tc_ph }} characters of fixed prefix overhead before the Topic field begins. A metaphorical or abstract Topic ({% for t in domain.examples.abstract_series_topics %}"{{ t }}"{% if not loop.last %}, {% endif %}{% endfor %}) leaves no concrete anchor for feed readers to lock onto. **Keep this gate on editorial grounds** (an abstract Topic wastes the fixed series prefix{% if "03" in S %} and gives Step {{ n("03") }} no anchor to build on{% endif %}), not on a view-rate statistic: no such figure is applied unless it is measured and recorded with its date and source. The metaphor or reframe belongs in the Subtitle, anchored to a concrete Topic.
 
 **Concreteness criteria.** The Topic must contain at least one of:
 
@@ -341,7 +345,7 @@ This check runs only for {{ SER }} article runs. {% for t in profile.article_typ
 {{ m.rule() }}
 Topic provided: [echo original Topic verbatim]
 Issue: The Topic does not contain a concrete anchor ({{ anc_labels | oxford("or") }}).
-Why this matters: the {{ ser_abbr }} compound title spends about {{ tc_ph }} characters on the fixed series prefix before the Topic field begins, so an abstract Topic leaves feed readers no anchor and gives Step {{ n("03") }} nothing to build a keyphrase on. This gate is kept on editorial grounds.
+Why this matters: the {{ ser_abbr }} compound title spends about {{ tc_ph }} characters on the fixed series prefix before the Topic field begins, so an abstract Topic leaves feed readers no anchor{% if "03" in S %} and gives Step {{ n("03") }} nothing to build a keyphrase on{% endif %}. This gate is kept on editorial grounds.
 
 Suggested rephrase pattern: "{{ ser.title_prefix }}[Concrete Topic]{{ ser.separator }}[Reframe / Metaphor / Argument]"
 Example: instead of "{{ rx.abstract }}", use Topic {{ rx.concrete_topics | quoted_list | replace('", "', '" or "') }} with the original phrasing as the Subtitle.

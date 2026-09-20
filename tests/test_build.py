@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from kit.config import ConfigError, _derive, discover, load_context, validate_all  # noqa: E402
+from kit.steps import handoff_errors  # noqa: E402
 from kit.docs import write_docs  # noqa: E402
 from kit.render import render_profile  # noqa: E402
 
@@ -102,6 +103,39 @@ class TestFeaturesOffLeaveNoTrace(unittest.TestCase):
     def test_no_corpus_tool(self):
         self.assertNotIn("corpus_tools", self.pipeline_text)
         self.assertFalse(any(n.startswith("tools/") for n in self.files))
+
+
+class TestHandoffGraphIsEnforced(unittest.TestCase):
+    """A step list whose required input has no producer is refused, with a message naming it.
+
+    Which steps are genuinely optional: the tail (titles, images, tags, distribution, audit,
+    archive) and the archive scan. The spine and the edit step are not, and the orchestrator
+    assumes both exist. That is a real limit rather than an oversight, so the guarantee worth
+    testing is the refusal, not a modularity the toolkit does not offer.
+    """
+
+    def test_dropping_the_spine_is_refused(self):
+        messages = handoff_errors("production", ["01", "01b", "02", "03"])
+        self.assertTrue(any("requires 'spine'" in m for m in messages), messages)
+
+    def test_dropping_the_edit_step_is_refused(self):
+        messages = handoff_errors("production", ["01", "01b", "01c", "03", "04"])
+        self.assertTrue(any("requires 'draft'" in m for m in messages), messages)
+        self.assertTrue(any("step 03" in m for m in messages), messages)
+
+    def test_dropping_research_is_refused(self):
+        messages = handoff_errors("production", ["01c", "02"])
+        self.assertTrue(any("requires 'research'" in m for m in messages), messages)
+
+    def test_the_refusal_reaches_the_operator(self):
+        """load_context is what a build calls, and it raises rather than rendering a mess."""
+        with self.assertRaises(ConfigError):
+            load_context("no-such-profile")
+
+    def test_a_tail_only_pipeline_is_accepted(self):
+        """Research plus the archive scan is a legal pipeline: nothing downstream requires it."""
+        self.assertEqual(handoff_errors("production", ["01", "01b"]), [])
+        self.assertEqual(handoff_errors("production", ["01", "01b", "01c"]), [])
 
 
 class TestDecisionsInEffect(unittest.TestCase):

@@ -1,5 +1,5 @@
 # Medium Article Pipeline: Full Orchestrator
-<!-- Rendered by content-pipeline-kit: profile example-medium, host generic-chat. -->
+<!-- Rendered by medium-writer-toolkit: profile example-medium, host generic-chat. -->
 
 ## Instructions for the Assistant
 
@@ -263,7 +263,7 @@ A parked topic gets no special treatment once resolved. It runs the YWS Concrete
 **Constraints (optional):** [Anything to avoid, specific angle preference]
 **Prior articles (optional but recommended):** [Title + one-line summary. Used for cross-linking, style rotation, thematic continuity. Note: Step 1b also performs an automated archive scan against the Google Drive archive of published articles, so this manual list is supplementary, not the primary source.]
 **Closing CTA mode:** FOLLOW (default) | RELATED_LINK | NEWSLETTER
-  Scope: social and promo copy in Step 6 only. The article's own closing is owned by Step 2 Section 4c for every article type and is not governed by this setting.
+  Scope: social and promo copy in Step 6 only. The article's own closing is the author's, per the closing plan Step 1c sets, and is not governed by this setting.
 **Medium URL:** {MEDIUM_URL} (placeholder, replace at publish time)
 **Medium friend link:** {FRIEND_LINK} (placeholder, generate from Medium's share menu after publishing)
 **Audience:** Informed practitioners, already knowledgeable, skeptical of generic takes

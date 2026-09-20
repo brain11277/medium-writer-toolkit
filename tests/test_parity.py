@@ -271,6 +271,51 @@ class TestConfigIsWired(unittest.TestCase):
             ctx.data["profile"]["audit"]["fix_list_max"] = 4
         self.assertFollows("production/07-audit.md.j2", m, ["**Soft cap of 4 issues.**"], ["Soft cap of 5 issues"])
 
+    def test_edit_apply_mode_sheet_only(self):
+        """sheet_only must leave the author's file alone, everywhere that decision shows."""
+        def m(ctx):
+            ctx.data["profile"]["edit"]["apply_mode"] = "sheet_only"
+            # The Decisions in Effect table reads derived.decisions; recompute as the build does.
+            ctx.data["derived"] = _derive(ctx.data["profile"], ctx.data["identity"], ctx.data["host"], [])
+        self.assertFollows("production/02-edit.md.j2", m,
+                           ["This profile does not let you change the author's file at all",
+                            "Leave `output/<slug>/draft.md` byte for byte as you found it.",
+                            "This profile applies nothing in place."],
+                           ["FIX <n>: line <L>:", "lets you correct mechanical items in place"])
+        self.assertFollows("production/00-orchestrator.md.j2", m, ["`edit.apply_mode`: `\"sheet_only\"`"],
+                           ["`edit.apply_mode`: `\"mechanical_inline\"`"])
+
+    def test_edit_mechanical_categories(self):
+        """Dropping a mechanical category moves it off the inline path."""
+        def m(ctx):
+            ctx.data["profile"]["edit"]["mechanical"] = ["em_dashes"]
+        self.assertFollows("production/02-edit.md.j2", m,
+                           ["correct mechanical items in place: em dashes"],
+                           ["**Spelling.**", "**Subhead title case.**", "**Mid-prose bold.**"])
+
+    def test_edit_sheet_file_name(self):
+        """The sheet's filename is config, and reaches every step that names it."""
+        def m(ctx):
+            ctx.data["profile"]["edit"]["sheet_file"] = "fix-list.md"
+        for t in ("production/02-edit.md.j2", "production/00-orchestrator.md.j2"):
+            self.assertFollows(t, m, ["fix-list.md"], ["edit-sheet.md"])
+
+    def test_human_draft_gate_resume_step(self):
+        """The gate names the resume step from config, not from a typed number."""
+        def m(ctx):
+            ctx.data["profile"]["gates"]["human_draft"]["draft_file"] = "my-draft.md"
+        self.assertFollows("production/00-orchestrator.md.j2", m,
+                           ["output/YYYY-MM-DD-<slug>/my-draft.md"], [])
+
+    def test_human_draft_gate_off_removes_the_halt(self):
+        """With the gate disabled the run does not halt, and says nothing about halting."""
+        def m(ctx):
+            ctx.data["profile"]["gates"]["human_draft"]["enabled"] = False
+        self.assertFollows("production/00-orchestrator.md.j2", m,
+                           ["## STEP 1c: SPINE"],
+                           ["## HUMAN DRAFT GATE", "RUN PAUSED: AWAITING DRAFT",
+                            "The run has two legs"])
+
     def test_sample_size_labels(self):
         def m(ctx):
             ctx.data["profile"]["empirical"]["sample_size_labels"]["meaningful"] = 30

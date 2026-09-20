@@ -1,4 +1,4 @@
-"""content-pipeline-kit: render tool-agnostic content pipelines from config."""
+"""medium-writer-toolkit: render a research, write and polish pipeline from config."""
 
 from pathlib import Path
 
