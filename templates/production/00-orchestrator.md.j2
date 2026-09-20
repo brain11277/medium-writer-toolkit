@@ -1,6 +1,6 @@
-{#- Production orchestrator. Source: PIPELINE-TRIGGER (see source/MANIFEST.md).
-    Class A dropped here: A3 (checklist disclosure line; rendered only when
-    disclosure.mode is fixed_line). Genuine Blocks is generated (ADR-020). -#}
+{#- Production orchestrator. Sequences the run, owns the gates and the quality gate, and
+    holds the run-wide rules. Genuine Blocks is generated from the profile's halting gates,
+    so the list can never drift from the gates themselves. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% import "partials/voice-rules.md.j2" as v with context %}
@@ -362,9 +362,9 @@ or reply "Resume pipeline from Step {{ tc.resume_token }}" with the new Topic.
 ```
 
 {% if tc.on_fail == "halt" %}
-**Override:** {{ g.override_phrases([tc.override_phrase]) }} On override, the decision is passed forward to Step {{ n("02") }} in the writer's input block as `Topic Concreteness Gate: OVERRIDDEN`. The writer step interprets this as a directive to {{ tc.on_override }}, to compensate for the abstract Topic.
+**Override:** {{ g.override_phrases([tc.override_phrase]) }} On override, the decision is passed forward to Step {{ nxt }} in its input block as `Topic Concreteness Gate: OVERRIDDEN`. Step {{ nxt }} interprets this as a directive to {{ tc.on_override }}, to compensate for the abstract Topic.
 {% else %}
-**On fail, the default is applied automatically.** The decision is logged and passed forward to Step {{ n("02") }} in the writer's input block as `Topic Concreteness Gate: OVERRIDDEN (auto, no anchor found)`, and written to `run-status.md` as {{ g.auto_resolved(ser_abbr ~ " Topic carries no concrete anchor; ran on the compensation path") }}. The phrase `{{ tc.override_phrase }}` is still accepted and still means the same thing; it is not required, because nothing waits for it. The writer step interprets this as a directive to {{ tc.on_override }}, to compensate for the abstract Topic.
+**On fail, the default is applied automatically.** The decision is logged and passed forward to Step {{ nxt }} in its input block as `Topic Concreteness Gate: OVERRIDDEN (auto, no anchor found)`, and written to `run-status.md` as {{ g.auto_resolved(ser_abbr ~ " Topic carries no concrete anchor; ran on the compensation path") }}. The phrase `{{ tc.override_phrase }}` is still accepted and still means the same thing; it is not required, because nothing waits for it. Step {{ nxt }} interprets this as a directive to {{ tc.on_override }}, to compensate for the abstract Topic.
 {% endif %}
 
 **On pass:** Continue directly to Step {{ n("01") }}. Log the concrete anchor found (e.g., `Topic Concreteness: PASS (anchor: {{ rx.concrete_topics[0] }})`).
@@ -1153,10 +1153,10 @@ The pipeline will display a halt block listing the original Topic and a recommen
 > "Resume pipeline from Step {{ tc.resume_token }}" (after revising the Topic in a new message)
 > "{{ tc.override_phrase }}"
 
-On override, the pipeline continues to Step {{ n("01") }} with the original metaphorical Topic and the writer step compensates by enforcing higher anchor density in the body.
+On override, the pipeline continues to Step {{ n("01") }} with the original metaphorical Topic, and the spine compensates by requiring higher anchor density in the outline.
 {% else %}
 **If the {{ ser_abbr }} Topic Concreteness Check finds no anchor ({{ SER }} only):**
-The pipeline does not stop. It displays a notice block with the original Topic and a recommended rephrase pattern, logs a `{{ m.needs() }}` line, and continues on the compensation path: the writer step enforces higher anchor density in the body. To run on a revised Topic instead, reply:
+The pipeline does not stop. It displays a notice block with the original Topic and a recommended rephrase pattern, logs a `{{ m.needs() }}` line, and continues on the compensation path, requiring higher anchor density. To run on a revised Topic instead, reply:
 > "Resume pipeline from Step {{ tc.resume_token }}" (after revising the Topic in a new message)
 
 The phrase "{{ tc.override_phrase }}" is still accepted and means the same as the default; it is not required.

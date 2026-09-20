@@ -1,14 +1,14 @@
 # Concepts
 
-The vocabulary the kit, its config and its rendered instructions use.
+The vocabulary the toolkit, its config and its rendered instructions use.
 
-**Pipeline.** A sequence of steps an AI assistant runs from one invocation. The kit renders
+**Pipeline.** A sequence of steps an AI assistant runs from one invocation. The toolkit renders
 three: **production** (topic to publish-ready article and distribution package),
 **discovery** (is this topic worth writing, and at what angle), and **remediation**
 (fixing and re-sharing an article that is already published). They run independently and
 feed each other through files: discovery ends with a kickoff that starts a production run.
 
-**Step.** One instruction file in a pipeline, such as `02-write.md`. Each step reads its
+**Step.** One instruction file in a pipeline, such as `02-edit.md`. Each step reads its
 inputs from disk, does one job, and writes one output file into the run folder.
 
 **Orchestrator.** The first file of each pipeline. It lists the steps, holds the run-wide
@@ -60,7 +60,7 @@ handles, archive IDs. Lives in `identity.local.yaml`, which is never committed.
 queue, a corpus index, or routing to external publications. A switched-off feature leaves
 no trace in the rendered instructions.
 
-**Operator decision point.** A choice the kit leaves to the operator, annotated in the
+**Operator decision point.** A choice the toolkit leaves to the operator, annotated in the
 profile schema and listed in `docs/12-operator-decision-points.md`. Every rendered
 orchestrator opens with the operator's choices in a **Decisions in Effect** table.
 

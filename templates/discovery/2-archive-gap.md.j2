@@ -1,7 +1,7 @@
-{#- Discovery Step 2.
-    Class A dropped: A19 (restated corpus counts). Register: B2 (fixed run order), B5 (page
-    size is an archive platform fact), B34 (sub-step budgets, caps derived), B35 (absence and
-    presence surfaces). Coverage facts are read from state (ADR-027). -#}
+{#- Discovery Step 2: archive gap. Reads the author's published body of work and the
+    committed set, and reports where the proposed topic is already covered. This is the one
+    surface allowed to establish absence. Coverage facts come from state, never from a
+    restated count in prose. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% set d = profile.discovery %}

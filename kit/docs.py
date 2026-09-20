@@ -2,7 +2,7 @@
 
 docs/09-citations.md               from every platforms/*.yaml citations block
 docs/12-operator-decision-points.md from the profile schema's x-decision annotations and
-                                    the shipped example profiles
+                                    the shipped example profile
 
 `build.py docs` writes both; `build.py docs --check` fails if either is stale.
 """
@@ -62,14 +62,14 @@ def citations_doc() -> str:
         "",
         GENERATED_NOTE,
         "",
-        "Every factual claim the kit makes about a platform, with where it is used, where it came",
+        "Every factual claim the toolkit makes about a platform, with where it is used, where it came",
         "from, and how sure we are. Other people rely on this repo, so these claims become their",
         "problem too.",
         "",
         "**Read this before trusting a number.** Claims marked `high` cite a first-party source",
-        "(help center, official changelog, published policy). Claims marked `operator-observed`",
-        "are one writer's observations with no published source. Treat them as working",
-        "assumptions to replace with your own measurements, not as facts about the platform.",
+        "(help center, official changelog, published policy). A claim whose source says",
+        "`unverified` is one writer's observation with no published source behind it. Treat",
+        "those as working assumptions to check or replace, not as facts about the platform.",
         "Claims about algorithmic behaviour (link suppression, comment weighting, reach effects)",
         "are `low` unless first-party documented: **they are working assumptions, not facts.**",
         "Every `needs-verification` claim has a verify-by date six months after it was recorded.",
@@ -159,7 +159,7 @@ def decisions_doc() -> str:
                 lines += [f"**Trade-off.** {dp['tradeoff']}", ""]
             for pid, prof in profiles.items():
                 lines.append(f"- In `{pid}`: {_fmt(_value(prof, dp['key']))}")
-            lines += ["", f"Register reference: {dp['id']}.", ""]
+            lines += ["", f"Option id: {dp['id']}.", ""]
     return "\n".join(lines).rstrip() + "\n"
 
 

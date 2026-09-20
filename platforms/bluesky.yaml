@@ -17,13 +17,13 @@ post:
 citations:
   - claim: "300 character post limit"
     keys: [post.max_chars]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "0 to 3 hashtags fit platform norms"
     keys: [post.hashtags]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification

@@ -50,50 +50,50 @@ connector:
 citations:
   - claim: "Parent folder filter uses parentId = '<id>'; the '<id>' in parents form returns no results on this connector"
     keys: [query.parent_filter, query.unsupported_forms]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
     note: "connector-specific; ADR-004"
   - claim: "title contains is more reliable than fullText contains when the title is known"
     keys: [query.prefer_title_over_fulltext_when_known]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Page size is ignored on keyword searches and caps near 5; follow nextPageToken"
     keys: [query.page_size, query.page_size_note]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Create calls fail above about 480KB"
     keys: [limits.create_max_kb]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Document titles truncate at the first period or colon"
     keys: [limits.title_truncates_at]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Markdown conversion treats a single newline as a soft wrap and breaks pipe tables"
     keys: [format.single_newline, format.pipe_tables]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Trashed files are recoverable for 30 days"
     keys: [trash.recoverable_days]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Stale consent shows as writes failing while reads succeed; a full disconnect and reconnect fixes it"
     keys: [connector.stale_consent_signature, connector.consent_error_string]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification

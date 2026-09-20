@@ -1,5 +1,5 @@
-{#- Discovery orchestrator.
-    Class A dropped: A12 (the Step 1 clarifying question). Register: B32, B37. -#}
+{#- Discovery orchestrator. Drives a discovery run in either mode and emits the output
+    block: verdict, rationale, log entry and production kickoff. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% set d = profile.discovery %}

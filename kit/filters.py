@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable, List, Sequence
 
-# Lowercase unless first or last word. From the writer step's title-case rules:
+# Lowercase unless first or last word. From the spine step's title-case rules:
 # articles, coordinating conjunctions, and short prepositions.
 _MINOR_WORDS = {
     "a", "an", "the",

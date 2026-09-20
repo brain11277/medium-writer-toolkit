@@ -14,21 +14,21 @@ surfaces:
 citations:
   - claim: "The ranking rewards specific first-person markers and demotes content it reads as recycled or templated"
     keys: [post.ranking_note]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
     note: "algorithmic behaviour; a working assumption"
   - claim: "The author's first comment is often buried, so a link placed there is not seen"
     keys: [post.link_in_first_comment_note]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
     note: "algorithmic behaviour; a working assumption"
   - claim: "Newsletter preview length"
     keys: [surfaces.newsletter.preview_chars]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification

@@ -1,17 +1,14 @@
-"""Parity suite: the rendered kit keeps every behaviour of the frozen source pipeline.
+"""Behaviour suite: the rendered pipelines say what they are supposed to say.
 
-Four parts:
+Three parts:
 
 1. TestChecklistRendered: every checklist entry's expect items appear in the example
    profile's render (example-medium, desktop-agent-with-connectors host, example
    identity). Entries marked known_gap run as expected failures.
-2. TestChecklistDescribesSource: when source/ is present (it is gitignored, so only the
-   author has it), each entry's evidence substring is in the named source file. This
-   proves the checklist describes the source rather than the kit describing itself.
-3. TestConfigIsWired: mutation tests. Each changes one config value before rendering and
+2. TestConfigIsWired: mutation tests. Each changes one config value before rendering and
    asserts the text follows the change, so values come from config, not from templates.
-4. TestNoToolOnlyPath: on a host without code execution, every line that mentions
-   corpus_tools.py carries a manual fallback (ADR-011).
+3. TestNoToolOnlyPath: on a host without code execution, every line that mentions
+   corpus_tools.py carries a manual fallback.
 
 Run from the repo root: .venv/bin/python -m unittest tests.test_parity -v
 """
@@ -34,7 +31,6 @@ from parity_checklist import CHECKLIST  # noqa: E402
 
 PROFILE = "example-medium"
 HOST = "desktop-agent-with-connectors"
-SOURCE = ROOT / "source"
 CHECKLIST_FILE = Path(__file__).resolve().parent / "parity_checklist.py"
 
 
@@ -87,40 +83,6 @@ for _entry in CHECKLIST:
     setattr(TestChecklistRendered, "test_" + _entry["id"].replace("-", "_"), _expect_test(_entry))
 
 
-# ---------------------------------------------------------------------------
-# 2. Checklist against the frozen source.
-
-@unittest.skipUnless(SOURCE.is_dir(), "source/ is absent: it is gitignored and only the author has the frozen copy")
-class TestChecklistDescribesSource(unittest.TestCase):
-    """Each entry's evidence substring exists in the source file it names."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.sources = {}
-        for entry in CHECKLIST:
-            if entry["source"]:
-                name = entry["source"][0]
-                if name not in cls.sources:
-                    path = SOURCE / name
-                    cls.sources[name] = path.read_text() if path.exists() else None
-
-
-def _source_test(entry):
-    def test(self):
-        name, evidence = entry["source"]
-        text = self.sources[name]
-        self.assertIsNotNone(text, f"{entry['id']}: source/{name} is missing from the freeze")
-        self.assertIn(evidence, text, f"{entry['id']}: evidence not found in source/{name}")
-
-    test.__doc__ = f"{entry['id']}: source evidence in {entry['source'][0]}"
-    return test
-
-
-for _entry in CHECKLIST:
-    if _entry["source"]:
-        setattr(TestChecklistDescribesSource, "test_" + _entry["id"].replace("-", "_"), _source_test(_entry))
-
-
 class TestChecklistShape(unittest.TestCase):
     """The checklist itself: well formed, broad, and free of identity values and em dashes."""
 
@@ -132,9 +94,6 @@ class TestChecklistShape(unittest.TestCase):
             self.assertLessEqual(set(e), allowed, e["id"])
             self.assertTrue((ROOT / "templates" / e["template"]).is_file(), f"{e['id']}: no templates/{e['template']}")
             self.assertTrue(e["expect"], f"{e['id']}: empty expect")
-            if e["source"] is not None:
-                self.assertEqual(len(e["source"]), 2, e["id"])
-                self.assertTrue(e["source"][1].strip(), f"{e['id']}: empty evidence")
 
     def test_every_step_and_both_orchestrators_are_covered(self):
         covered = {e["template"] for e in CHECKLIST}

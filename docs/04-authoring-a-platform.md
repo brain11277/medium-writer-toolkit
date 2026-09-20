@@ -40,7 +40,7 @@ citations:
 
 - `confidence: high` needs a first-party source: help center, official changelog,
   published policy.
-- A value with no provenance gets `source: operator-observed`, `confidence: medium` (or
+- A value with no provenance gets `source: "unverified, one writer's observation"`, `confidence: low` (or
   `low` for algorithmic behaviour) and `status: needs-verification`.
 - Never invent a URL. `needs-verification` is an honest answer; a fabricated source is not.
 

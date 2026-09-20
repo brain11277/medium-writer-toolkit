@@ -1,3 +1,6 @@
+# A worked example domain. Everything here describes a subject area, not a person and not a
+# platform: copy this file to domains/<your-subject>.yaml and replace its contents to write
+# about something else. docs/05-authoring-a-domain.md walks through what belongs in each key.
 id: agile-ai
 display_name: "Agile, AI, and AI ethics"
 description: >

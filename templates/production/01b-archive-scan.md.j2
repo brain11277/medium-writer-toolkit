@@ -1,9 +1,7 @@
-{#- Production Step 1b: Archive Scan.
-    Register items: B1 (input check, on_missing option), B2 (fixed section order, features
-    drop out, clean renumbering), B3 (pass 2 reads from the nominating surface), B4 (halt
-    block and brief fields, PASS wording), B5 (page size and pagination from the archive
-    platform), B6 (every read counts), B35 (absence surfaces). Class A: A19 (no restated
-    corpus counts). Coverage facts are read from coverage-notes.md (ADR-027). -#}
+{#- Production Step 1b: Archive Scan. Compares the planned piece against the author's
+    published archive, gates on a duplicate slant, and hands the spine a cross-link plan.
+    Every read of every surface counts against the budget. Coverage facts are read from
+    coverage-notes.md, never restated as a count in prose. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% import "partials/gate-block.md.j2" as g with context %}
@@ -37,9 +35,8 @@
 {% if f.corpus %}{% set _ = order.append("corpus") %}{% endif %}
 {% for k in ["pass1", "pass2", "gate", "cite", "diff", "output"] %}{% set _ = order.append(k) %}{% endfor %}
 {% macro n(key) %}{{ order.index(key) }}{% endmacro %}
-{#- Pipeline steps are named by id ("Step 01"), as the source does, so they never collide with this file's own section numbers. -#}
-{#- Step number as prose uses it. Every other step's sn() reads `num`; this one read `id`,
-    so it rendered "Step 01b" where the orchestrator rendered "Step 1b". -#}
+{#- Pipeline step numbers as prose uses them, so they never collide with this file's own
+    section numbers. -#}
 {% macro sn(id) %}{% for s in derived.inventory.production if s.id == id %}{{ s.num }}{% endfor %}{% endmacro %}
 {% macro where() %}{% if kind == "connector_folder" %}the {{ archive.display_name }} folder "{{ ia.folder_name }}" (folder ID `{{ folder_id }}`){% elif kind == "local_directory" %}the local archive directory `{{ archive_path }}`{% elif kind == "manual_paste" %}the archive text the operator pastes in{% else %}no archive store{% endif %}{% endmacro %}
 {% macro lf(text) %}{{ text[:1] | lower }}{{ text[1:] }}{% endmacro %}
@@ -49,8 +46,8 @@
 {% macro q(tpl, term) %}{{ tpl | replace("{term}", term) }}{% endmacro %}
 {% macro index_file() %}`{{ m.state("published-index.md") }}`{% endmacro %}
 {#- Committed-set check (B35). Tool path only when the corpus tool ships (features.corpus). -#}
-{% macro committed_manual() %}list every run folder in `{{ profile.paths.output }}` (skip `{{ profile.paths.discovery_output }}`) that contains `draft.md`. For each, read the COMMITMENT block of its `publish-checklist.md` (Slug, Article Type, Publication, Lifecycle, Target slot, Article ID). A folder with a draft and no parseable block is reported as Lifecycle `UNKNOWN`, Target slot `UNASSIGNED`, and still counts as committed. Do not guess whether such a folder published by matching slug words against the index: that is the title-matching mistake this step forbids.{% endmacro %}
-{% macro committed_rule() %}Every row whose Lifecycle is `DRAFTED`, `SCHEDULED` or `UNKNOWN` is **committed ground**: it occupies a slot, it counts for saturation and displacement, and its `draft.md` is read for coverage exactly as a published article is (each such read counts toward the read cap). A `Target slot: UNASSIGNED` row is committed too: an unassigned date is a scheduling question, never a coverage one.{% endmacro %}
+{% macro committed_manual() %}list every run folder in `{{ profile.paths.output }}` (skip `{{ profile.paths.discovery_output }}`) that contains `draft.md`. For each, read the COMMITMENT block of its `publish-checklist.md` (Slug, Article Type, Publication, Lifecycle, Target slot, Article ID). A folder with a draft and no parseable block is reported as Lifecycle `UNKNOWN`, Target slot `UNASSIGNED`, and still counts as committed. A folder holding a spine and no draft is a run waiting on its author: report it as Lifecycle `AWAITING_DRAFT` and count it as committed too. Do not guess whether such a folder published by matching slug words against the index: that is the title-matching mistake this step forbids.{% endmacro %}
+{% macro committed_rule() %}Every row whose Lifecycle is `DRAFTED`, `SCHEDULED`, `UNKNOWN` or `AWAITING_DRAFT` is **committed ground**: it occupies a slot, it counts for saturation and displacement, and its `draft.md` is read for coverage exactly as a published article is (each such read counts toward the read cap). A `Target slot: UNASSIGNED` row is committed too: an unassigned date is a scheduling question, never a coverage one.{% endmacro %}
 # {{ platform.display_name }} Archive Scan ({{ "Both" if pubs | length == 2 else "All" }} Publications)
 
 **Spelling note:** this file's own prose uses {{ profile.voice.locale.spelling }} English on purpose. The step files are what the model reads before it writes, so a non-{{ profile.voice.locale.spelling }} spelling sitting in an instruction becomes one in the output.

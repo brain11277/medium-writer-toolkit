@@ -21,7 +21,7 @@ Labels the archive scan requires in the research brief.
 
 - In `example-medium`: (structured; see the profile)
 
-Register reference: B1.
+Option id: B1.
 
 ### `handoffs.research_to_archive_scan.on_missing`
 
@@ -34,7 +34,7 @@ What the archive scan does when a required field is missing.
 
 - In `example-medium`: `prompt_and_halt`
 
-Register reference: B1.
+Option id: B1.
 
 ### `budgets.archive_scan`
 
@@ -44,7 +44,7 @@ Archive scan tool budget per surface. Every read of any surface counts.
 
 - In `example-medium`: (structured; see the profile)
 
-Register reference: B6.
+Option id: B6.
 
 ### `budgets.discovery`
 
@@ -54,7 +54,7 @@ Discovery tool budgets per sub-step. Each step's cap is derived as the sum.
 
 - In `example-medium`: (structured; see the profile)
 
-Register reference: B34.
+Option id: B34.
 
 ### `archive.replace_predecessor`
 
@@ -68,7 +68,7 @@ Whether an older archive doc for the same article is trashed after the new one v
 
 - In `example-medium`: `prompt`
 
-Register reference: B27.
+Option id: B27.
 
 ## Orchestration
 
@@ -83,7 +83,7 @@ How the orchestrator finds each step file.
 
 - In `example-medium`: `single_listing`
 
-Register reference: R-lookup.
+Option id: R-lookup.
 
 ## Article structure
 
@@ -95,7 +95,7 @@ Section count range per article type and mode. Must not exceed voice.h2_max.
 
 - In `example-medium`: (structured; see the profile)
 
-Register reference: B9.
+Option id: B9.
 
 ### `cross_links.mode`
 
@@ -108,7 +108,7 @@ How cross-links to the operator's own articles are written.
 
 - In `example-medium`: `live_urls`
 
-Register reference: R-crosslinks.
+Option id: R-crosslinks.
 
 ## Voice
 
@@ -120,7 +120,7 @@ Maximum H2 subheads per mode.
 
 - In `example-medium`: `{"STANDARD": 4, "DEEP_DIVE": null}`
 
-Register reference: B9.
+Option id: B9.
 
 ### `voice.paragraphs.mode`
 
@@ -133,7 +133,7 @@ Paragraph length rule.
 
 - In `example-medium`: `rhythm`
 
-Register reference: R-paragraphs.
+Option id: R-paragraphs.
 
 ### `voice.paragraphs.rhythm.applies_to`
 
@@ -143,7 +143,7 @@ Modes the rhythm minimums apply to.
 
 - In `example-medium`: `["STANDARD", "DEEP_DIVE"]`
 
-Register reference: B12.
+Option id: B12.
 
 ### `voice.opening.anchor_within_paragraphs`
 
@@ -153,7 +153,7 @@ Paragraph by which the first documentary anchor must appear.
 
 - In `example-medium`: `3`
 
-Register reference: B10.
+Option id: B10.
 
 ### `voice.opening.first_sentence`
 
@@ -163,7 +163,7 @@ Permitted forms for the first sentence.
 
 - In `example-medium`: `["observation", "scene", "question"]`
 
-Register reference: B10.
+Option id: B10.
 
 ### `voice.subheads.style`
 
@@ -176,7 +176,7 @@ What a subhead does.
 
 - In `example-medium`: `claim`
 
-Register reference: B11.
+Option id: B11.
 
 ### `disclosure.mode`
 
@@ -190,7 +190,7 @@ AI disclosure in the article body.
 
 - In `example-medium`: `situational`
 
-Register reference: R-disclosure.
+Option id: R-disclosure.
 
 ## Editing the author's draft
 
@@ -205,7 +205,7 @@ What the edit step is allowed to change in the draft you wrote.
 
 - In `example-medium`: `mechanical_inline`
 
-Register reference: R-edit.
+Option id: R-edit.
 
 ## Titles
 
@@ -217,7 +217,7 @@ Numeric headline swap trigger. Requires a measured empirical value when set.
 
 - In `example-medium`: `None`
 
-Register reference: R-swap.
+Option id: R-swap.
 
 ### `titles.unbanded`
 
@@ -229,7 +229,7 @@ Choices: `auditor_judgment`, `score_1`, `score_2`, `score_3`
 
 - In `example-medium`: `auditor_judgment`
 
-Register reference: B14.
+Option id: B14.
 
 ## Images
 
@@ -244,7 +244,7 @@ Where overlay text colors may come from.
 
 - In `example-medium`: `palette_or_neutral`
 
-Register reference: B16.
+Option id: B16.
 
 ## Distribution and rotation
 
@@ -259,7 +259,7 @@ Which date a rotation log row carries.
 
 - In `example-medium`: `run_date`
 
-Register reference: B17.
+Option id: B17.
 
 ### `cadence`
 
@@ -269,7 +269,7 @@ Publish days, timezone and the day-by-day distribution sequence.
 
 - In `example-medium`: (structured; see the profile)
 
-Register reference: B31.
+Option id: B31.
 
 ### `cadence.publish_window`
 
@@ -279,7 +279,7 @@ Fixed publish time window, or null to treat time of day as a hypothesis.
 
 - In `example-medium`: `None`
 
-Register reference: R-window.
+Option id: R-window.
 
 ### `distribution.community_routing`
 
@@ -292,7 +292,7 @@ Which communities an externally routed article is shared to.
 
 - In `example-medium`: `target_topics`
 
-Register reference: B20.
+Option id: B20.
 
 ## Archive
 
@@ -307,7 +307,7 @@ When a doc for this article already exists.
 
 - In `example-medium`: `replace`
 
-Register reference: R-versioning.
+Option id: R-versioning.
 
 ## Audit
 
@@ -319,7 +319,7 @@ Score overlapping checks once (rhythm, opening hook) instead of twice.
 
 - In `example-medium`: `True`
 
-Register reference: B24.
+Option id: B24.
 
 ### `audit.post_audit_edits`
 
@@ -333,7 +333,7 @@ What happens when the draft changes after the audit.
 
 - In `example-medium`: `stamp_only`
 
-Register reference: B26.
+Option id: B26.
 
 ## Discovery
 
@@ -345,7 +345,7 @@ Discovery modes that may approve a new series.
 
 - In `example-medium`: `[2]`
 
-Register reference: B32.
+Option id: B32.
 
 ### `discovery.performance_parallel`
 
@@ -355,7 +355,7 @@ Run the performance step in parallel with the archive gap step.
 
 - In `example-medium`: `True`
 
-Register reference: B37.
+Option id: B37.
 
 ### `discovery.verdict.pivot_crosslink_min`
 
@@ -365,7 +365,7 @@ Cross-link anchors needed for PIVOT branch 1. Consider raising it as the corpus 
 
 - In `example-medium`: `3`
 
-Register reference: B39.
+Option id: B39.
 
 ### `discovery.verdict.no_match`
 
@@ -379,7 +379,7 @@ Verdict when the evidence matches none of SKIP, PIVOT or WRITE.
 
 - In `example-medium`: `pivot`
 
-Register reference: B41.
+Option id: B41.
 
 ### `metrics.staleness_basis`
 
@@ -391,7 +391,7 @@ Choices: `last_updated`, `last_publish`
 
 - In `example-medium`: `last_updated`
 
-Register reference: B37.
+Option id: B37.
 
 ### `empirical.sample_size_labels`
 
@@ -401,4 +401,4 @@ Sample sizes at which a performance pattern is called meaningful, preliminary or
 
 - In `example-medium`: `{"meaningful": 20, "preliminary": 10, "anecdotal_below": 10}`
 
-Register reference: B36.
+Option id: B36.

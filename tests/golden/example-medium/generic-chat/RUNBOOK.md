@@ -38,7 +38,7 @@ Your pipeline was rendered with the choices listed in each orchestrator's **Deci
 
 This pipeline is set up to run **unattended**: a gate with a stated default resolves itself and logs a `NEEDS YOU` line in `run-status.md` instead of waiting. Read those lines after every run. Only the halts in the orchestrator's **Genuine Blocks** section stop a run.
 
-To change any setting, edit your profile and rebuild (`python build.py --profile example-medium`). `docs/12-operator-decision-points.md` in the kit explains every option.
+To change any setting, edit your profile and rebuild (`python build.py --profile example-medium`). `docs/12-operator-decision-points.md` in the toolkit explains every option.
 
 ## A normal week
 
@@ -60,4 +60,4 @@ Each run writes everything to `output/YYYY-MM-DD-[slug]/`, including `run-status
 - **The run stopped on a gate:** the halt block names the exact phrases that continue it; they are also in `INVOCATION.md`.
 - **A state file looks wrong:** correct the row in place and say so in your next run; never delete rows.
 - **Coverage checks look stale:** run `python tools/corpus_tools.py check`, then promote any published article that is missing.
-- **Anything else:** rebuild from the kit. The render is disposable; your state folder is not.
+- **Anything else:** rebuild from the toolkit. The render is disposable; your state folder is not.

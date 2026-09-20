@@ -8,7 +8,7 @@ Pipeline: `example-medium`, rendered for `desktop-agent-with-connectors`.
 
 ## Production: research, write, polish
 
-A production run has two halves and **you write the article in between**.
+A production run has two halves and **the article is yours to write, in between**.
 
 Start a run (the orchestrator is `pipeline/production/00-orchestrator.md`):
 

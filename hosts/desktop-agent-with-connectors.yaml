@@ -1,7 +1,7 @@
 id: desktop-agent-with-connectors
 display_name: "Desktop agent with files, shell, connectors and browser"
 description: >
-  Mirrors the setup the source pipeline was built on (ADR-016): a desktop agent working in
+  The fullest capability set the toolkit supports: a desktop agent working in
   a local project folder with a shell and Python, a document-store connector including
   trash, web search with a domain filter, an authenticated browser, and subagents for
   parallel steps.

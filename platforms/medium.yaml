@@ -128,19 +128,19 @@ distribution:
 citations:
   - claim: "Headline 55 to 70 characters, hard cap 80, concrete anchor in the first 40"
     keys: [fields.headline]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Subtitle 80 to 120 characters; SEO title about 50 to 60; SEO description about 150 to 160"
     keys: [fields.subtitle, fields.seo_title, fields.seo_description]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "SEO title defaults to the headline and lives under story settings, SEO settings"
     keys: [fields.seo_title.defaults_to, terminology.seo_settings_path]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
@@ -152,19 +152,19 @@ citations:
     status: verified
   - claim: "Meta-content tags route a story to network-only distribution"
     keys: [tags.banned]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
   - claim: "Tag order signals the primary topic to the recommendation system"
     keys: [tags.first_tag_signals_primary_topic]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
   - claim: "URL slug does not change when a published story is retitled"
     keys: [features.slug_stable_on_retitle]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
@@ -176,7 +176,7 @@ citations:
     status: verified
   - claim: "Search engines index the canonical URL, never friend links"
     keys: [distribution.search_indexes]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
@@ -188,7 +188,7 @@ citations:
     status: verified
   - claim: "A member-conversion bonus fires only when a non-member hits the paywall"
     keys: [distribution.member_conversion_bonus_on_paywall]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
@@ -200,7 +200,7 @@ citations:
     status: verified
   - claim: "Member reads arriving through the follower email earn at a higher rate"
     keys: [distribution.follower_email_higher_rate]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
@@ -213,13 +213,13 @@ citations:
     status: verified
   - claim: "Distribution signals include clicks, reading time, highlights, claps, comments and follows; a story whose primary point is gathering signups or traffic, selling, or soliciting donations is ineligible for general distribution"
     keys: [distribution.curation.signals, distribution.curation.ineligible_if_primary_point]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "The Boost Nomination Program ended on 2026-05-31; Boost review continues"
     keys: [distribution.curation.nomination_program_ended]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
@@ -231,37 +231,37 @@ citations:
     status: verified
   - claim: "Feed thumbnail crops toward square or 4:3, removing the right edge and trimming top and bottom"
     keys: [media.feed_crop]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "The platform supplies the title field; no H1 belongs in the body; the publication name appears in the byline"
     keys: [body.h1_in_body, body.byline_shows_publication]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Read time is computed at about 250 words per minute"
     keys: [body.read_time_wpm]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "A native subscribe unit renders at the foot of every story"
     keys: [features.native_subscribe_unit]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Public archive pages return a JavaScript shell to a fetch; paywalled fetches truncate at the fold"
     keys: [urls.public_archive_fetchable]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Publishing Tuesday to Thursday, morning or midday US Eastern, performs best"
     keys: [distribution.publish_days, distribution.publish_time_note]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification

@@ -41,44 +41,44 @@ terminology:
 citations:
   - claim: "Feed preview shows about the first 150 characters and truncates at 'see more'"
     keys: [post.preview_chars, post.truncation_marker]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "0 to 5 hashtags, 0 to 3 by default, with a no-hashtag option"
     keys: [post.hashtags]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Posts with external links are algorithmically suppressed (about 60 percent reach reduction); moving the link to the first comment is also penalized; zero-click posts reach furthest; comments are weighted"
     keys: [post.external_links, post.link_in_first_comment, post.highest_reach_format, post.comment_weighting]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
     note: "algorithmic behaviour; a working assumption, not a fact"
   - claim: "The newsletter editor has no markdown H2; subheads are bold standalone lines"
     keys: [surfaces.newsletter.subheads]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Newsletter length guidance clusters at 800 to 1,500 words, tighter recommendations at 500 to 1,000"
     keys: [surfaces.newsletter.external_guidance_words, surfaces.newsletter.external_guidance_tight_words]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
   - claim: "Newsletters bypass the feed algorithm and deliver to subscribers; the platform renders its own subscribe prompt"
     keys: [surfaces.newsletter.bypasses_feed_algorithm, surfaces.newsletter.manual_subscribe_line]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Newsletter cover accepts square or 1.91:1"
     keys: [surfaces.newsletter.cover]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification

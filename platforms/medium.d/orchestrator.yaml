@@ -6,7 +6,7 @@ terminology:
 citations:
   - claim: "The reader reaction is called a clap; the friend link is reached through Share, then Get friend link"
     keys: [terminology.reaction, terminology.share_token_path]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification

@@ -1,6 +1,6 @@
-{#- Discovery Step 1.
-    Class A dropped: A12 (one clarifying question, then halt). Register: B33 (one FAIL state
-    name, BROAD; numeric invocation accepted), B40 (revalidation is a run-time check here). -#}
+{#- Discovery Step 1: input. Parses the invocation, identifies the mode, and runs the
+    concreteness check for a named topic. It does not analyse the topic. A topic too broad
+    to analyse is marked BROAD and the run proceeds; it never stops to ask. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% set d = profile.discovery %}

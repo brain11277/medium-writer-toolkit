@@ -5,7 +5,7 @@ urls:
 citations:
   - claim: "A document opens at a URL built from its file ID"
     keys: [urls.document]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: high
     status: needs-verification

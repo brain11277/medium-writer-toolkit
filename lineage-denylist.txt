@@ -1,0 +1,19 @@
+# Generic phrases that would reveal this repo was ported from a private one.
+#
+# Only generic terms belong here. Anything specific, a private repo name, a real person's
+# counts or dates, goes in the gitignored denylist.local.txt instead: a tracked file listing
+# the exact phrases you scrubbed is a map of what was there.
+#
+# One phrase per line, matched case-insensitively as a substring. Comments start with #.
+
+source author
+source pipeline
+ported from
+the port of
+phase 0
+PIPELINE-TRIGGER
+02-writer-v
+source/MANIFEST.md
+Class A dropped
+Class B rendered
+source freeze

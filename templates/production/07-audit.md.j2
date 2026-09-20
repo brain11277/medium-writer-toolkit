@@ -1,10 +1,7 @@
-{#- Production Step 7: Article Audit.
-    Register items: B21 (Dimension D wired into the fix list, the report template and the
-    responsibility map; D6 traces to the research step), B22 (BLOCKING is a flag on a HIGH
-    finding: sorts first, named in the report header, never halts), B23 (QG RESULT read from
-    the orchestrator handoff; archive doc and checklist checks move to the Publish Checklist),
-    B24 (audit.dedupe_overlaps), B26 (audit.post_audit_edits). Class A: A29 (A1 to A3 report
-    as one pass/fail line unless one fires). Advisory only: this step never halts. -#}
+{#- Production Step 7: Article Audit. Scores the finished draft and the packaging around
+    it, and reports; it never edits anything and never halts. BLOCKING is a flag on a HIGH
+    finding, sorted first and named in the header, not a halt. Dimension D re-checks the
+    quality gate independently, because a gate that runs silently leaves no evidence. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% import "partials/voice-rules.md.j2" as v with context %}

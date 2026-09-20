@@ -1,9 +1,6 @@
-{#- Production Step 8: Archive Document (DocGen).
-    Create, verify and predecessor handling come from partials/archive-write.md.j2, which
-    remediation shares (ADR-017, ADR-019). Register items: B27 (predecessor handling, in the
-    partial), B28 (section list derived once and used by the structure and the confirmation
-    block), B29 (never halts in a full run; a resume stops and names a missing input).
-    Class A: A2 (the body carries a disclosure line only under disclosure.mode fixed_line). -#}
+{#- Production Step 8: Archive Document. Create, verify and predecessor handling come from
+    partials/archive-write.md.j2, which remediation shares. Never halts in a full run; a
+    resume stops and names a missing input. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% import "partials/archive-write.md.j2" as aw with context %}

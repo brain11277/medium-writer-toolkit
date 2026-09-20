@@ -17,14 +17,14 @@ post:
 citations:
   - claim: "500 character post limit on default instances"
     keys: [post.max_chars]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
     note: "instance-configurable"
   - claim: "2 to 6 hashtags fit platform norms; hashtags drive discovery"
     keys: [post.hashtags]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification

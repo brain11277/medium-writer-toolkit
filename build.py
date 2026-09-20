@@ -7,7 +7,7 @@
     python build.py lint [--profile <id>] [--host <id>] [--strict]
     python build.py validate
     python build.py list
-    python build.py preview --template production/02-write.md.j2 [--profile <id>] [--host <id>]
+    python build.py preview --template production/02-edit.md.j2 [--profile <id>] [--host <id>]
 """
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def main(argv=None) -> int:
     l.set_defaults(func=cmd_lint)
 
     pv = sub.add_parser("preview", help="render one template and print it")
-    pv.add_argument("--template", required=True, help="path under templates/, e.g. production/02-write.md.j2")
+    pv.add_argument("--template", required=True, help="path under templates/, e.g. production/02-edit.md.j2")
     pv.add_argument("--profile", default="example-medium")
     pv.add_argument("--host")
     pv.add_argument("--out")

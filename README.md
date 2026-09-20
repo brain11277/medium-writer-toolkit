@@ -1,6 +1,6 @@
 # medium-writer-toolkit
 
-You write the article. The toolkit does everything around it.
+The article is yours to write. The toolkit does everything around it.
 
 It renders plain markdown instructions that any capable AI assistant can run: research a
 topic and hand you a spine to write from, then edit what you wrote, and handle titles and

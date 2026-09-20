@@ -53,10 +53,11 @@ block formats. Only values, capability paths and retired text change.
    `identity.series[0]`. No real person is ever named; say "the operator" or "the author".
    The assistant is "the assistant", never a product name.
 
-7. **The assistant edits; it never writes the article.** No template may instruct the
-   assistant to draft, write or generate the body of an article. Research, outlining,
-   evidence gathering, mechanical correction and review are all in scope. When a rule needs
-   a change the assistant may not make itself, render it as an item for the author.
+7. **The assistant edits; it never writes the article.** A template may ask for research, an
+   outline, an evidence map, a mechanical correction or a review. It may never ask for the
+   prose of the article itself. When a rule needs a change the assistant is not allowed to
+   make, render it as an item for the author instead. `kit/vocabulary.txt` holds the phrases
+   the lint rejects, and `build.py lint` fails on them.
 
 8. **Every operator option renders every choice.** Where a decision is an option, put each
    choice behind `{% if <key> == "<choice>" %}` so the profile's setting drives the text.
@@ -122,8 +123,8 @@ block formats. Only values, capability paths and retired text change.
 ## Checking your work
 
 ```
-.venv/bin/python build.py preview --template production/02-write.md.j2
-.venv/bin/python build.py preview --template production/02-write.md.j2 --host generic-chat
+.venv/bin/python build.py preview --template production/02-edit.md.j2
+.venv/bin/python build.py preview --template production/02-edit.md.j2 --host generic-chat
 .venv/bin/python build.py validate
 ```
 

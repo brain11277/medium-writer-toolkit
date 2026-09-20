@@ -386,7 +386,7 @@ or reply "Resume pipeline from Step topic-check" with the new Topic.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
-**On fail, the default is applied automatically.** The decision is logged and passed forward to Step 2 in the writer's input block as `Topic Concreteness Gate: OVERRIDDEN (auto, no anchor found)`, and written to `run-status.md` as `NEEDS YOU: YWS Topic carries no concrete anchor; ran on the compensation path`. The phrase `override topic concreteness gate` is still accepted and still means the same thing; it is not required, because nothing waits for it. The writer step interprets this as a directive to enforce DEEP DIVE-tier concrete anchor density (8+) in the body even in STANDARD mode, to compensate for the abstract Topic.
+**On fail, the default is applied automatically.** The decision is logged and passed forward to Step 1c in its input block as `Topic Concreteness Gate: OVERRIDDEN (auto, no anchor found)`, and written to `run-status.md` as `NEEDS YOU: YWS Topic carries no concrete anchor; ran on the compensation path`. The phrase `override topic concreteness gate` is still accepted and still means the same thing; it is not required, because nothing waits for it. Step 1c interprets this as a directive to enforce DEEP DIVE-tier concrete anchor density (8+) in the body even in STANDARD mode, to compensate for the abstract Topic.
 
 **On pass:** Continue directly to Step 1. Log the concrete anchor found (e.g., `Topic Concreteness: PASS (anchor: Sprint Review)`).
 
@@ -949,7 +949,7 @@ Article ID: not yet assigned; promote this row after publishing (see ★ above).
 > (where N can be `topic-check`, 1, 1b, 1c, 2, 3, 4, 5, 6, 7, or 8)
 
 **If the YWS Topic Concreteness Check finds no anchor (SERIES only):**
-The pipeline does not stop. It displays a notice block with the original Topic and a recommended rephrase pattern, logs a `NEEDS YOU` line, and continues on the compensation path: the writer step enforces higher anchor density in the body. To run on a revised Topic instead, reply:
+The pipeline does not stop. It displays a notice block with the original Topic and a recommended rephrase pattern, logs a `NEEDS YOU` line, and continues on the compensation path, requiring higher anchor density. To run on a revised Topic instead, reply:
 > "Resume pipeline from Step topic-check" (after revising the Topic in a new message)
 
 The phrase "override topic concreteness gate" is still accepted and means the same as the default; it is not required.

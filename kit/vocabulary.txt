@@ -1,0 +1,43 @@
+# Phrases that describe the assistant writing the article.
+#
+# The toolkit's whole premise is that the author writes and the assistant edits. That
+# division survives a rewrite of any one file only if something checks it, because the
+# generation-era phrasing reads naturally and creeps back a sentence at a time.
+#
+# Match PHRASES that assign authorship to the assistant, never bare words. Banning
+# "writer" or "write" would fire on "the author writes", on `file_write`, and on every
+# legitimate instruction to write a file. A rule that noisy gets suppressed, and then it
+# checks nothing.
+#
+# One regex per line, case-insensitive. Lines starting with # are comments.
+# A line starting with "allow:" exempts any line matching it, and is applied first.
+#
+# The check is line-based, so an exemption cannot span a line break. If a prohibition wraps
+# so that "never" sits on one line and the verb on the next, the verb line fires on its own.
+# Rephrase the sentence rather than widening a rule to cover the fragment.
+
+# Exemptions, applied before the bans below.
+allow:the author (writes|wrote|will write|to write)
+allow:you (do not|never) write
+allow:does not write|never writes|not yours to write
+# Prohibitions and option descriptions have to name the thing they forbid.
+allow:(may not|must not|never|no template may|does not) .{0,40}(write|draft|generate|produce)
+allow:never generate prose
+allow:it never writes|edits; it does not write|You did not, and you will not
+allow:writes? (it|them|the file|to disk|its own|each file|the row|a row|one line)
+allow:file_write|state_append|archive_write|write_db
+allow:write the article'?s? (corpus record|record)
+allow:Write the article from the spine
+allow:This part is yours
+
+# The assistant producing article prose.
+you (will |must |should )?write the (article|essay|piece|draft|body)
+write the finished (article|essay|piece|draft)
+(draft|write) the article
+writer step
+the writer (will|must|should|can|decides|places|weaves|mentions|receives)
+generate (the )?(prose|the article|the draft|the body)
+produce (the |a )?(finished )?(article|essay) (text|body|prose)
+
+# The step that no longer exists.
+02-write\.md

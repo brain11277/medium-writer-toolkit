@@ -76,7 +76,7 @@ This pipeline is set up to run **unattended**: a gate with a stated default reso
 This pipeline assumes you are present during a run: gates may stop and ask. The orchestrator's **Genuine Blocks** section lists every halt.
 {% endif %}
 
-To change any setting, edit your profile and rebuild (`python build.py --profile {{ profile.id }}`). `docs/12-operator-decision-points.md` in the kit explains every option.
+To change any setting, edit your profile and rebuild (`python build.py --profile {{ profile.id }}`). `docs/12-operator-decision-points.md` in the toolkit explains every option.
 
 ## A normal week
 
@@ -112,4 +112,4 @@ Each run writes everything to `{{ profile.paths.output }}YYYY-MM-DD-[slug]/`, in
 {% if profile.features.corpus %}
 - **Coverage checks look stale:** run `python {{ profile.paths.tools }}corpus_tools.py check`, then promote any published article that is missing.
 {% endif %}
-- **Anything else:** rebuild from the kit. The render is disposable; your state folder is not.
+- **Anything else:** rebuild from the toolkit. The render is disposable; your state folder is not.

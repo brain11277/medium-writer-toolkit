@@ -8,91 +8,102 @@ Conventions used in this file, because tracked files never carry identity values
 - "the author" is whoever is running the toolkit, and "the operator" is the same person
   wearing their configuration hat.
 - "publication A" and "publication B" are the two mastheads in the example profile.
-- "the series" is the example profile's weekly educational series; `<SERIES_TOKEN>` is its
-  article type token.
+- "the series" is the example profile's weekly educational series.
 
 ---
 
-## ADR-002: The master guide is not templated
+## ADR-001: The assistant edits; it never writes the article
 
-**Context.** `00-master-guide-v27.md` is a human reference that is never executed. It is
-also the file with the most stale text: it still teaches the per-step version lookup the
-trigger forbids, describes the series concreteness gate as a halt, lists a Step 9, and
-carries retired caption and disclosure wording.
+**Context.** A pipeline that can research a topic can obviously also draft it, and most
+tools that do the former do the latter. Two things argue against it here.
 
-**Decision.** No template. Its reference content is redistributed into `docs/` and the
-generated `RUNBOOK.md`. Where the guide and the production trigger disagree, the trigger is
-authoritative, and the guide's version is recorded as a Class A leftover (ADR-026).
+The first is the platform. Medium's AI content policy defines AI-generated writing as work
+mostly produced by an AI program with little or no editing, requires that a story
+incorporating AI assistance be labeled, and limits undisclosed AI writing to network-only
+distribution. It explicitly exempts research, outlining, and fact, spelling and grammar
+checking. A draft written by a person, from research and an outline an assistant produced,
+with mechanical corrections afterwards, sits inside that exemption. A draft written by the
+assistant and edited by hand sits somewhere the author has to judge for themselves, and the
+cost of judging wrong is the story's distribution.
 
-**Why.** The build prompt's layout has no guide template, and a generated runbook cannot
-drift from the templates it is rendered alongside.
+The second is that the writing is the part worth doing. A person who writes their own
+argument knows what they think; a person who edits a generated one finds out what a model
+thinks and agrees with some of it.
 
-## ADR-004: Drive parent query syntax (conflict 1). Resolved upstream.
+**Decision.** No template may ask the assistant for the prose of an article. The run splits
+in two around the author:
 
-The live files use only `parentId = '<id>'`. `09-remediation-v5.md:76` and `08-docgen-v8`
-state that the `'<id>' in parents` form returns no results on this connector. Recorded as
-one field, `query.parent_filter`, in `platforms/google-drive.yaml` (`kind: archive`, see
-ADR-027), with the connector note carried as a citation (`operator-observed`, medium). It is
-not a field on `platforms/medium.yaml`: it is a fact about the archive store, not the
-publishing platform.
+- Research, archive scan and spine produce the plan: a thesis, an outline, an evidence map
+  with locators, a cross-link plan, and a list of what only the author can supply.
+- The author writes the draft.
+- The edit step corrects what has exactly one right answer, and reports everything else as
+  a numbered sheet. Titles, images, tags, distribution, audit and archive follow.
 
-## ADR-005: LinkedIn newsletter length (conflict 2). Resolved upstream.
+The rule is enforced, not just stated: `kit/vocabulary.txt` holds the phrases that describe
+the assistant writing an article, `build.py lint` fails on them in templates, docs, tests
+and rendered output, and `tests/test_vocabulary.py` checks the rules still catch what they
+are supposed to.
 
-800 to 1,200 words, settled at trigger v21. `06-social-v13` is authoritative
-on its own output; the 1,700 to 1,900 figure survives only as the description of the
-retired failure mode (a near-twin of the Medium body). The external guidance quoted in
-`06-social-v13` ("800 to 1,500, tighter at 500 to 1,000") goes into `platforms/linkedin.yaml`
-as a separately cited claim.
+**Why the enforcement.** The generation-era phrasing reads naturally. Without a check it
+creeps back one reworded sentence at a time, and nothing else in the repo would notice.
 
-## ADR-006: Metaphorical-title view rate (conflict 3). Both figures are ASSERTED.
+## ADR-002: The run has two legs, and the first one always halts
 
-The "6 to 12 percent versus 1 to 3 percent" figure was retired as ASSERTED upstream. The
-"1-2% versus 20%+" figure survives in `03-titles-v12.md:68,232` and the guide, and
-`state/article-metrics.md` contradicts it (median view rate 1 to 3 percent across every
-topic construction since November 2025).
+**Context.** ADR-001 puts a person in the middle of the run. The pipeline was otherwise
+built to run unattended, on a rule that a run always ends with a machine-readable
+COMMITMENT block, and that anything else is a defect.
 
-**Decision.** Both figures go to profile `empirical:` with `status: asserted`. Templates
-render an empirical number only when its status is `measured`, which carries a sample size
-and an as-of date. The concreteness rule itself survives on editorial grounds, exactly as
-the live trigger keeps the gate "on editorial grounds".
+A deliberate halt is neither an interrupted run nor a finished one. Treated as an
+interruption it looks like a failure; treated as a finished run it claims work that does
+not exist.
 
-**Why.** This is the live trigger's own provenance rule applied to config (`PIPELINE-TRIGGER-v31.md:38`):
-a decision threshold without a recorded measurement is treated as ASSERTED and not applied.
+**Decision.** `AWAITING_DRAFT` is a lifecycle state of its own.
 
-## ADR-007: Hand-maintained version table (conflict 4). Generated.
+- Leg one ends at the Human Draft Gate with an `AWAITING_DRAFT` record in `run-status.md`
+  and no COMMITMENT block. This is a complete, legitimate ending.
+- Leg two begins when the author resumes, and ends the way every run used to.
+- The gate has no override. A run cannot default its way past an article that has not been
+  written, so this is the one gate with a single behaviour.
+- Everything that decides whether ground is taken counts a spine-only run folder as
+  committed: the corpus tool, the discovery archive gap step, and the topic queue, which is
+  claimed at the gate rather than at the end of the run. The topic is spent for sourcing the
+  moment the author starts writing.
 
-The guide's table is still regenerated by hand from `ls pipeline/`. In the kit, the file
-inventory, version table and step count are computed by the build from the profile's
-`pipeline:` lists and written into the rendered orchestrator and runbook. No number that
-appears in more than one file is typed by hand.
+**Why.** Without the last point a paused run is invisible, and a discovery run in the
+meantime cheerfully offers the author the topic they are in the middle of writing.
 
-## ADR-008: Image rotation axes (conflict 5). Resolved upstream as one registry.
+## ADR-003: Standing positions are read at the spine
 
-One rotation registry with four axes in `rotation-log.md`: image style and image palette
-(owned by step 04), social hook and social structure (owned by step 06). Step 04 performs
-the single read, writes the run's row with the social axes `PENDING`, and hands the social
-axes forward. Step 06 completes that row in place and owns the recomputed `Last used`
-columns. The `rotation-engine` partial implements this contract once for any number of axes
-and owners.
+The single read of `state/editorial-positions.md` happens at the spine, not the edit step.
+The author needs to know which of their standing positions a piece touches, extends or
+reverses *before* they write it. The edit step finalises the digest against the finished
+draft, so the audit still has its input and the file is still read once per run.
 
-## ADR-009: Step numbering and remediation (conflict 6). Two pipelines.
+## ADR-004: Config axes stay at four plus identity
 
-Remediation is a second pipeline (`templates/remediation/`) with its own R1 to R8 steps,
-not step 9. It reuses the titles, tags and social templates in full, images for captions
-and alt text only, and docgen conditionally, by including the same partials rather than
-copying text. The guide's "Step 9" is a Class A leftover.
+**Context.** An early design introduced a `channels.*` namespace, put archive-connector
+query behaviour on the publishing platform, and put corpus coverage facts in identity.
 
----
+**Decision.**
 
-## Scope decisions forced by the live set
+- Social destinations are ordinary platform files with `kind: social`. The profile's
+  `distribution_channels` lists their ids; templates iterate `platforms_by_id[channel]`.
+  No fifth axis.
+- The archive store is a platform file with `kind: archive`, referenced by
+  `profile.archive.platform`. Its query syntax, pagination, title truncation, trash window
+  and format conversion rules live there.
+- Corpus coverage facts are state, not identity. Templates render an instruction to read
+  `state/coverage-notes.md` rather than inlining a count into prompt text.
 
-## ADR-010: The state file set
+**Why.** Coverage facts go stale on every publish, and state is where the pipeline already
+keeps what changes per run. Archive and social behaviour are facts about a service, cited
+like any other platform claim.
 
-**Context.** The build prompt ships four state templates. The live pipeline reads or writes
-at least twelve, plus a per-run status file.
+## ADR-005: The state file set
 
-**Decision.** `templates/state/` holds one template per file below (rendered into each build's `state-template/`), each opening with a
-header that states its schema, its writers and readers, and its write discipline.
+`templates/state/` holds one template per file below, rendered into each build's
+`state-template/`, each opening with a header stating its schema, its writers and readers,
+and its write discipline.
 
 | File | Write discipline | Gated by |
 |---|---|---|
@@ -106,312 +117,210 @@ header that states its schema, its writers and readers, and its write discipline
 | article-metrics.md | operator-maintained from platform stats | discovery step 3 |
 | corpus-full.md | written by the promote step | `features.corpus` |
 | corpus.md, spent-evidence.md | generated by `corpus_tools.py build --write` | `features.corpus` |
-| improvement-plan.md | advisory, written by the audit | always |
-| coverage-notes.md | operator-maintained (ADR-027) | `features.corpus` off, or always as a supplement |
+| improvement-plan.md (the habits log) | advisory; appended by the edit step and the audit | always |
+| coverage-notes.md | operator-maintained | `features.corpus` off, or always as a supplement |
 | run-status.md (per run) | rewritten at every step boundary | always |
 
-Every optional file sits behind a profile feature flag so the contrast profile can switch
-it off cleanly.
+Every optional file sits behind a profile feature flag, so switching a feature off leaves
+no trace of it anywhere.
 
-## ADR-011: corpus_tools.py ships as a runtime tool
+## ADR-006: corpus_tools.py ships as a runtime tool
 
-**Context.** The live pipeline executes `state/corpus-build/corpus_tools.py` (`lint`,
-`build --write`, `check`, `committed`, `queue`) from the archive scan, discovery and the
-promote step. It uses the standard library only and contains no identity strings.
-
-**Decision.** Port it to `kit/runtime/corpus_tools.py` with state paths and the published
-index section names taken from a small generated config file. The build copies it into
+**Decision.** `kit/runtime/corpus_tools.py` takes its state paths and published-index
+section names from a small generated config file. The build copies it into
 `dist/<profile>/<host>/tools/`. Templates call it only when the host declares
 `code_execution`; otherwise they render the manual equivalent of each subcommand.
 
-**Why.** It is a state utility that the rendered instructions call, not a runner that
-executes the pipeline, so it stays inside the build prompt's "no runner" rule.
+**Why.** It is a state utility the rendered instructions call, not a runner that executes
+the pipeline. The toolkit renders instructions; it does not run them.
 
-**Guard.** The tool is optional acceleration, never a dependency. `test_build.py` renders
-every pipeline for `generic-chat` and asserts that no step's only path runs the tool: each
-call site has a manual equivalent in the same step.
+**Guard.** The tool is optional acceleration, never a dependency. A test renders every
+pipeline for `generic-chat` and asserts no step's only path runs the tool: every call site
+has a manual equivalent in the same step.
 
-## ADR-012: Identity inside machinery
+## ADR-007: Identity never appears as a literal
 
-The source hard-codes the author's name inside machinery: `NEEDS <AUTHOR>` log lines, "the
-author's authenticated browser", "only the author can edit the project instructions". These
-render as `NEEDS {{ identity.author.short_name | upper }}` and equivalent identity
-references. The example identity renders `NEEDS YOU`. Browser access becomes the
-`authenticated_browser` capability.
+Names reach the templates only through `identity.*` and the macros: `m.needs()` for the
+unattended log label, `m.operator()` for the operator's own name, `identity.publications`,
+`identity.series[0]`. The example identity renders `NEEDS YOU`. Privileged browser access
+is the `authenticated_browser` capability rather than a sentence about whose browser it is.
 
-## ADR-013: N publications and EXTERNAL routing
+## ADR-008: N publications and EXTERNAL routing
 
-**Context.** The source routes between two home mastheads and, since the reconciliation pass, defaults a
-general article to an EXTERNAL target publication with a home masthead as fallback. The form
-`external:<slug> (fallback <home>)` was added to the writer and trigger but not to the
-rotation-log `Pub` column or the tags output line.
+`identity.publications` is a list: each entry has an id, a display name, a URL slug, a
+masthead scope (the topics it takes, used for inference) and the article types it accepts.
+The profile's `publication_routing` block holds `external_targets_enabled`, a default
+destination per article type, and the fallback rule. One enum is derived from both and used
+everywhere a publication is recorded, including the rotation log's `Pub` column and the tags
+output, so an external routing can be recorded wherever routing happens.
 
-**Decision.** `identity.publications` is a list: each entry has an id, a display name, a URL
-slug, a masthead scope (the topics it takes, used for inference) and the article types it
-accepts. The profile's `publication_routing` block holds `external_targets_enabled`, a
-default destination per article type, and the fallback rule. One enum is derived from both
-and used everywhere a publication is recorded, including the rotation `Pub` column and the
-tags output, so EXTERNAL can be recorded wherever routing happens.
+## ADR-009: Voice and locale are profile config
 
-**Why.** Routing is the author's already-adopted rule (CHANGELOG reconciliation pass);
-propagating the enum is landing that decision, not adding one.
+The measured voice rules, the opening rule, the banned formula list with its near-variants,
+the spelling rules with their carve-outs, and the audit word lists are one person's voice.
+They live under profile `voice:` and `voice.locale:`. Counts quoted in prose are derived
+from list length, never typed, so a list and its count cannot disagree.
 
-## ADR-014: Voice and locale are profile config
+A profile may mark a rule `settled: true`, meaning it is a standing choice rather than
+something to re-derive from measurement each time.
 
-The five measured voice rules, the opening rule, the banned formula list with its
-near-variants, the US spelling rules with their carve-outs, and the audit word lists (A1,
-A2, A3, A6) are one operator's voice. They go under profile `voice:` and `voice.locale:`.
-Counts quoted in prose (for example "eleven banned formulas", which disagrees with the
-twelve listed) are derived from the list length.
+## ADR-010: Empirical values carry a status
 
-The author's three settled rules (no em dashes, title-case subheads, US spelling) carry
-`settled: true` and the note that they are not re-derived from measurement, exactly as the
-source states.
+Every `empirical:` entry has a `value` and a `status` of `measured`, `asserted` or `rule`.
 
-## ADR-015: Empirical values carry a status
+- `measured` requires `sample_size`, `as_of` and `source_file`. Only a measured value is
+  rendered as evidence, and only a measured value may back a numeric trigger.
+- `asserted` is a starting point nobody has verified. Templates state the rule without
+  claiming a measurement behind it.
+- `rule` is a policy the operator set, such as how many unanswered questions should stop a
+  run. It renders as a number because it is a decision, not a finding.
 
-Every `empirical:` entry has `value`, `status` (`measured` or `asserted`), and for measured
-values `sample_size`, `as_of` and `source_file`. Additions beyond the original inventory:
+**Why the distinction matters.** The example profile ships `asserted` values throughout,
+because they came from one person's stories and are not facts about anyone else's writing.
+`docs/07-state-files.md` explains how to measure your own.
 
-- the stylometric fingerprint (15 stories, per 1,000 words)
-- A7 voice-marker targets per publication and type
-- the open-decisions halt threshold (3)
-- the metrics staleness window (60 days)
-- the rotation read window (12 rows)
-- the topic-queue expiry clocks (90 days, and commitment after `Checked`)
-- the social output budget (85 to 88 percent working material)
-- audit calibration notes for A1 to A6
+## ADR-011: Hosts and capabilities
 
-## ADR-016: Hosts and capabilities
+Five hosts, from a chat window with no tools at all to a desktop agent with files, a shell,
+connectors and a browser. Every capability a template uses has a manual fallback in
+`partials/capability-fallback.md.j2`, and the lint fails on a capability branch without one.
 
-The four hosts from the build prompt are kept. A fifth, `desktop-agent-with-connectors`,
-mirrors the live setup: local files, shell, `code_execution`, a document-store connector with
-trash, web search and fetch, an authenticated browser and subagents.
+`conversation_memory` is false on every shipped host. Nothing is remembered in chat history:
+a run that cannot be resumed from its folder by a session with no memory of the original is
+a broken run.
 
-Capabilities added to the contract: `archive_trash`, `authenticated_browser`,
-`code_execution`, `state_edit_in_place`, `subagents`, `web_search_domain_filter`,
-`archive_pagination`. Every capability has a manual fallback in
-`partials/capability-fallback.md.j2`. `conversation_memory` stays false on every shipped
-host.
+## ADR-012: Guard rails on the one destructive operation
 
-## ADR-017: Guard rails on the one destructive operation
+Replacing an archive document is the only destructive thing the pipeline does. The order is
+create, verify, then trash; trash is never delete; the scope is fenced to the same article;
+and the trash path renders only when the host declares `archive_trash`. Otherwise the step
+renders "leave the predecessor and name its ID for the operator to remove". Whether to trash
+at all is an operator option, and the example profile prompts before every one. An unattended
+run keeps the predecessor and logs a line saying so.
 
-`08-docgen-v8` trashes a predecessor archive doc after the replacement is verified. The kit
-keeps the order (create, verify, trash), trash-never-delete, the same-article scope fence,
-and the Manual permission-mode requirement. It renders the trash path only when the host
-declares `archive_trash`; otherwise it renders "leave the predecessor and name its ID for
-the operator to remove". Per B27, the trash itself is an operator choice
-(`archive.replace_predecessor`), and the example profile prompts before every trash; an
-unattended run retains the predecessor and logs a NEEDS line.
+## ADR-013: Remediation is a second pipeline
 
-## ADR-018: Decisions R4 and R5 are recorded, not applied
+Remediation is `templates/remediation/`, with its own R-numbered steps, not a ninth
+production step. It reuses the titles, tags and social templates in full, the images
+template for captions and alt text only, and the archive-write partial. Its body step is an
+edit sheet in the same format as the production edit step, applied to an article that is
+already published.
 
-R4 (a stock-photo picker for covers instead of generated art) and R5 (Bluesky, Mastodon and
-Reddit retired as required steps) were adopted upstream but never landed in the step files.
-The example profile ports the step files as they are: four distribution channels and
-generated covers. R5 is a one-line profile change (`distribution_channels: [linkedin]`) and
-the migration guide says so. R4 is logged as a future `media.cover_source` feature and is
-not implemented, because the source defines no behaviour for it.
+It never rewrites. Every body change it proposes is a find and replace, an insertion or a
+deletion a person can execute in the editor in under a minute.
 
-## ADR-019: Remediation inherits docgen v8
+## ADR-014: The Genuine Blocks list is generated
 
-`09-remediation-v5` still says to create a `(v2)`-suffixed doc and never to trash, which is
-the rule docgen v8 retired. Remediation's archive action renders from the same
-archive-write partial as step 08. Class A items A5 and A6.
+A run may be stopped only by the halts listed in the orchestrator's Genuine Blocks section.
+That list is generated from config: every gate whose `on_fail` is `halt`, plus the
+structural halts (missing step file, two files for one step, an open decision at threshold,
+a numeric topic that is not open, an ambiguous resume folder). A hand-maintained list would
+drift from the gates it claims to describe.
 
-## ADR-020: The "Genuine Blocks" list is generated
+## ADR-015: Generated inventories, never typed ones
 
-`PIPELINE-TRIGGER-v31.md:8` says only the halts listed in "Genuine Blocks" may stop a run.
-No such section exists. The kit generates it from config: every gate whose `on_fail` is
-`halt` and every structural halt (missing step file, two files for one step, open decision
-at threshold, numeric topic not OPEN, ambiguous resume folder, archive duplicate gate). This
-fixes a dangling reference, which the lint would otherwise fail on.
+The step list, the file inventory, the step count and the version table are computed by the
+build from the profile's `pipeline:` lists. No number that appears in more than one file is
+typed by hand. This is why dropping a step from a profile leaves no dangling reference
+anywhere in the render.
 
-## ADR-021: Run folder convention
+## ADR-016: One rotation registry with four axes
 
-The source uses `output/YYYY-MM-DD-<slug>/` and `output/<slug>/` interchangeably. The kit
-defines `run_folder = output/YYYY-MM-DD-<slug>/` once and renders every path from it.
-Discovery folders are `output/discovery/YYYY-MM-DD-modeN-<topic-slug>/` with the slug
-mandatory, matching the discovery trigger.
+`rotation-log.md` holds four independent axes: image style and palette, owned by the images
+step, and social hook and structure, owned by the distribution step. The images step
+performs the single read, writes the run's row with the social axes pending, and hands them
+forward. The distribution step completes that row in place. The `rotation-engine` partial
+implements this once for any number of axes and owners.
 
-## ADR-022: Schema validation without a third dependency
+## ADR-017: Run folder convention
 
-The build prompt allows exactly PyYAML and Jinja2. `kit/validate.py` implements only
-`type`, `required`, `properties`, `additionalProperties`, `enum` and `items`, about a
-hundred lines. Anything richer (ranges, cross-references between files) is checked in
-Python by `kit/config.py`, where the error message can name the config key. The schemas
-stay standard JSON Schema so any external validator also accepts them. If the subset starts
-growing, that is the signal to stop and reconsider, not to extend it.
+`run_folder = output/YYYY-MM-DD-<slug>/`, defined once and rendered into every path.
+Discovery folders are `output/discovery/YYYY-MM-DD-modeN-<topic-slug>/`, with the slug
+mandatory on every run: the first run of a day cannot know a second is coming, so a
+conditional disambiguator guarantees the second run overwrites the first.
 
-## ADR-023: The identity denylist is local and plaintext
+## ADR-018: Schema validation without a third dependency
 
-The leak scan needs the known identity strings, but a tracked file containing them would
-itself be a leak. The denylist is read at scan time from two gitignored sources:
-`identity.local.yaml` (every string value) and an optional `denylist.local.txt` (one string
-per line, for values that are not identity fields, such as old handles or document IDs).
-Matching is case-insensitive substring. A clone without either file gets a loud warning,
-not a silent pass. The tracked lint carries only generic patterns (email addresses,
-document-store ID shapes, `@handle` forms) and the example identity's placeholders.
+The toolkit depends on PyYAML and Jinja2 and nothing else. `kit/validate.py` implements only
+`type`, `required`, `properties`, `additionalProperties`, `enum` and `items`, in about a
+hundred lines. Anything richer is checked in Python by `kit/config.py`, where the error can
+name the config key. The schemas stay standard JSON Schema, so any external validator also
+accepts them. If the subset starts growing, that is the signal to stop and reconsider rather
+than to extend it.
 
-This supersedes an earlier draft that stored hashed n-grams in tracked code: the hashes
-added a normalization contract that could drift, and bought nothing a gitignored file does
-not.
+## ADR-019: The identity denylist is local; the lineage denylist is generic
 
-## ADR-024: Em dash exceptions
+The leak scan needs the strings it is looking for, but a tracked file containing a person's
+real names and IDs would itself be the leak.
 
-The ban covers every emitted surface. Two exceptions, both from the source: the compound
-series title line, and cross-link titles inside the Related Reading block, which reproduce
-published series titles (the quality gate stops the check at the Related Reading header,
-changelog Pass 3). The exception list lives in profile config and the lint reads it.
+- `identity.local.yaml` and an optional `denylist.local.txt` are gitignored and read at scan
+  time. A clone without either gets a loud warning, not a silent pass.
+- `lineage-denylist.txt` is tracked and holds only generic phrases. Anything specific enough
+  to identify what was scrubbed belongs in the gitignored file, because a tracked list of
+  the exact phrases you removed is a map of what was there.
+- The tracked lint additionally carries generic patterns: email addresses, document-store ID
+  shapes, handle forms.
 
-## ADR-025: Steps 3, 4 and 5 run in parallel
+The license files are the one deliberate exception, since a license needs a named licensor.
 
-The trigger mandates dispatching titles, images and tags at once; images and tags default
-their inputs from the article text. The titles step's handoff of a keyphrase and headline
-to tags and images is dead on a normal run and is rendered only for a standalone or resumed
-run. The title substitution into the draft happens after step 3 in the orchestrator.
+## ADR-020: Em dash exceptions
 
-## ADR-027: Config axes stay at four plus identity; archives, channels and coverage facts
+The ban covers every emitted surface. Two exceptions: the compound series title line, and
+cross-link titles inside the Related Reading block, which reproduce published titles
+verbatim. The exception list lives in profile config and the lint reads it, so the rule and
+its exceptions cannot disagree.
 
-**Context.** The first source map introduced a `channels.*` namespace, put archive-connector
-query behaviour on the publishing platform, and put corpus coverage facts (which series
-installments exist, which principles are covered, taken topics) in identity.
+## ADR-021: Titles, images and tags run in parallel
 
-**Decision.**
-- Social destinations are ordinary platform files with `kind: social`. The profile's
-  `distribution_channels` lists their ids; templates iterate
-  `platforms_by_id[channel]`. No fifth axis.
-- The archive store is a platform file with `kind: archive` (`platforms/google-drive.yaml`,
-  `platforms/local-directory.yaml`), referenced by `profile.archive.platform`. Its query
-  syntax, pagination, title truncation, trash window and format conversion rules live
-  there. The build prompt's schema already lists `archive` as a platform kind.
-- Corpus coverage facts are state, not identity. Where the source inlines them into prompt
-  text, the port renders an instruction to read `state/coverage-notes.md` (operator
-  maintained, template in `templates/state/`). Identity keeps only the archive coverage
-  note the build prompt places there (`identity.archive.coverage_note`).
+They are dispatched together off the same finished draft and consume nothing from one
+another. The titles step's handoff of a keyphrase to tags and images is therefore dead on a
+normal run, and renders only for a standalone or resumed one. The title substitution into
+the draft happens after the titles step, in the orchestrator.
 
-**Why.** Coverage facts go stale on every publish and the source's own rule (`01b:103`,
-CHANGELOG Pass 1) forbids restating counts in step text; state is where the pipeline
-already keeps things that change per run. Archive and social behaviour are platform facts
-about a service, cited like any other.
+## ADR-022: Ambiguities become operator options
 
-## ADR-028: Source gaps become operator decision points
+**Context.** A ruling that suits one publication is not automatically right for another. A
+toolkit that ships one person's rulings as fixed behaviour is that person's pipeline with
+the names removed.
 
-**Context.** The kit is for other operators. A ruling the author makes on a source
-ambiguity is right for the author's pipeline, not necessarily for someone else's. The
-author asked that these gaps be built as choices and written into the usage instructions,
-so a new user can pick what suits their setup.
+**Decision.** Where a choice is a matter of taste, risk tolerance or setup, it becomes a
+profile option with every alternative validated in the schema. Where it is ordering or
+plumbing with one sensible answer, it is fixed machinery. The example profile's value is one
+worked answer, not the answer.
 
-**Decision.**
-- Every Class B item, when decided, becomes either a profile option (a matter of taste,
-  risk tolerance or setup) or fixed machinery (ordering or plumbing with one sensible
-  answer). The register records which, with the config key.
-- The author's ruling is the value in `profiles/example-medium.yaml`. The alternatives
-  are real, validated options in the schema, not comments.
-- The same applies to Class A retirements whose substance is a preference rather than stale
-  text: the fixed disclosure line (`disclosure.mode: none | fixed_line | situational`), the
-  paragraph cap versus rhythm rule (`voice.paragraphs.mode: rhythm | cap`), a numeric
-  headline swap trigger (`titles.swap_trigger`, unset by default, requires a measured
-  empirical value when set), and archive doc versioning (`archive.on_existing: replace |
-  version_suffix`). The leftover text is still dropped; the choice survives as an option.
-- `docs/12-operator-decision-points.md` lists every option in one place: what it controls,
-  the choices, what each costs, and the example profile's value with the author's reason.
-  `docs/03-authoring-a-profile.md` and the generated `RUNBOOK.md` both point to it, and the
-  runbook's first-run section walks a new operator through the options that can stall a
-  run or destroy data (the handoff halt, predecessor trash, budgets) before their first
-  article.
+`docs/12-operator-decision-points.md` is generated from the schema annotations and lists
+every option in one place: what it controls, the choices, what each costs, and the example
+profile's value.
 
-**Why.** Porting one operator's rulings as fixed behaviour would make the kit their
-pipeline with the names removed. Exposing the choice, with the author's answer as a worked
-example, is what makes it reusable.
+## ADR-023: Decisions reach the assistant and the new operator explicitly
 
-## ADR-029: Decisions reach the AI tool and the new operator explicitly
-
-**Context.** Once every gap is an option (ADR-028), two readers need to know the chosen
-values: the AI tool executing the rendered pipeline, and a new operator setting up their
-own profile, often with an AI assistant's help.
-
-**Decision.**
 - Every rendered orchestrator opens with a **Decisions in effect** block, generated from the
-  profile: each option's key, chosen value and a one-line meaning. Each step that an option
-  governs states the chosen behaviour inline, in plain instruction language, never as a
-  reference the tool must resolve. The tool is told these are the operator's choices and not
-  to re-decide them.
-- The build renders `SETUP-PROMPT.md` alongside the pipeline: instructions an AI assistant
-  follows to walk a new operator through `docs/12-operator-decision-points.md` one group at
-  a time (run safety first, then voice, then distribution), explain each trade-off, record
-  the answers, and emit profile YAML the operator saves and builds. It is a markdown prompt,
-  not a wizard or a runner, so it stays inside the build prompt's limits.
-- With every Class B item resolved, the lint returns to the build prompt's original rule: no
-  `TODO(` survives into `dist/`. ADR-003's temporary allowance is retired.
+  profile: each option's key, chosen value and a one-line meaning. Each step an option
+  governs restates the chosen behaviour inline, in plain instruction language, never as a
+  reference the assistant has to resolve. An option the assistant has to infer is an
+  ambiguity again.
+- The build renders `SETUP-PROMPT.md`: instructions an AI assistant follows to interview a
+  new operator through the decision points one group at a time, run safety first, and emit
+  profile YAML they save and build. It is a markdown prompt, not a wizard and not a runner.
 
-**Why.** An option the executing tool has to infer is an ambiguity again, and an option a
-new operator never hears about is a hard-coded rule in disguise.
+## ADR-024: Placeholder conventions
 
-## ADR-030: Placeholder conventions
-
-The build prompt's example identity uses `REPLACE_ME`, and its lint forbids `REPLACE_ME` in
-`dist/`. The example profiles render with the example identity, so both cannot hold.
 `REPLACE_ME` is reserved for `_template.yaml` files, which are never rendered, where it
-marks a value that must be filled before a build. `identity.example.yaml` uses readable
-placeholders (`Your Publication`, `example-archive-folder-id`, `you@example.com`) that
-render cleanly and read as examples. The example series separator is the one em dash the
-kit allows (ADR-024).
+marks a value that must be filled before a build. The lint forbids it in rendered output.
+`identity.example.yaml` uses readable placeholders instead (`Your Publication`,
+`you@example.com`) that render cleanly and read as examples.
 
-## ADR-031: Rules survive; incident history does not
+## ADR-025: Rules survive; incident history does not
 
-**Context.** The source interleaves each rule with the story of why it exists: dated runs,
-counts from the author's corpus, "the author restored this on a date", named files from
-past runs. Templates are tracked and shared (ADR-003 keeps the author's own dates out), and
-another operator's pipeline gains nothing from the author's incident log.
+**Context.** A rule tends to accumulate the story of why it exists: dates, counts from one
+person's archive, the name of the run where it went wrong. Templates are shared, and another
+writer's pipeline gains nothing from someone else's incident log.
 
-**Decision.** Every rule, threshold, gate, output block, override phrase and check is ported
-verbatim with values from config. Each incident narrative is reduced to at most one generic
-sentence stating why the rule exists, in terms any operator can use ("a sentence-boundary
-regex undercounts this construction", not "this cost a re-count on a named date"). Empirical
-figures appear only through `profile.empirical` and only when their status is `measured`
-(ADR-006). The source's own history stays in `source/CHANGELOG.md`, which ships nowhere.
+**Decision.** Every rule, threshold, gate, output block, override phrase and check renders
+with its values from config. Each incident narrative is reduced to at most one generic
+sentence of why, in terms anyone can use: "a sentence-boundary regex undercounts this
+construction", not "this cost a re-count on a named date". Empirical figures appear only
+through `profile.empirical`, and only when their status allows it (ADR-010).
 
-**Why.** The rationale that changes how a step behaves is kept; the biography is not. This
-also keeps rendered instructions shorter, which the source's own performance pass found
-matters.
-
-## ADR-026: Class A leftovers dropped in the port
-
-Each row is a leftover that contradicts a recorded retirement or a governing rule. The port
-renders the governing state.
-
-| ID | Source location | Leftover | Governing evidence |
-|---|---|---|---|
-| A1 | 02-writer-v17:243 | series section requires the disclosure line | same file :88, :507, :515; retirement R2 |
-| A2 | 08-docgen-v8:84 | archive body "including the disclosure line" | R2; trigger :423 |
-| A3 | PIPELINE-TRIGGER-v31:632 | checklist "Disclosure line: Confirmed" | trigger :423 |
-| A4 | 00-master-guide-v27:369 | newsletter carries the disclosure line | R2; 06-social-v13 :266, :328 |
-| A5 | 09-remediation-v5:281, :284 | `(v2)` suffix; never trash | CHANGELOG, docgen v8 entry |
-| A6 | 09-remediation-v5:271 | "the 48-hour view-rate trigger" | swap trigger retired (03-titles-v12 :237) |
-| A7 | 03-titles-v12:232, output item 7 | view rate as the primary swap trigger | same file :237, "Trigger: none set" |
-| A8 | 05-tags-v7:99, :112 | scoring by "Boost Nomination Program editors" | program ended 2026-05-31; CHANGELOG reconciliation pass |
-| A9 | 00-master-guide-v27:328, :587 | caption prefix form | CHANGELOG Pass 3: suffix form |
-| A10 | 00-master-guide-v27:94; 09-remediation-v5:36 | per-step `sort -V` lookup | trigger :74, single `ls` at run start |
-| A11 | discovery-6-kickoff-v8:32, :225 | flip the queue row to PUBLISHED on WRITE | same file 6.2b; CHANGELOG Pass 4 |
-| A12 | discovery-1-input-v5:37; DISCOVERY-TRIGGER-v7:25 | ask one question, then halt | same file step 1.2; CHANGELOG Pass 4 |
-| A13 | 00-master-guide-v27 (gate text) | series concreteness gate described as a halt | trigger :268; CHANGELOG Pass 1 |
-| A14 | 00-master-guide-v27:106 | rotation row appended at end of run | trigger :569; CHANGELOG Pass 1 |
-| A15 | 00-master-guide-v27:110, :111 | step 7 re-reads positions; step 8 reads the index | trigger :575, :557 |
-| A16 | 06-social-v13:479 | "GENERAL closing block if needed" | same file :83, :91 (never writes a closing) |
-| A17 | 09-remediation-v5:176 | split at about five sentences, aim for three or fewer | paragraph cap retired, CHANGELOG style restoration |
-| A18 | 00-master-guide-v27:540 | A7 split by type only | CHANGELOG Pass 3, A7 keys off publication |
-| A19 | 01b-archive-scan-v12:60; discovery-2-archive-v14:67; discovery-4-market-v4:101 | restated corpus counts (177, 181) | 01b :103 and CHANGELOG Pass 1: counts live only in the index preamble |
-| A20 | 02-writer-v17:54, :519; 05-tags-v7:141; 04-images-v10:414 | publication output forms without EXTERNAL; step 4 missing as a consumer | reconciliation pass 7.6 (ADR-013) |
-| A21 | 05-tags-v7:97; 03-titles-v12 handoff | keyphrase "from Step 3 if available" | CHANGELOG Pass 5, parallel dispatch (ADR-025) |
-| A22 | discovery-6-kickoff-v8:100 | kickoff path without the topic slug | DISCOVERY-TRIGGER-v7 :148 to :150; CHANGELOG Pass 1 |
-| A23 | 02-writer-v17 (positions append), 07-audit-v10:326 | append owner unstated | trigger :571, end-of-run state writes |
-| A24 | 00-master-guide-v27 (step list) | "Step 9 Remediation" | ADR-009 |
-| A25 | 06-social-v13:59 | em dash ban scoped to output prose only | trigger :424, zero everywhere; ADR-024 |
-| A26 | 02-writer-v17:388, :392, :449, :474 | match cross-links against the published index | same file :63-64, :536; CHANGELOG Pass 3 (identity comes from the archive scan brief) |
-| A27 | 02-writer-v17:395 | unresolved means "not found in the index" | same file :397 (only a missing ID is unresolved); follows A26 |
-| A28 | 06-social-v13:330 | "use H2 subheaders" in the newsletter | same file :245 (no markdown H2; bold title-case lines) |
-| A29 | 07-audit-v10:459-466 | full A1 to A6 report lines | same file :80-86 (A1 to A3 one pass/fail line unless one fires; A5, A6 scored and reported; A4, A7 kept) |
-| A30 | PIPELINE-TRIGGER-v31:811-816 | How to Use describes the series concreteness check as a halt | same file :268 (the check never stops a run); renders from `gates.topic_concreteness.on_fail` |
-| A31 | 06-social-v13:403 | "Nomination Program publications" | same retirement as A8; rendered from the curation program's terminology |
-| A32 | 06-social-v13:441 | "Step 4 emitted a ROTATION LOG block" | 04-images-v10:403 (Step 4 inserts the row directly) |
+**Why.** The rationale that changes how a step behaves is worth keeping. The biography is
+not, and it makes the rendered instructions longer, which costs attention on every run.

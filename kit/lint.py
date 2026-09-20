@@ -7,6 +7,7 @@
 5. dangling references (checked while loading and rendering; surfaced here)
 6. orphan config keys no template reads (warning)
 7. em dashes outside the configured exceptions
+8. vocabulary: prose describing the assistant writing the article (kit/vocabulary.txt)
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ GENERIC_PATTERNS = [
 ]
 # The license files name the copyright holder on purpose: a licensor is a legal
 # requirement, and a copyright line is not the biographical detail the scan exists to catch.
-IGNORED_FOR_LEAKS = {"identity.local.yaml", "denylist.local.txt",
+IGNORED_FOR_LEAKS = {"identity.local.yaml", "denylist.local.txt", "lineage-denylist.txt",
                      "LICENSE.md", "COMMERCIAL-LICENSE.md"}
 
 
@@ -111,6 +112,11 @@ def identity_denylist() -> List[str]:
     extra = ROOT / "denylist.local.txt"
     if extra.exists():
         values.update(line.strip() for line in extra.read_text().splitlines() if line.strip() and not line.startswith("#"))
+    # Tracked, and deliberately generic: phrases that would reveal where this repo came
+    # from. Anything specific stays in the gitignored file above.
+    lineage = ROOT / "lineage-denylist.txt"
+    if lineage.exists():
+        values.update(line.strip() for line in lineage.read_text().splitlines() if line.strip() and not line.startswith("#"))
     return sorted(v for v in values if len(v) >= MIN_TOKEN)
 
 
@@ -213,6 +219,53 @@ def check_capability_fallbacks() -> List[Finding]:
     return out
 
 
+VOCABULARY_FILE = ROOT / "kit" / "vocabulary.txt"
+# vocabulary.txt holds the banned phrases; test_vocabulary.py holds examples of them.
+# Both would flag themselves, the way the identity denylist would.
+IGNORED_FOR_VOCABULARY = {"vocabulary.txt", "test_vocabulary.py", "CHANGELOG.md"}
+
+
+def _vocabulary_rules() -> tuple:
+    """(allow, ban) regex lists from kit/vocabulary.txt. Phrases, never bare words."""
+    allow, ban = [], []
+    text = _read(VOCABULARY_FILE)
+    if text is None:
+        return allow, ban
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("allow:"):
+            allow.append(re.compile(line[len("allow:"):].strip(), re.I))
+        else:
+            ban.append(re.compile(line, re.I))
+    return allow, ban
+
+
+def check_vocabulary(files: Iterable[Path]) -> List[Finding]:
+    """The assistant edits; it never writes the article. Catch prose that says otherwise."""
+    allow, ban = _vocabulary_rules()
+    out = []
+    if not ban:
+        return out
+    for path in files:
+        if path.name in IGNORED_FOR_VOCABULARY:
+            continue
+        text = _read(path)
+        if text is None:
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            if any(a.search(line) for a in allow):
+                continue
+            for rx in ban:
+                hit = rx.search(line)
+                if hit:
+                    out.append(Finding("vocabulary", "error", f"{_rel(path)}:{n}",
+                                       f"describes the assistant writing the article: {hit.group(0)!r}"))
+                    break
+    return out
+
+
 def check_em_dashes(files: Iterable[Path], exempt_substrings: List[str], exempt_blocks: List[str]) -> List[Finding]:
     out = []
     for path in files:
@@ -297,6 +350,7 @@ def run_lint(profile_ids: Optional[List[str]] = None, host_ids: Optional[List[st
     findings += check_identity(tracked_files() + rendered)
     findings += check_platform_branching()
     findings += check_capability_fallbacks()
+    findings += check_vocabulary(tracked_files() + rendered)
     findings += check_em_dashes(tracked_files() + rendered, sorted(exempt_sub), sorted(exempt_blocks))
     findings += check_orphans(read, sources)
     return findings

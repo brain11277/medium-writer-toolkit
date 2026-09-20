@@ -46,9 +46,9 @@ identity_ref: identity.local.yaml   # your identity file (never committed)
 
 ## Operator decision points
 
-About thirty keys are choices the kit deliberately leaves to you. The schema marks them
+About thirty keys are choices the toolkit deliberately leaves to you. The schema marks them
 `x-decision`; `docs/12-operator-decision-points.md` lists each with its choices, trade-off
-and both examples' values. The build fails if a decision that applies to your profile is
+and the example profile's value. The build fails if a decision that applies to your profile is
 missing, so you cannot skip one by accident.
 
 ## Splitting a large profile

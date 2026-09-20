@@ -9,7 +9,7 @@ terminology:
 citations:
   - claim: "The editor offers full-width and standard centered image widths; the feed thumbnail and story preview crop the cover"
     keys: [media.editor_widths, terminology.story_preview]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification

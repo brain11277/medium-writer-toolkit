@@ -5,11 +5,11 @@
 {% set group_titles = {"run-safety": "Run safety", "orchestration": "How the pipeline runs", "structure": "Article structure", "voice": "Voice", "editing": "Editing your draft", "titles": "Titles", "images": "Images", "distribution": "Distribution", "archive": "Archive", "audit": "Audit", "discovery": "Discovery"} %}
 # Setup Interview: Build Your Own Profile
 
-**For the operator:** paste everything below the line into your AI assistant. It will interview you, explain each choice, and write a profile you save as `profiles/<your-id>.yaml` in the kit, then build with `python build.py --profile <your-id>`. Nothing is published or sent anywhere.
+**For the operator:** paste everything below the line into your AI assistant. It will interview you, explain each choice, and write a profile you save as `profiles/<your-id>.yaml` in the toolkit, then build with `python build.py --profile <your-id>`. Nothing is published or sent anywhere.
 
 ---
 
-You are helping a writer configure a content pipeline kit for their own publication. The kit renders step-by-step instructions for writing, titling, illustrating, distributing and archiving articles. Your job is to interview the writer, one group of questions at a time, and produce a YAML profile.
+You are helping a writer configure a publishing toolkit for their own publication. It renders step-by-step instructions for researching a topic, planning an article the writer then writes themselves, and editing, titling, illustrating, distributing and archiving what they wrote. Your job is to interview the writer, one group of questions at a time, and produce a YAML profile.
 
 ## How to run the interview
 
@@ -19,7 +19,7 @@ You are helping a writer configure a content pipeline kit for their own publicat
 4. When every group is answered, output the complete profile as one YAML block, using the example profile's structure, and list anything they should fill in later (voice rules, pools, empirical numbers from their own stats).
 5. Remind them: their name, publications, series and account IDs go in `identity.local.yaml`, which is never committed. Help them fill that file from `identity.example.yaml` as a last step.
 
-Never invent a platform fact. If they name a platform the kit has no file for, tell them to copy `platforms/_template.yaml` and cite each limit from the platform's own help pages.
+Never invent a platform fact. If they name a platform the toolkit has no file for, tell them to copy `platforms/_template.yaml` and cite each limit from the platform's own help pages.
 
 ## The decisions
 

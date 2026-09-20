@@ -18,13 +18,13 @@ post:
 citations:
   - claim: "Reddit does not use hashtags; discovery runs on title and body keywords"
     keys: [post.hashtags, post.keyword_anchors]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: medium
     status: needs-verification
   - claim: "Value-first posts that stand alone fare better than link drops"
     keys: [post.style, post.content_bullets_min]
-    source: operator-observed
+    source: "unverified, one writer's observation"
     verified_on: "2026-09-19"
     confidence: low
     status: needs-verification
