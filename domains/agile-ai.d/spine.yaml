@@ -6,7 +6,7 @@ steps:
       - 'Generic group references ("Big Tech," "the industry," "experienced engineers")'
     # The general follow line: a specific thread versus a generic ask.
     follow_line_examples:
-      good: "I'm working through how each Agile role changes when the AI writes the first draft; follow if you want the next one"
+      good: "I'm working through how each Agile role changes once a team adopts AI tooling; follow if you want the next one"
       bad: "Follow for more on AI and Agile"
     # Series installments.
     series_subhead_example:

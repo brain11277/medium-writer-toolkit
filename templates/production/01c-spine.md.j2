@@ -1,78 +1,325 @@
 {#- Production step 1c: the spine. Turns the research (and the archive scan brief, when it
-    ran) into the plan the author writes the article from. It produces an outline and an
-    evidence map, never prose.
+    ran) into the plan the author writes the article from. It produces an outline, an
+    evidence map and a related-reading plan. It never produces prose of the article.
 
-    SKELETON: the section bodies land in the next phase. The contract below is final: the
-    inputs, the output file, the section order, and the halt that follows. -#}
+    Salvaged from the generation-era step: structure and section ranges, the concreteness
+    anchor rules, the opening and closing requirements, the cross-link plan, and the target
+    length table. What was a constraint on a generating assistant is now guidance to a
+    person, so every "write X" became "the piece needs X, and here is what it has to work
+    with". Options: cross_links.mode, voice.paragraphs.mode, disclosure.mode. -#}
 {% import "partials/_macros.md.j2" as m with context %}
 {% import "partials/capability-fallback.md.j2" as fb with context %}
 {% import "partials/voice-rules.md.j2" as v with context %}
 {% set series = identity.series[0] if (profile.features.series and identity.series) else none %}
 {% set S = m.type_token("SERIES") if series else "" %}
+{% set series_pub = (identity.publications | selectattr("id", "equalto", series.gated_to_publication) | first) if (series and series.gated_to_publication is defined) else none %}
+{% set cname = profile.closing.series_header if series else "" %}
+{% set cl = profile.cross_links %}
+{% set live = cl.mode == "live_urls" %}
 {% set spine = m.run_file("spine.md") %}
 {% set draft = m.run_file(profile.gates.human_draft.draft_file) %}
 {% set research = m.run_file("research.md") %}
 {% set brief = m.run_file("archive-scan.md") %}
+{% set canon = platform.urls.canonical | replace("{article_id}", "<article-id>") %}
+{% set link_form = canon if live else "{ARCHIVE_LINK:<article-id>}" %}
+{% set id_field = platform.display_name ~ " article ID" %}
+{% set o = profile.voice.opening %}
+{% set anchor_n = o.anchor_within_paragraphs %}
+{% set wx = domain.steps.spine %}
+{% set ban = {"GENERAL": [], "SERIES": []} %}
+{% for b in profile.content_bans %}{% for t in b.applies_to %}{% if t in ban %}{% set _ = ban[t].append(b.id) %}{% endif %}{% endfor %}{% endfor %}
 {% set nums = {} %}
 {% for s in derived.inventory.production %}{% set _ = nums.update({s.id: s.num}) %}{% endfor %}
 {% set has_scan = "01b" in nums %}
+{%- macro sections(type_id, mode_id) -%}
+{%- set r = profile.structure.sections[type_id][mode_id] -%}
+{%- if r -%}
+{{ r[0] }} to {{ r[1] }} sections
+{%- else -%}
+no section range is set; use as many sections as carry distinct weight
+{%- endif -%}
+{%- endmacro -%}
+{%- macro modes_list(key) -%}
+{% for k, md in profile.modes.items() %}{{ md[key] }} ({{ md.label }} mode){% if not loop.last %} or {% endif %}{% endfor %}
+{%- endmacro -%}
 # {{ platform.display_name }} Article Spine
 <!-- Step {{ nums["01c"] }} of the {{ profile.id }} production pipeline, rendered for {{ host.id }} -->
 
 ## Role
 
-You are a researcher and editor building the plan for an article **the author will write**. You produce a thesis, an outline, an evidence map and a related-reading plan. You do not write the article, you do not draft sections, and you do not produce sample paragraphs the author could paste. Where you are tempted to write a sentence of the piece, describe what belongs there instead.
+You are a researcher and editor building the plan for an article **the author will write**. You produce a thesis, an outline, an evidence map and a related-reading plan. You do not write the article, you do not draft sections, and you do not produce sample paragraphs the author could paste. Where you are tempted to compose a sentence of the piece, name what belongs in that position instead.
 
 {% if platform.distribution.ai_text_policy is defined %}
 This division is deliberate. {{ platform.display_name }}'s policy on AI content is that {{ platform.distribution.ai_text_policy }}. Outlining and research sit inside that exemption. Prose does not.
 {% endif %}
 
+The test for every line you write: could the author paste it into the article? If yes, it is too finished. Say what the section has to accomplish and what it has to work with, and stop there.
+
 ---
 
-## Inputs
-
-| Input | Where it comes from | Required |
-|---|---|---|
-| Full research notes and Handoff Summary | `{{ research }}` | yes |
-{% if has_scan %}
-| Archive Scan Brief | `{{ brief }}` | yes |
-{% endif %}
-| Article Type, Article Mode, Reader Level, Tone Mode | the run inputs | yes |
-{% if profile.features.editorial_positions %}
-| Standing editorial positions | `{{ m.state("editorial-positions.md") }}` | yes |
-{% endif %}
+## 1. Inputs
 
 {% if host.capabilities.file_read %}
-Read each one from disk before you begin. A missing required input is a halt, not something to work around.
+Resolved from the run trigger and from `{{ profile.paths.output }}<slug>/` on disk:
 {% else %}
-{{ fb.file_read(research, "build the spine from the research") }} A missing required input is a halt, not something to work around.
+Resolved from the run trigger and from the run folder `{{ profile.paths.output }}<slug>/`. {{ fb.file_read(research, "supply the research notes") }} Ask the same way for each other run file named below.
+
+{% endif %}
+- Article Type: {{ m.type_tokens(" or ") }} (required)
+- Article Mode: {{ m.mode_tokens(" or ") }} (required)
+- Full research notes and the Handoff Summary (required, the article's factual foundation)
+{% if has_scan %}
+- **Archive Scan Brief from Step {{ nums["01b"] }} (required):** gate result, Cite-or-Extend list with proposed anchors and placement, Different-Slant list with suggested positioning, override status if applicable
+{% endif %}
+{% if series %}
+- For {{ S }}: Series Name ({{ series.name }}), Series Position (optional){% if series_pub %}, Series Publication ({{ series_pub.name }}){% endif %}
+
+{% endif %}
+- Reader Level: {{ profile.voice.reader_levels | oxford("or") }} (required; default: {{ profile.voice.reader_level_default }} if omitted)
+- Tone Mode: {{ profile.voice.tone_modes | oxford("or") }} (required; default: {{ profile.voice.tone_mode_default }} if omitted)
+
+A missing required input is a halt. Say which one is missing and stop; do not reconstruct it from memory or infer it from the topic.
+
+{% if profile.features.editorial_positions %}
+**Standing editorial positions (required read).**
+{% if host.capabilities.file_read %}Read `{{ m.state("editorial-positions.md") }}`.{% else %}Obtain `{{ m.state("editorial-positions.md") }}`. {{ fb.file_read(m.state("editorial-positions.md"), "check this article's argument against the standing positions") }}{% endif %} **This step performs the single read of that file on behalf of the whole run.** The author needs to know, before writing, which of their standing positions this piece touches, extends or reverses. Carry the result into the spine's Standing Positions section{% if "02" in nums %}; Step {{ nums["02"] }} finalises the digest against the finished draft{% endif %}.
+
+{% endif %}
+---
+
+## 2. Method
+
+Work in this order. Each step feeds the next.
+
+1. **Find the thesis.** The Handoff Summary's Headline-Worthy Insight is the candidate. Sharpen it into one sentence that takes a position. A thesis that no informed reader could disagree with is a topic, not a thesis.
+2. **Map the evidence.** Go through the research notes and sort every fact-bearing item by which part of the argument it supports. This mapping is the spine's real value: it is what stops the author reaching for a half-remembered number mid-paragraph.
+3. **Build the outline from the evidence, not the other way round.** A section with a claim and no anchor is a section the author will have to pad. Either find the anchor or cut the section.
+4. **Name the gaps.** Where the argument needs something the research cannot supply, say so explicitly in "What only you can supply". A personal scene, a judgment call, a professional opinion: these are the author's to provide and the reason the piece is worth reading.
+
+{% if profile.features.provenance %}
+**Provenance governs the evidence map.** `{{ research }}` tags every claim `[VERIFIED]`, `[SECONDARY]` or `[ASSERTED]`.
+
+- **Only `[VERIFIED]` items enter the evidence map as usable evidence**, each with the locator the research notes recorded.
+- **`[SECONDARY]` items go in a separate list headed "Resolve or drop before use".** Never place one against a section as though the author may cite it. If the argument depends on one, say that the argument depends on an unverified figure.
+- **`[ASSERTED]` material is not evidence.** It may be listed as a position the author could take in their own voice, labelled as such.
+- If the research notes carry no provenance tags at all, the Step {{ nums["01"] if "01" in nums else "1" }} output is incomplete. Say so and treat every unsourced figure as `[SECONDARY]`.
 {% endif %}
 
 ---
 
-## Output
+## 3. What the outline has to satisfy
 
-Write `{{ spine }}` with these sections, in this order:
+These are the article's requirements. The spine records them so the author is writing toward a known target{% if "02" in nums %}, and Step {{ nums["02"] }} checks the finished draft against the same list{% endif %}.
 
-1. **Thesis.** One sentence, plus what goes wrong if the reader keeps doing the thing it argues against, and the trade-off it accepts.
-2. **Outline.** One entry per section: the working claim, the concrete anchor it is built on, and the verified evidence available for it with locators.
-3. **Opening options.** Two or three, each obeying the opening rule.
-4. **Closing guidance.** What the ending has to do, and the one ask it carries.
-5. **Related Reading plan.**{% if has_scan %} Which prior articles to cite or contrast, the anchor phrase for each, and where it belongs.{% else %} No archive scan ran, so this section records that no cross-links are planned.{% endif %}
+**Length.**
 
-6. **What only you can supply.** The personal moment, the position, the lived scenario. Named, not written.
-7. **Targets.** Word band for the mode, section count, and the measured voice rules the edit step will check.
+| Mode | Word count | Read time |
+|---|---|---|
+{% for k, md in profile.modes.items() %}
+| {{ md.label }} | {{ m.words(k) }} | {{ md.read_minutes }} min |
+{% endfor %}
+{% if series %}
+{% for t in profile.article_types if t.id == "SERIES" %}
 
-Every factual item in the evidence map carries its provenance tag and locator from the research notes. An item that cannot be traced is listed under "resolve or drop before use" and never presented as available evidence.
+{{ S }} defaults to {{ profile.modes[t.default_mode].label }} unless another mode is explicitly specified.
+{% endfor %}
+{% endif %}
+{% if "DEEP_DIVE" in profile.modes and "STANDARD" in profile.modes %}
+
+{{ profile.modes.DEEP_DIVE.label }} reminder: a longer article that does not earn its length reads worse than a tight {{ profile.modes.STANDARD.label }} one. Plan only sections that carry distinct weight.
+{% endif %}
+
+**Section count.**
+{% for k, md in profile.modes.items() %}
+- {{ md.label }} mode: {{ sections("GENERAL", k) }} for GENERAL{% if series %}, {{ sections("SERIES", k) }} for {{ S }}{% endif %}
+
+{% endfor %}
+
+**Subheads.** {{ v.subhead_rule() }} {{ v.title_case_rule() }}
+{% if "fixed_section_names" in ban.GENERAL %}
+{% if "02" in nums %}The fixed section names Step {{ nums["02"] }} rejects are listed in its own file; do not plan a section around one.{% else %}Do not plan a section around a stock header name.{% endif %}
+{% endif %}
+{% if series %}
+For {{ S }}, subheads are action-oriented or concept-forward: "{{ wx.series_subhead_example.good }}" rather than "{{ wx.series_subhead_example.bad }}".
+{% endif %}
+
+**Opening.** {{ v.opening_rule() }} {{ "The opening paragraph" if anchor_n == 1 else "The first " ~ anchor_n ~ " paragraphs" }} must carry at least one concrete anchor: a named person, a named organization, a directly quoted source, or a specific number, drawn from the research notes. A generality phrased as observation ("teams often find", "leaders sometimes") does not satisfy this.
+{% if "definition_openers" in ban.GENERAL %}
+The piece does not open with a definition or a historical overview.
+{% endif %}
+
+**Concrete anchors.** The article needs at least {{ modes_list("anchors_min") }} distinct anchors, distributed across sections rather than clustered, with **at least one in every body section**. A section that argues purely in abstractions fails this even when the argument is sound.
+
+What counts:
+{% for a in domain.concreteness_anchors.anchor_types_that_count %}
+- {{ a.label }} ({{ a.example }})
+{% endfor %}
+
+What does not count:
+{% for d in domain.concreteness_anchors.does_not_count %}
+- {{ d }}
+{% endfor %}
+{% for d in wx.does_not_count_more %}
+- {{ d }}
+{% endfor %}
+- Anything not present in the research notes
+
+**Section endings.** Each section's last sentence raises a question, complicates the argument, or plants a tension.{% if series %} {{ S }} may transition more smoothly than GENERAL: progressive building rather than planted tension.{% endif %} Never a clean resolution.
+
+**Pull quotes.** The piece should contain {{ profile.voice.pull_quotes | join(" to ") }} sentences sharp enough to stand alone out of context. Note in the outline where the argument naturally produces one.
+
+**Voice rules the draft will be measured against.**
+
+{{ v.measured_rules() }}
+
+---
+
+## 4. The closing
+
+{% if series %}
+**{{ S }}: the "{{ cname }}" section**, in this order:
+
+1. Header: `{{ cname }}: [short rephrasing of the core payoff]`. Example shape: `{{ cname }}: {{ wx.series_closing_example }}`
+2. Summary, two to four sentences, bringing the message together without repeating the section headings. Elevate to the practitioner or organizational "so what".
+3. Nuance, two to three sentences, on what makes this genuinely hard in practice. This is what stops the closing reading as a motivational poster.
+4. Conversation hook, one sentence: a specific question a practitioner would actually answer. Not "Thoughts?". Example shape: "{{ wx.series_conversation_hook_example }}"
+5. Series ask ({{ profile.closing.series }}): name the cadence, name the next installment when it is known, ask for the follow or subscribe and nothing else. Pattern: "{{ series.follow_line }}"
+6. Series tagline footer, exactly: *{{ series.tagline }}*
+
+**GENERAL: fixed order**, as below.
+
+{% endif %}
+{% set closing_text = {
+  "reframing close": "Reframing, implication, or unresolved tension." ~ (" Not a summary." if "summary_without_reframe" in ban.GENERAL else ""),
+  "conversation hook": "One specific question a practitioner would actually want to answer. Never \"Thoughts?\"",
+  "follow line": "One sentence, the final line of the body, naming the ongoing thread this article belongs to. Pattern shape: \"" ~ identity.follow_line ~ "\""
+} %}
+{% for item in profile.closing.general %}
+{{ loop.index }}. **{{ item[:1] | upper }}{{ item[1:] }}.**{% if item in closing_text %} {{ closing_text[item] }}{% endif %}
+
+{% endfor %}
+
+**The ask is one sentence, and only one.** It names the ongoing thread the reader would be following, not the article they just finished. "{{ wx.follow_line_examples.good }}" works. "{{ wx.follow_line_examples.bad }}" does not, and neither does anything opening with "If you enjoyed this."
+
+Not in the closing: {{ platform.terminology.reaction }} asks, share asks, stacked asks, external links inside the ask{% if platform.features.native_subscribe_unit %}, or hand-written subscribe prose, because {{ platform.display_name }} renders a native subscribe unit already{% endif %}. The spine states this because it is the single most common thing a closing gets wrong.
+
+---
+
+## 5. Related Reading and cross-links
+
+{% if has_scan %}
+The Archive Scan Brief gives you a Cite-or-Extend list and a Different-Slant list. Turn them into a plan the author can follow while writing, rather than leaving the author to re-derive it.
+
+**For each planned cross-link, record:** the article title, its `{{ id_field }}` from the brief, the link form, a proposed anchor phrase of {{ profile.steps.archive_scan.anchor_phrase_words | join(" to ") }} words, and the section it belongs in.
+
+**Link form.** {% if live %}`[anchor phrase]({{ canon }})`, with the id taken from the brief's `{{ id_field }}` field.{% else %}`[anchor phrase]({ARCHIVE_LINK:<article-id>})`, with the id taken from the brief's `{{ id_field }}` field. {% if "08" in nums %}Step {{ nums["08"] }}{% else %}The archive step{% endif %} resolves each placeholder later.{% endif %} Never construct a URL from a title or a slug.
+
+**An entry with no ID is not linked.** Do not invent one and do not match on title, which fails exactly on retitled articles. Plan it as an unlinked mention by title in prose, and record it under "Unresolved cross-links" with the reason `NO ID IN BRIEF`. An unlinked mention is a fine sentence; a broken link is not.
+
+**Caps.** At most {{ cl.cite_extend_max }} inline Cite-or-Extend links in the body, and at most {{ cl.total_max }} inline links in total across both lists. {{ cl.total_max }} is {{ cl.total_max_note }}.
+
+{% set cut_text = {
+  "ACKNOWLEDGE": "entries lose their link and survive as an unlinked prose mention",
+  "EXTEND": "entries move to the " ~ cl.related_reading_header ~ " block",
+  "CONTRAST": "entries keep their link and are cut last, because a CONTRAST is usually a named reversal of a standing position and a reader must be able to check it"
+} %}
+When the two lists together exceed {{ cl.total_max }}, cut from Different-Slant first, in this order: {% for t in cl.cut_order %}**{{ t }}** {{ cut_text[t] }}{{ "; " if not loop.last else "." }}{% endfor %}
+
+
+**Different-Slant treatments.** The brief assigns one to each entry:
+
+- **ACKNOWLEDGE:** one sentence noting the prior piece takes a different angle, usually in a transition or the closing.
+- **CONTRAST:** one short paragraph positioning against the prior angle, placed where the two most clearly diverge.
+- **EXTEND:** frame this piece as the natural next question after the prior one, usually in the opening or early thesis.
+
+**If the brief shows `Gate result: OVERRIDDEN`**, the overridden entries carry CONTRAST and that is non-negotiable. Plan the contrast into the early thesis, where the reader meets it before the body develops, never in the closing. Without it the override produces a second article making the same argument, which is the failure the gate exists to prevent.
+
+**The {{ cl.related_reading_header }} block.** After the body{% if series %} and after the {{ S }} tagline footer{% endif %}, separated by a horizontal rule, carrying the strongest {{ cl.related_reading | join(" to ") }} Cite-or-Extend links. Plan its entries in this shape:
+
+```
+---
+
+## {{ cl.related_reading_header }}
+
+[Article Title]({{ link_form }}). One sentence on why this extends the new piece's argument.
+```
+
+Only EXTEND entries from Different-Slant may appear here. ACKNOWLEDGE and CONTRAST stay in the body.
+{% else %}
+No archive scan ran in this pipeline, so there is no cross-link plan. Record in the spine that the article carries no cross-links and no {{ cl.related_reading_header }} block.
+{% endif %}
+
+---
+
+## 6. Output
+
+Write `{{ spine }}` with these sections, in this order and under these headings.
+
+```
+# Spine: [topic]
+
+Inputs confirmed. Article Type: [X]. Article Mode: [Y].{% if series %} Series Position: [N or none].{% endif %}
+
+## Thesis
+[One sentence taking a position.]
+- What goes wrong if the reader keeps doing the common thing:
+- The trade-off this argument accepts:
+{% if profile.features.editorial_positions %}
+- Standing positions this touches, extends or reverses:
+{% endif %}
+
+## Outline
+### 1. [Working subhead, title case, making a claim]
+- Claim:
+- Concrete anchor:
+- Evidence available: [item, provenance tag, locator]
+- Ends on:
+[One block per section. Every section carries an anchor and at least one evidence item,
+or it is cut.]
+
+## Opening options
+1. [Form: {{ o.first_sentence | join(" | ") }}] What the first sentence does, and the anchor it lands on.
+2. [Second option, a different form where the research supports one.]
+
+## Closing plan
+[The fixed order above, with the specific reframing, hook and ask this piece needs.]
+
+## Related Reading plan
+{% if has_scan %}
+[Per entry: title, id, anchor phrase, target section, treatment. Then the unresolved list.]
+{% else %}
+None: no archive scan ran.
+{% endif %}
+
+## Resolve or drop before use
+[Every [SECONDARY] item the argument would otherwise want, and what would verify it.]
+
+## What only you can supply
+- [The personal scene, named but not written]
+- [The judgment call the research cannot make]
+- [Anything the argument needs that no source provides]
+
+## Targets
+Words: [band for the mode]. Sections: [count]. Anchors: [minimum].
+Voice rules the edit step will check: [the numbered list above.]
+
+SPINE READY
+```
+
+**The outline is the deliverable and the evidence map is what makes it worth having.** A spine whose sections carry claims but no anchors has done the easy half of the job.
 
 {% if host.capabilities.file_write %}
-Write the file, then return a short summary in the response. The file is the deliverable.
+Write the file, then return a short summary in the response: section count, anchor count, and anything in "Resolve or drop before use".
 {% else %}
 {{ fb.file_write(spine) }}
 {% endif %}
 
 ---
 
-## Then stop
+## 7. Then stop
 
-The spine is the end of this leg of the run. The author writes `{{ draft }}` next, in the run folder, and the pipeline resumes at Step {{ nums["02"] }} once it exists. Do not continue to any later step, and do not begin the article yourself. The orchestrator's Human Draft Gate states the exact resume instruction; emit that gate block and wait.
+The spine is the end of this leg of the run. The author writes `{{ draft }}` from it, in the run folder, and the pipeline resumes at Step {{ nums["02"] }} once that file exists.
+
+Do not continue to any later step. Do not open the article yourself, not even a first line offered as a suggestion. Emit the Human Draft Gate block defined in the orchestrator, which names the folder and the exact phrase that resumes the run, and wait.
+
+An H1 in the author's draft is optional: they may title it or leave it untitled, and Step {{ nums["02"] }} handles either.{% if "03" in nums %} Step {{ nums["03"] }} produces the final headline regardless, and scores the author's own title against its rubric when there is one.{% endif %}

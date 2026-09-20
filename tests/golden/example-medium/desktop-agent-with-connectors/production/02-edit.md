@@ -280,7 +280,7 @@ After the series tagline footer, separated by a horizontal rule, add a "Related 
 The closing ask is the only audience-growth surface inside the article itself. It is deliberately small. Medium's distribution guidelines make a story ineligible for general distribution when its primary point is gathering signups or traffic, selling something, or soliciting donations, and curators look for 5 things: original first-person voice; enriches the reader; no product promotion; mobile formatting; about a five minute minimum read. One specific ask survives that test. A stacked block of asks does not.
 
 **The ask is one sentence.** GENERAL gets a follow line at the end of the conclusion. SERIES gets a series follow-or-subscribe line inside Final Thoughts. Neither gets more than one.
-**Specific and forward-looking, never generic.** The line names the ongoing thread the reader would be following, not the article they just finished. "I'm working through how each Agile role changes when the AI writes the first draft; follow if you want the next one" works. "Follow for more on AI and Agile" does not, and neither does anything opening with "If you enjoyed this."
+**Specific and forward-looking, never generic.** The line names the ongoing thread the reader would be following, not the article they just finished. "I'm working through how each Agile role changes once a team adopts AI tooling; follow if you want the next one" works. "Follow for more on AI and Agile" does not, and neither does anything opening with "If you enjoyed this."
 
 **Prohibited in the closing, both article types:**
 - **Clap asks.** A clap is a reader behavior, not a request, and asking for one is the clearest tell of a template closing.
