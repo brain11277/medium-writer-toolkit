@@ -186,7 +186,7 @@ class TestConfigIsWired(unittest.TestCase):
             ctx.data["profile"]["modes"]["STANDARD"]["words"] = [1234, 1567]
         self.assertFollows("production/00-orchestrator.md.j2", m,
                            ["~7 min read, 1,234 to 1,567 words", "STANDARD mode: Confirm 1,234 to 1,567 words."], ["1,600 to 1,900"])
-        self.assertFollows("production/02-edit.md.j2", m, ["| STANDARD | 1,234 to 1,567 words |"], ["1,600 to 1,900"])
+        self.assertFollows("production/01c-spine.md.j2", m, ["| STANDARD | 1,234 to 1,567 words |"], ["1,600 to 1,900"])
         self.assertFollows("production/07-audit.md.j2", m, ["STANDARD: 1,234 to 1,567 words"], ["1,600 to 1,900"])
 
     def test_tag_count(self):
@@ -226,15 +226,16 @@ class TestConfigIsWired(unittest.TestCase):
     def test_banned_formula(self):
         def m(ctx):
             ctx.data["profile"]["voice"]["banned_formulas"].append("the zebra crossing")
-        self.assertFollows("production/02-edit.md.j2", m,
-                           ["\"the zebra crossing\"", "None of the 13 banned formulas present"], ["None of the 12 banned formulas"])
+        self.assertFollows("production/02-edit.md.j2", m, ["\"the zebra crossing\""], [])
+        self.assertFollows("production/01c-spine.md.j2", m,
+                           ["\"the zebra crossing\""], [])
         self.assertFollows("production/00-orchestrator.md.j2", m, ["N of 13 present"], ["N of 12 present"])
 
     def test_paragraph_mode_cap(self):
         def m(ctx):
             ctx.data["profile"]["voice"]["paragraphs"]["mode"] = "cap"
         self.assertFollows("production/02-edit.md.j2", m,
-                           ["**Paragraph cap.** No paragraph runs longer than 3 sentences."], ["**Rhythm, not a cap.**"])
+                           ["No paragraph runs longer than 3 sentences."], ["there is **no maximum**"])
         self.assertFollows("production/00-orchestrator.md.j2", m,
                            ["N over 3 sentences [must be 0]"], ["[defect above 80%]"])
 
@@ -242,8 +243,8 @@ class TestConfigIsWired(unittest.TestCase):
         def m(ctx):
             ctx.data["profile"]["disclosure"]["mode"] = "fixed_line"
         self.assertFollows("production/02-edit.md.j2", m,
-                           ["**Insert the fixed disclosure line.**", "`Disclosure: <your exact wording>.`"],
-                           ["**Do not insert a fixed disclosure line.**"])
+                           ["This profile carries a fixed disclosure line", "`Disclosure: <your exact wording>.`"],
+                           ["This profile carries no standing disclosure line"])
         self.assertFollows("production/00-orchestrator.md.j2", m,
                            ["Disclosure line          [PRESENT | INSERTED]"], ["**No fixed disclosure line.**"])
 
@@ -280,7 +281,7 @@ class TestConfigIsWired(unittest.TestCase):
             ctx.data["profile"]["features"]["series"] = False
         self.assertFollows("production/00-orchestrator.md.j2", m, ["## STEP 1: RESEARCH"],
                            ["Your Weekly Series", "TOPIC CONCRETENESS CHECK", "Final Thoughts"])
-        self.assertFollows("production/02-edit.md.j2", m, ["## 4. Structure & Narrative Flow"],
+        self.assertFollows("production/01c-spine.md.j2", m, ["## 3. What the outline has to satisfy"],
                            ["Your Weekly Series", "Final Thoughts", "series tagline"])
 
     def test_mode_label(self):
@@ -290,7 +291,7 @@ class TestConfigIsWired(unittest.TestCase):
                            ["LONG READ (~10 to 13 min read, 2,400 to 3,200 words)"], ["DEEP DIVE (~10 to 13 min read"])
         self.assertFollows("production/01-research.md.j2", m,
                            ["| LONG READ mode: | Double all minimums above |"], ["| DEEP DIVE mode: |"])
-        self.assertFollows("production/02-edit.md.j2", m,
+        self.assertFollows("production/01c-spine.md.j2", m,
                            ["| LONG READ | 2,400 to 3,200 words |"], ["| DEEP DIVE | 2,400"])
 
     def test_platform_headline_limit(self):
@@ -319,7 +320,8 @@ class TestConfigIsWired(unittest.TestCase):
     def test_cross_link_total_max(self):
         def m(ctx):
             ctx.data["profile"]["cross_links"]["total_max"] = 9
-        self.assertFollows("production/02-edit.md.j2", m, ["maximum 9 inline cross-links across the body"], ["maximum 7 inline"])
+        self.assertFollows("production/01c-spine.md.j2", m, ["at most 9 inline links in total"], ["at most 7 inline links in total"])
+        self.assertFollows("production/02-edit.md.j2", m, ["9 total"], ["7 total"])
 
 
 # ---------------------------------------------------------------------------

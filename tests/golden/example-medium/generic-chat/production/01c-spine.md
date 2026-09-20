@@ -89,9 +89,17 @@ What does not count:
 - Generic group references ("Big Tech," "the industry," "experienced engineers")
 - Anything not present in the research notes
 
+**Citation convention.** Named sources from the research notes are cited inline, by name, in the flow of the sentence: "Bloomberg reported that...", "a Harvard Electricity Law Initiative analysis found...", "according to [Name], [claim]...", "as Reuters has noted...". No footnotes and no end-of-article reference list. Never a generic "studies show" or an unnamed source. For SERIES, attribute naturally in the sentence: "As noted on scrum.org..." / "Agile coach [Name] puts it this way..." / "The Standish Group's research found...". Record against each evidence item the form the author should use.
+
 **Section endings.** Each section's last sentence raises a question, complicates the argument, or plants a tension. SERIES may transition more smoothly than GENERAL: progressive building rather than planted tension. Never a clean resolution.
 
 **Pull quotes.** The piece should contain 2 to 3 sentences sharp enough to stand alone out of context. Note in the outline where the argument naturally produces one.
+
+**What the piece must incorporate**, by mode:
+- STANDARD: At least 1 surprising insight, emotional hook at least 1
+- DEEP DIVE: At least 2 surprising insights, emotional hook opening and conclusion
+
+For SERIES, named techniques and practical patterns (YAGNI, KISS, MVP, and the like) belong in the body alongside the argument.
 
 **Voice rules the draft will be measured against.**
 
@@ -105,7 +113,48 @@ What does not count:
 
 ---
 
-## 4. The closing
+## 4. Voice and register
+
+The spine records these so the author is not re-deriving house style mid-paragraph. They are not rules about the outline; they are what the finished piece has to sound like.
+
+**Throughout:**
+- Thoughtful, analytical, confident
+- Conversational without being casual
+- Opinionated but grounded in evidence
+- Practitioner-oriented rather than academic
+
+**GENERAL:**
+- Argumentative and reframing-first
+- First-person opinion is required: the piece argues a position in the author's own voice.
+- At least 2 human voice markers: a hedged opinion ("I'd argue..."), an admitted trade-off, an acknowledged complexity, or a specific practitioner scenario.
+- Not a tutorial, a how-to, a step-by-step framework, or a neutral explainer.
+
+**SERIES:**
+- Educational but not neutral: the author has a point of view on the right way to apply this
+- Balance insight with practical guidance: readers expect both "why this matters" and "how to do it"
+- Practical sections are permitted and expected: step patterns, named techniques, and concrete examples are appropriate
+- Slightly more formal than GENERAL: the series has a reference-quality feel without being academic
+- At least 1 human voice marker. The series is more tutorial-adjacent than GENERAL and still needs an editorial voice.
+
+**Reader Level**, as set for this run:
+- Beginner: Light scaffolding is permitted. Introduce relevant Agile and AI concepts briefly before building the argument. Use plain language; gloss jargon inline on first use. Open with orientation before tension. Use canonical examples before edge cases. Note: Beginner-level pieces require deliberate editorial justification; the publication's default positioning is Intermediate to Expert.
+
+- Intermediate (default): Assume working familiarity with Agile and AI concepts. No definitions, no context-setting paragraphs. Light framing is acceptable where the argument requires it. Mix canonical and edge-case examples.
+
+- Expert: Zero definitions, zero context-setting. Open in the middle of the argument. Use field terminology freely. Prioritize edge cases, failure modes, organizational incentives, and second-order consequences over canonical examples. The reader has been here before; surprise them.
+
+**Tone Mode**, as set for this run:
+- Default (default): Analytical, confident, practitioner-grounded. The current pipeline standard. No change to existing behavior.
+
+- Fun: Warmer register, lighter sentence rhythm, wordplay and unexpected analogies permitted as rhetorical tools. Humor is a delivery mechanism, not a substitute for argument depth. Research containment, structural rules, argument requirements, and the five measured voice rules apply without exception regardless of Tone Mode.
+
+**Permitted variance (Your Second Publication only).** A piece whose masthead lands there may shift the ratio of lived-practitioner evidence toward documentary evidence. A piece on a regulation, an enforcement action, or a published governance framework may lean on citation density and carry fewer "I've watched" markers, because the authority is the record rather than the room. May lean documentary; first-person opinion still never flexes.
+
+What never flexes: first-person opinion, the opening rule, the question minimum, the antithesis ration, and the anchor minimums above. A citation-heavy piece is still an argument with a position. If the draft reads as summary rather than reframing, the variance was used as an excuse.
+
+---
+
+## 5. The closing
 
 **SERIES: the "Final Thoughts" section**, in this order:
 
@@ -128,7 +177,7 @@ Not in the closing: clap asks, share asks, stacked asks, external links inside t
 
 ---
 
-## 5. Related Reading and cross-links
+## 6. Related Reading and cross-links
 
 The Archive Scan Brief gives you a Cite-or-Extend list and a Different-Slant list. Turn them into a plan the author can follow while writing, rather than leaving the author to re-derive it.
 
@@ -164,7 +213,7 @@ Only EXTEND entries from Different-Slant may appear here. ACKNOWLEDGE and CONTRA
 
 ---
 
-## 6. Output
+## 7. Output
 
 Write `output/<slug>/spine.md` with these sections, in this order and under these headings.
 
@@ -218,7 +267,7 @@ SPINE READY
 
 ---
 
-## 7. Then stop
+## 8. Then stop
 
 The spine is the end of this leg of the run. The author writes `output/<slug>/draft.md` from it, in the run folder, and the pipeline resumes at Step 2 once that file exists.
 

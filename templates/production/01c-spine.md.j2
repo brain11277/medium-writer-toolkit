@@ -26,6 +26,8 @@
 {% set o = profile.voice.opening %}
 {% set anchor_n = o.anchor_within_paragraphs %}
 {% set wx = domain.steps.spine %}
+{% set dv = profile.voice.documentary_variance %}
+{% set doc_pubs = identity.publications | selectattr("id", "in", dv.publications) | list %}
 {% set ban = {"GENERAL": [], "SERIES": []} %}
 {% for b in profile.content_bans %}{% for t in b.applies_to %}{% if t in ban %}{% set _ = ban[t].append(b.id) %}{% endif %}{% endfor %}{% endfor %}
 {% set nums = {} %}
@@ -164,9 +166,22 @@ What does not count:
 {% endfor %}
 - Anything not present in the research notes
 
+**Citation convention.** Named sources from the research notes are cited inline, by name, in the flow of the sentence: {{ domain.citation_sources.general_examples | join(", ") }}. No footnotes and no end-of-article reference list. Never a generic "studies show" or an unnamed source.{% if series %} For {{ S }}, attribute naturally in the sentence: {{ domain.citation_sources.series_examples | join(" / ") }}.{% endif %} Record against each evidence item the form the author should use.
+
 **Section endings.** Each section's last sentence raises a question, complicates the argument, or plants a tension.{% if series %} {{ S }} may transition more smoothly than GENERAL: progressive building rather than planted tension.{% endif %} Never a clean resolution.
 
 **Pull quotes.** The piece should contain {{ profile.voice.pull_quotes | join(" to ") }} sentences sharp enough to stand alone out of context. Note in the outline where the argument naturally produces one.
+
+**What the piece must incorporate**, by mode:
+{% for k, md in profile.modes.items() %}
+{% if md.essay is defined %}
+- {{ md.label }}: {{ md.essay.surprising_insights }} surprising insight{{ "s" if md.essay.surprising_insights != "At least 1" else "" }}, emotional hook {{ md.essay.emotional_hook | lower }}
+{% endif %}
+{% endfor %}
+{% if series %}
+
+For {{ S }}, named techniques and practical patterns ({{ wx.series_technique_examples | join(", ") }}, and the like) belong in the body alongside the argument.
+{% endif %}
 
 **Voice rules the draft will be measured against.**
 
@@ -174,7 +189,55 @@ What does not count:
 
 ---
 
-## 4. The closing
+## 4. Voice and register
+
+The spine records these so the author is not re-deriving house style mid-paragraph. They are not rules about the outline; they are what the finished piece has to sound like.
+
+**Throughout:**
+{% for r in profile.voice.register %}
+- {{ r }}
+{% endfor %}
+
+**GENERAL:**
+- {{ profile.voice.general_stance }}
+{% if profile.voice.first_person == "required" %}
+- First-person opinion is required: the piece argues a position in the author's own voice.
+{% else %}
+- First person where the author speaks from direct experience.
+{% endif %}
+- At least {{ profile.voice.voice_markers_min.GENERAL }} human voice marker{{ "s" if profile.voice.voice_markers_min.GENERAL != 1 else "" }}: a hedged opinion ("{{ profile.voice.voice_markers[0] }}..."), an admitted trade-off, an acknowledged complexity, or a specific practitioner scenario.
+{% if "tutorials_and_howtos" in ban.GENERAL %}
+- Not a tutorial, a how-to, a step-by-step framework, or a neutral explainer.
+{% endif %}
+{% if series %}
+
+**{{ S }}:**
+{% for line in profile.voice.series_stance %}
+- {{ line }}
+{% endfor %}
+- At least {{ profile.voice.voice_markers_min.SERIES }} human voice marker{{ "s" if profile.voice.voice_markers_min.SERIES != 1 else "" }}. The series is more tutorial-adjacent than GENERAL and still needs an editorial voice.
+{% endif %}
+
+**Reader Level**, as set for this run:
+{% for lvl in profile.voice.reader_levels %}
+- {{ lvl }}{% if lvl == profile.voice.reader_level_default %} (default){% endif %}: {{ profile.voice.reader_level_guidance[lvl] }}
+
+{% endfor %}
+**Tone Mode**, as set for this run:
+{% for t in profile.voice.tone_modes %}
+- {{ t }}{% if t == profile.voice.tone_mode_default %} (default){% endif %}: {{ profile.voice.tone_mode_guidance[t] }}
+
+{% endfor %}
+{% if doc_pubs %}
+**Permitted variance ({{ doc_pubs | map(attribute="name") | oxford("and") }} only).** A piece whose masthead lands there may shift the ratio of lived-practitioner evidence toward documentary evidence. {{ dv.example }}{% for pub in doc_pubs if pub.voice_variance is defined %} {{ pub.voice_variance }}{% endfor %}
+
+
+What never flexes: first-person opinion, the opening rule, the question minimum, the antithesis ration, and the anchor minimums above. A citation-heavy piece is still an argument with a position. If the draft reads as summary rather than reframing, the variance was used as an excuse.
+{% endif %}
+
+---
+
+## 5. The closing
 
 {% if series %}
 **{{ S }}: the "{{ cname }}" section**, in this order:
@@ -205,7 +268,7 @@ Not in the closing: {{ platform.terminology.reaction }} asks, share asks, stacke
 
 ---
 
-## 5. Related Reading and cross-links
+## 6. Related Reading and cross-links
 
 {% if has_scan %}
 The Archive Scan Brief gives you a Cite-or-Extend list and a Different-Slant list. Turn them into a plan the author can follow while writing, rather than leaving the author to re-derive it.
@@ -251,7 +314,7 @@ No archive scan ran in this pipeline, so there is no cross-link plan. Record in 
 
 ---
 
-## 6. Output
+## 7. Output
 
 Write `{{ spine }}` with these sections, in this order and under these headings.
 
@@ -316,7 +379,7 @@ Write the file, then return a short summary in the response: section count, anch
 
 ---
 
-## 7. Then stop
+## 8. Then stop
 
 The spine is the end of this leg of the run. The author writes `{{ draft }}` from it, in the run folder, and the pipeline resumes at Step {{ nums["02"] }} once that file exists.
 
