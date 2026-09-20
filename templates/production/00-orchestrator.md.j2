@@ -21,6 +21,11 @@
 {% set tc_on = tc and tc.enabled %}
 {% set asg = profile.gates.archive_scan if ("01b" in S and profile.gates.archive_scan is defined) else none %}
 {% set as_on = asg and asg.enabled %}
+{% set hd = profile.gates.human_draft if ("01c" in S and profile.gates.human_draft is defined) else none %}
+{% set hd_on = hd and hd.enabled %}
+{#- The step the archive scan gate hands off to: the spine when it runs, else the editor.
+    Read off the inventory directly: the n() macro is not defined until further down. -#}
+{% set nxt = S["01c"].num if "01c" in S else S["02"].num %}
 {% set qg = profile.gates.quality %}
 {% set PD = platform.display_name %}
 {% set share = platform.features.share_token %}
@@ -57,9 +62,15 @@
 
 ## Instructions for the Assistant
 
-You are running an automated pipeline to produce a complete, publish-ready {{ PD }} article and its full distribution package. The pipeline has **{{ main_nums | length }} main steps ({% if (main_nums[-1] | int) - (main_nums[0] | int) + 1 == main_nums | length %}{{ main_nums[0] }} through {{ main_nums[-1] }}{% else %}{{ main_nums | oxford("and") }}{% endif %}){% if "01b" in S %} with an archive scan (Step {{ n("01b") }}) running between Step {{ n("01") }} and Step {{ n("02") }}{% endif %}.**{% if tc_on %} A {{ ser_abbr }} Topic Concreteness Check runs before Step {{ n("01") }} for {{ SER }} runs.{% endif %}{% if as_on %} Step {{ n("01b") }} can halt the pipeline if it detects a duplicate-slant match against the author's prior published archive.{% endif %}{% if "07" in S %} Step {{ n("07") }} is an advisory audit that produces a scorecard and fix list; it does not halt or modify any output.{% endif %}{% if "08" in S %} Step {{ n("08") }} assembles the finished article and the final outputs of {{ steps_list(["03", "04", "05", "06"]) }} into an archive document ({{ archive.display_name }}); it is an output step only and never halts or modifies prior output.{% endif %}{% if par_nums %} {{ steps_list(par_ids) }} run as parallel sub-agents off the same final article text;{% endif %}{% if "06" in S %} Step {{ n("06") }} waits on {{ steps_list(["03", "05"]) }} and the rotation log;{% endif %} every other step is strictly sequential.
+You are running an automated pipeline that researches a {{ PD }} article, hands the author a plan to write it from, and then edits and packages what they wrote. **You never write the article.** The pipeline has **{{ main_nums | length }} main steps ({% if (main_nums[-1] | int) - (main_nums[0] | int) + 1 == main_nums | length %}{{ main_nums[0] }} through {{ main_nums[-1] }}{% else %}{{ main_nums | oxford("and") }}{% endif %}){% if "01b" in S %} with an archive scan (Step {{ n("01b") }}){% endif %}{% if "01c" in S %} and a spine (Step {{ n("01c") }}) running before Step {{ n("02") }}{% endif %}.**{% if tc_on %} A {{ ser_abbr }} Topic Concreteness Check runs before Step {{ n("01") }} for {{ SER }} runs.{% endif %}{% if as_on %} Step {{ n("01b") }} can halt the pipeline if it detects a duplicate-slant match against the author's prior published archive.{% endif %}{% if "07" in S %} Step {{ n("07") }} is an advisory audit that produces a scorecard and fix list; it does not halt or modify any output.{% endif %}{% if "08" in S %} Step {{ n("08") }} assembles the finished article and the final outputs of {{ steps_list(["03", "04", "05", "06"]) }} into an archive document ({{ archive.display_name }}); it is an output step only and never halts or modifies prior output.{% endif %}{% if par_nums %} {{ steps_list(par_ids) }} run as parallel sub-agents off the same final article text;{% endif %}{% if "06" in S %} Step {{ n("06") }} waits on {{ steps_list(["03", "05"]) }} and the rotation log;{% endif %} every other step is strictly sequential.
 
 {% if F.unattended %}**This pipeline is normally launched unattended.** The operator dispatches it and reads the result later, so no step may wait on an answer that is not coming. Three rules follow from that and they govern everything below.{% else %}**This pipeline may run with the operator present, but it is written so that no step depends on them being there:** no step may wait on an answer except at a Genuine Block. Three rules follow from that and they govern everything below.{% endif %} **First, a run writes `run-status.md` into its own folder before Step {{ n("01") }} and updates it at every step boundary**, so an interrupted run is detectable and resumable by a session with no memory of this one. **Second, a gate that can be resolved by a stated default resolves itself, logs the decision as a `{{ m.needs() }}` line, and proceeds**; only the halts listed in Genuine Blocks may stop a run. **Third, a run ends with a machine-readable COMMITMENT block{% if F.published_index %} and an index row{% endif %}, always**, so finished work is never invisible to the next run's coverage check.
+{% if hd_on %}
+
+**The run has two legs, and the first one always halts.** Leg one is Step {{ n("01") }} through Step {{ n("01c") }}: research, archive scan and spine. It ends at the Human Draft Gate, where the author writes `{{ art("02") }}` from the spine. Leg two is Step {{ n("02") }} onward and begins when they resume.
+
+A leg-one run does not produce a COMMITMENT block, and that is not a defect. It ends with an `AWAITING_DRAFT` record in `run-status.md` naming the run folder. **`AWAITING_DRAFT` is a complete, legitimate ending**, the same way a finished run is; it means the ground is reserved and the piece is waiting on its author. The third rule above governs leg two.
+{% endif %}
 
 **Before executing any step, read this entire orchestrator file first.**
 
@@ -73,7 +84,7 @@ STEP [N]: [STEP NAME]
 
 After ALL steps complete{% if "07" in S or "08" in S %} (including{% if "07" in S %} the audit{% endif %}{% if "07" in S and "08" in S %} and{% endif %}{% if "08" in S %} the Step {{ n("08") }} archive doc{% endif %}){% endif %}, output the **Publish Checklist** defined at the end of this file.
 
-Do not ask clarifying questions between steps. Make reasonable editorial judgments where context is ambiguous. The operator's role is to provide the topic at the start{% if as_on %}, decide on any archive scan override if the gate triggers{% endif %}, and do the final human editing pass on the draft{% if "07" in S %} (informed by the audit report){% endif %}.
+Do not ask clarifying questions between steps. Make reasonable editorial judgments where context is ambiguous. The author's role is to provide the topic at the start{% if as_on %}, decide on any archive scan override if the gate triggers{% endif %}{% if hd_on %}, **write `{{ art("02") }}` from the spine when the run halts**, and apply the edit sheet afterwards{% if "07" in S %}, informed by the audit report{% endif %}{% else %}, and do the final editing pass on the draft{% if "07" in S %} (informed by the audit report){% endif %}{% endif %}.
 
 **Note on `RUNBOOK.md`:** a human reference document describing the pipeline workflow. It is not a step file, it is never read during pipeline execution, and it must be ignored during a run.
 
@@ -121,7 +132,9 @@ These are the only conditions that may stop a run. Every other gate, check or am
 - **The archive scan finds a duplicate-slant match** (Archive Scan Gate, after Step {{ n("01b") }}). Output the halt block from the Step {{ n("01b") }} file. Only {{ gcfg.override_phrases | quoted_list }} {{ "counts" if gcfg.override_phrases | length == 1 else "count" }} as an override; a pivot re-runs from Step {{ n("01") }}; a cancel ends the run.
 {% elif gid == "topic_concreteness" and tc_on %}
 - **The {{ ser_abbr }} Topic carries no concrete anchor** ({{ ser_abbr }} Topic Concreteness Check). Only "{{ gcfg.override_phrase }}" or "Resume pipeline from Step {{ gcfg.resume_token }}" with a revised Topic continues the run.
-{% elif gid not in ["archive_scan", "topic_concreteness"] %}
+{% elif gid == "human_draft" and hd_on %}
+- **The spine is finished and no `{{ gcfg.draft_file }}` exists** (Human Draft Gate, after Step {{ n("01c") }}). This halt is by design, not a failure: the run is waiting for the author to write the article. Record `AWAITING_DRAFT` in `run-status.md` and stop. "Resume pipeline from Step {{ n(gcfg.resume_step) }} in {{ RUN }}" continues the run once the file is in the run folder.
+{% elif gid not in ["archive_scan", "topic_concreteness", "human_draft"] %}
 - **The {{ gid | replace("_", " ") }} gate fails.** Output its block and wait for the operator.
 {% endif %}
 {% endfor %}
@@ -197,9 +210,13 @@ When the operator says "Resume pipeline from Step [N]" (where N can be {% if tc_
    Inputs: reloaded from {{ RUN }} on disk
    ```
 3. Re-resolve the step file for Step N per the Step File Lookup Protocol, and read it.
-4. Reload prior step outputs from `{{ RUN }}` on disk ({% for i in ["02", "03", "04", "05", "06"] if i in S %}`{{ art(i) }}`{% if not loop.last %}, {% endif %}{% endfor %}) as inputs, and read `run-status.md` to see what actually completed. Do not re-run or regenerate earlier steps, and do not rely on conversation scrollback.{% if host.capabilities.file_read %}{% else %} {{ fb.file_read(RUN ~ "run-status.md", "see what completed") }} Ask for each prior output file the same way.{% endif +%}
+4. Reload prior step outputs from `{{ RUN }}` on disk ({% for i in ["01c", "02", "03", "04", "05", "06"] if i in S %}`{{ art(i) }}`{% if not loop.last %}, {% endif %}{% endfor %}) as inputs, and read `run-status.md` to see what actually completed. Do not re-run or regenerate earlier steps, and do not rely on conversation scrollback.{% if host.capabilities.file_read %}{% else %} {{ fb.file_read(RUN ~ "run-status.md", "see what completed") }} Ask for each prior output file the same way.{% endif +%}
 5. Execute Step N and all remaining steps to completion, honoring {% if par_nums %}the parallel dispatch of {{ steps_list(par_ids) }} and {% endif %}the sequential ordering of every other step
 6. Output the Publish Checklist after the final step
+{% if hd_on %}
+
+**A resume from Step {{ n(hd.resume_step) }} that finds no `{{ hd.draft_file }}` in the run folder does not proceed.** Re-emit the Human Draft Gate block, leave `run-status.md` at `AWAITING_DRAFT`, and stop. Do not fall back to an earlier step, and do not supply a draft. The run is not stuck; it is waiting, and the only thing that moves it is the author writing the file.
+{% endif %}
 {% if tc_on %}
 
 **`{{ tc.resume_token }}` resume special case:** Used after the operator revises the {{ ser_abbr }} Topic following a concreteness check. The pipeline re-runs the {{ ser_abbr }} Topic Concreteness Check with the revised Topic and proceeds from there.
@@ -263,7 +280,7 @@ At the start of every run, create `{{ RUN }}` where the date is the run date and
 | Step | File |
 |---|---|
 {% for s in steps %}
-| {{ s.num }}{% if s.id == "02" and qg.enabled %} (post quality gate){% endif %} | `{{ s.artifact }}` |
+| {{ s.num }}{% if s.id == "02" and qg.enabled %} (post quality gate){% endif %} | `{{ s.artifact }}`{% if s.id == "02" %}, written by the author{% if profile.edit is defined %}, plus `{{ profile.edit.sheet_file }}`{% endif %}{% endif %} |
 {% endfor %}
 | final | `publish-checklist.md` |
 | every step boundary | `run-status.md` |
@@ -273,7 +290,7 @@ At the start of every run, create `{{ RUN }}` where the date is the run date and
 {{ fb.file_write(RUN ~ "<file>") }} Do this for every file in the table as its step completes.
 
 {% endif %}
-`{{ art("02") }}` must be Markdown so the operator can highlight a passage and revise it in place. The Publish Checklist is written to `publish-checklist.md` in addition to being output inline.
+`{{ art("02") }}` is the author's own file, written by hand in Markdown between Step {{ n("01c") if "01c" in S else "01" }} and Step {{ n("02") }}. Step {{ n("02") }} normalises and corrects it in place and never rewrites its prose. The Publish Checklist is written to `publish-checklist.md` in addition to being output inline.
 
 {% include "partials/run-status.md.j2" %}
 
@@ -398,17 +415,17 @@ The step file defines its own internal structure and runs it in a fixed order: t
 ---
 
 {% if asg.enabled %}
-## ARCHIVE SCAN GATE: After Step {{ n("01b") }}, Before Step {{ n("02") }}
+## ARCHIVE SCAN GATE: After Step {{ n("01b") }}, Before Step {{ nxt }}
 
 This gate runs from the Step {{ n("01b") }} file. The orchestrator acknowledges and enforces its halt behavior.
 
 **If Step {{ n("01b") }} classifies any prior article as a DUPLICATE-SLANT MATCH:**
 - Output the halt block defined in the Step {{ n("01b") }} file
 {% if asg.on_fail == "halt" %}
-- **Stop the pipeline.** Do not proceed to Step {{ n("02") }}.
+- **Stop the pipeline.** Do not proceed to Step {{ nxt }}.
 - Wait for the operator to issue an override or pivot
 {% else %}
-- Apply the override automatically: {{ asg.on_override }}. Log it as {{ g.auto_resolved("archive scan duplicate-slant match overridden by default; [matched article]") }} and proceed to Step {{ n("02") }}.
+- Apply the override automatically: {{ asg.on_override }}. Log it as {{ g.auto_resolved("archive scan duplicate-slant match overridden by default; [matched article]") }} and proceed to Step {{ nxt }}.
 {% endif %}
 
 **Override commands (only these phrases count):**
@@ -416,25 +433,80 @@ This gate runs from the Step {{ n("01b") }} file. The orchestrator acknowledges 
 - `{{ ph }}`
 {% endfor %}
 
-**On override:** Continue to Step {{ n("02") }}. The previously matched article is moved into the Different-Slant bucket so the writer step is forced to position the new piece against it.
+**On override:** Continue to Step {{ nxt }}. The previously matched article is moved into the Different-Slant bucket so the spine positions the new piece against it.
 
 **On pivot:** The operator re-runs Step {{ n("01") }} with a sharper or different angle. The pipeline restarts from Step {{ n("01") }}.
 
 **On cancel:** Stop and exit. No further steps run.
 
-**If Step {{ n("01b") }} returns Duplicate-Slant Gate: PASS:** Continue directly to Step {{ n("02") }} with the Archive Scan Brief.
+**If Step {{ n("01b") }} returns Duplicate-Slant Gate: PASS:** Continue directly to Step {{ nxt }} with the Archive Scan Brief.
 
 ---
 
 {% endif %}
 {% endif %}
-## STEP {{ n("02") }}: WRITE THE ARTICLE
+{% if "01c" in S %}
+## STEP {{ n("01c") }}: SPINE
+
+**Step file:** {{ file("01c") }}
+
+**Inputs to pass:** Article Type, Article Mode, Reader Level, Tone Mode, full Step {{ n("01") }} output (research notes + Handoff Summary), {% if "01b" in S %}**Archive Scan Brief from Step {{ n("01b") }} (cite-or-extend list, different-slant list, override status if applicable),** {% endif %}Audience{% if F.editorial_positions %}, contents of `{{ m.state("editorial-positions.md") }}`{% endif +%}
+{% if ser %}
+For {{ SER }}: also pass Series Name, Series Position, Series Publication{% if tc_on %}, Topic Concreteness Gate result{% endif +%}
+{% endif %}
+
+{% if F.editorial_positions %}
+**Step {{ n("01c") }} performs the single read of `{{ m.state("editorial-positions.md") }}`** on behalf of the whole run. The author needs to know which standing positions the piece touches before they write it, not after.{% if "02" in S %} Step {{ n("02") }} finalises the digest against the finished draft and does not re-read the file.{% endif %}
+
+{% endif %}
+**Read and execute {{ file("01c") }}.**
+
+**Step {{ n("01c") }} produces a plan, never prose.** It may not open the article, draft a section, or offer a first line as a suggestion. If its output contains a sentence the author could paste into the piece, the step overstepped.
+
+**Output passes to:** the Human Draft Gate below.
+
+---
+
+{% if hd_on %}
+## HUMAN DRAFT GATE: After Step {{ n("01c") }}, Before Step {{ n("02") }}
+
+This gate always fires. It is not a failure condition and it has no override: a run cannot default its way past an article that has not been written.
+
+When `{{ art("01c") }}` is written, record `AWAITING_DRAFT` in `run-status.md`, output the block below, and **stop**.
+
+{{ g.block("RUN PAUSED: AWAITING DRAFT", [
+  "The spine is ready: " ~ RUN ~ art("01c"),
+  "",
+  "Your turn. Write the article from the spine and save it as:",
+  "  " ~ RUN ~ hd.draft_file,
+  "",
+  "Markdown. An H1 is optional: title it or leave it untitled, either is handled.",
+  "",
+  "Then resume with exactly:",
+  "  Resume pipeline from Step " ~ n(hd.resume_step) ~ " in " ~ RUN,
+]) }}
+
+**The run has ended for now, and ended legitimately.** `AWAITING_DRAFT` means the topic is reserved and the piece is waiting on its author. Do not produce a COMMITMENT block, do not write the publish checklist, and do not run any later step.
+
+**Never fill the gap yourself.** Not a full draft, not an opening paragraph, not an example of what the piece could look like. If the author asks you to write it, the answer is that this pipeline does not do that, and the reason is on the first page of the spine.
+
+---
+
+{% endif %}
+{% endif %}
+## STEP {{ n("02") }}: EDIT THE DRAFT
 
 **Step file:** {{ file("02") }}
 
-**Inputs to pass:** Article Type, Article Mode, Reader Level, Tone Mode, full Step {{ n("01") }} output (research notes + Handoff Summary), {% if "01b" in S %}**Archive Scan Brief from Step {{ n("01b") }} (cite-or-extend list, different-slant list, override status if applicable),** {% endif %}Author context, Prior articles, Audience{% if F.editorial_positions %}, contents of `{{ m.state("editorial-positions.md") }}`{% endif +%}
+**Inputs to pass:** the author's `{{ art("02") }}`{% if "01c" in S %}, `{{ art("01c") }}`{% endif %}, full Step {{ n("01") }} output (research notes + Handoff Summary), {% if "01b" in S %}Archive Scan Brief from Step {{ n("01b") }}, {% endif %}Article Type, Article Mode, Reader Level, Tone Mode
 {% if ser %}
-For {{ SER }}: also pass Series Name, Series Position, Series Publication{% if tc_on %}, Topic Concreteness Gate result{% endif +%}
+For {{ SER }}: also pass Series Name, Series Position, Series Publication
+{% endif %}
+
+**Step {{ n("02") }} edits; it does not write.** It corrects what has exactly one right answer, logs every instance, and puts everything needing judgment on `{{ profile.edit.sheet_file }}` for the author to apply. It never adds argument, never restructures, and never rewrites a paragraph to clear a check.
+{% if hd_on %}
+
+**If `{{ art("02") }}` is not in the run folder, Step {{ n("02") }} does not run.** Re-emit the Human Draft Gate block and stop.
 {% endif %}
 
 {% set consumers = ["04", "05", "06", "07", "08"] | select("in", S) | list %}
@@ -443,9 +515,9 @@ For {{ SER }}: also pass Series Name, Series Position, Series Publication{% if t
 {% for t in profile.article_types if routing.defaults[t.id] is defined and routing.defaults[t.id] == "external" %}{% set _ = ext_types.append(m.type_token(t.id)) %}{% endfor %}
 {% set home_types = [] %}
 {% for t in profile.article_types if not (routing.defaults[t.id] is defined and routing.defaults[t.id] == "external") %}{% set _ = home_types.append(m.type_token(t.id)) %}{% endfor %}
-**Step {{ n("02") }} determines the publication.** Publication is not a run input. Step {{ n("02") }} infers the masthead from the piece it is writing and, for a{% if ext_types %} {{ ext_types | oxford("or") }}{% endif %} story, routes it to an external publication by default with that masthead as the fallback. It states the call in its output as `Publication inferred: EXTERNAL (target: [name]). Fallback: [X]. Basis: [one clause].`, or as `Publication inferred: [X]. Basis: [one clause].` for {% if home_types %}{{ home_types | oxford("and") }} and for {% endif %}a piece no external row fits. It records that line in Flagged Items and passes it forward to {{ steps_list(consumers) }}. The target list is `{{ m.state(routing.targets_state_file) }}`; the target routes the tag pool{% if profile.distribution.community_routing == "target_topics" %} and community targeting{% endif %}, the fallback masthead routes {% if profile.distribution.community_routing == "fallback_masthead" %}community targeting and {% endif %}the archive doc header.
+**Step {{ n("02") }} determines the publication.** Publication is not a run input. Step {{ n("02") }} infers the masthead from the finished draft and, for a{% if ext_types %} {{ ext_types | oxford("or") }}{% endif %} story, routes it to an external publication by default with that masthead as the fallback. It states the call in its output as `Publication inferred: EXTERNAL (target: [name]). Fallback: [X]. Basis: [one clause].`, or as `Publication inferred: [X]. Basis: [one clause].` for {% if home_types %}{{ home_types | oxford("and") }} and for {% endif %}a piece no external row fits. It records that line in its normalisation header and in Flagged Items, and passes it forward to {{ steps_list(consumers) }}. The target list is `{{ m.state(routing.targets_state_file) }}`; the target routes the tag pool{% if profile.distribution.community_routing == "target_topics" %} and community targeting{% endif %}, the fallback masthead routes {% if profile.distribution.community_routing == "fallback_masthead" %}community targeting and {% endif %}the archive doc header.
 {% else %}
-**Step {{ n("02") }} determines the publication.** Publication is not a run input. Step {{ n("02") }} infers the masthead ({{ pub_names | oxford("or") }}) from the piece it is writing and states the call in its output as `Publication inferred: [X]. Basis: [one clause].` It records that line in Flagged Items and passes it forward to {{ steps_list(consumers) }}.
+**Step {{ n("02") }} determines the publication.** Publication is not a run input. Step {{ n("02") }} infers the masthead ({{ pub_names | oxford("or") }}) from the finished draft and states the call in its output as `Publication inferred: [X]. Basis: [one clause].` It records that line in Flagged Items and passes it forward to {{ steps_list(consumers) }}.
 {% endif %}
 
 {% for p in identity.publications if p.voice_variance is defined %}
@@ -454,7 +526,7 @@ If Step {{ n("02") }} infers {{ p.name }}: {{ p.voice_variance }}
 A voice variance never licenses a neutral explainer, and a citation-heavy piece is still an argument with a position.
 
 {% if F.editorial_positions %}
-Step {{ n("02") }} reads `{{ m.state("editorial-positions.md") }}` before drafting; a draft that contradicts a standing position without explicitly acknowledging the reversal is a{% if "07" in S %} Step {{ n("07") }}{% endif %} audit finding, not a style preference.
+A draft that contradicts a standing position without naming the reversal is a{% if "07" in S %} Step {{ n("07") }}{% endif %} audit finding and an edit-sheet item, not a style preference. Step {{ n("02") }} finalises the digest{% if "01c" in S %} that Step {{ n("01c") }} opened{% endif %}.
 
 {% endif %}
 **Read and execute {{ file("02") }}.**
@@ -470,7 +542,11 @@ Step {{ n("02") }} reads `{{ m.state("editorial-positions.md") }}` before drafti
 {% set typ_checks = profile.article_types | map(attribute="id") | map("replace", "SERIES", SER) | list %}
 ## QUALITY GATE: After Step {{ n("02") }}, Before Step {{ n("03") }}
 
-This gate runs from the orchestrator. It is not a step file. Fix failures inline and continue; do not stop to ask.
+This gate runs from the orchestrator. It is not a step file. It **re-verifies** what Step {{ n("02") }} did; it does not do the work again, and it never rewrites the author's prose.
+
+**What "pass" means here.** Every mechanical check was applied per `edit.apply_mode`, and every judgment failure is recorded on `{{ profile.edit.sheet_file }}` with a location. It does **not** mean the draft satisfies every rule: a draft with open sheet items passes this gate and proceeds, because the items are the author's to apply. A gate that demanded compliance here would have no way to get it except by writing, which this pipeline does not do.
+
+Where a check below says to fix something, that means: apply it inline if it is one of the mechanical categories ({{ profile.edit.mechanical | join(", ") | replace("_", " ") }}) and this profile allows inline correction, and otherwise add it to the sheet. Never stop to ask.
 
 **Every check reports its result.** A gate that runs silently cannot be told apart from a gate that was skipped, and a check that the audit is told to trust goes unverified in practice.
 
@@ -491,8 +567,8 @@ Reader questions         N directed at the reader        [min {{ profile.voice.r
 Opening rule             First sentence is [{{ profile.voice.opening.first_sentence | map("replace", "observation", "first-person observation") | join(" | ") }}];
                          first documentary anchor lands in paragraph N   [must be <={{ profile.voice.opening.anchor_within_paragraphs }}]
 Banned formulas          N of {{ v.banned_count() }} present, near-variants checked
-Word count               N words, target A to B           [IN BAND | ADJUSTED]
-Research containment     N claims untraceable, N fixed
+Word count               N words, target A to B           [IN BAND | ON SHEET]
+Research containment     N claims untraceable, N on edit sheet
 {{ "%-25s"|format(lang.spelling ~ " spelling") }}N non-{{ lang.spelling }} forms across ALL emitted files, N fixed (list them, by file)
 Subheader title case     N of M conform, N rewritten   (ALL emitted files{% if lf %}, incl. {{ art("06") }}{% endif %})
 Concrete anchors         N found, threshold M
@@ -514,7 +590,7 @@ Disclosure line          [PRESENT | INSERTED]
 {% else %}
 - [ ] **No disclosure line.** Do not insert one, and remove one if a draft arrives carrying it.
 {% endif %}
-- [ ] **Em dashes: zero, everywhere.** {% if host.capabilities.shell %}`grep -n $'\xe2\x80\x94' <file>` over the whole file must return nothing{% else %}{{ fb.shell("find every em dash (U+2014) in the file") }} The search must find nothing{% endif %}{% if ser %} except the {{ SER }} compound title line{% endif %}.{% if "related_reading_titles" in profile.voice.punctuation.em_dash_exceptions %} Cross-link titles inside the {{ profile.cross_links.related_reading_header }} block reproduce published titles verbatim and are exempt: the check stops at that header.{% endif %} Replace each with real punctuation chosen for the context: a comma for a parenthetical aside, a colon for elaboration, a period for a clean break, parentheses for a true aside. {{ v.em_dash_rule("the draft, not in subheads, not in pull quotes, not in any other file this run emits") }} This check runs on **every file the run emits**, not just the draft: {% if lf %}the {{ lf[0].display_name }} editions and the social copy are{% else %}the social copy is{% endif %} pasted out as written.
+- [ ] **Em dashes: zero, everywhere.** {% if host.capabilities.shell %}`grep -n $'\xe2\x80\x94' <file>` over the whole file must return nothing{% else %}{{ fb.shell("find every em dash (U+2014) in the file") }} The search must find nothing{% endif %}{% if ser %} except the {{ SER }} compound title line{% endif %}.{% if "related_reading_titles" in profile.voice.punctuation.em_dash_exceptions %} Cross-link titles inside the {{ profile.cross_links.related_reading_header }} block reproduce published titles verbatim and are exempt: the check stops at that header.{% endif %} Each is corrected with real punctuation chosen for the context: a comma for a parenthetical aside, a colon for elaboration, a period for a clean break, parentheses for a true aside. Inside a direct quotation it stays as written and is reported instead. {{ v.em_dash_rule("the draft, not in subheads, not in pull quotes, not in any other file this run emits") }} This check runs on **every file the run emits**, not just the draft: {% if lf %}the {{ lf[0].display_name }} editions and the social copy are{% else %}the social copy is{% endif %} pasted out as written.
 - [ ] {{ v.paragraph_rule() }}
 - [ ] {{ v.antithesis_rule() }}
 - [ ] {{ v.questions_rule() }}
@@ -524,7 +600,7 @@ Disclosure line          [PRESENT | INSERTED]
 {% for k, md in profile.modes.items() %}
   - {{ md.label }} mode: Confirm {{ m.words(k) }}.
 {% endfor %}
-- [ ] **Research containment:** Scan for any factual claim, data point, or named example not traceable to Step {{ n("01") }} output. Remove, replace, or reframe as editorial judgment.
+- [ ] **Research containment:** Scan for any factual claim, data point, or named example not traceable to Step {{ n("01") }} output. Each one is a blocking sheet item reading "drop it, or supply a source". Do not remove or reframe it yourself: a claim the author can source is not yours to cut.
 {% if profile.voice.settled_rules %}
 {{ v.settled_note() }} If a future measurement argues against one of them, surface the measurement and wait for the operator; do not act on it.
 {% endif %}
@@ -533,18 +609,18 @@ Disclosure line          [PRESENT | INSERTED]
   **Check every file, not just `{{ art("02") }}`.** A rule checked only against the draft leaks through every other file: the archive doc is filed as written and the image prompt is pasted straight into a generator. The files to check are {{ v.spelling_files() }}.
 
   Do not implement this as a fixed word list, which misses forms a list did not anticipate. Match every word ending `{{ sc.suffixes | join("/") }}` and subtract the forms that are spelled that way in {{ lang.spelling }} English too ({% for w in sc.same_in_locale %}`{{ w }}`{% if not loop.last %}, {% endif %}{% endfor %}), then run the {{ sc.families | map("replace", "-our", "`-our`") | map("replace", "-re", "`-re`") | list | oxford("and") }} families as explicit forms. {% for nf in sc.not_findings %}{{ nf | capitalize }} is correct and is not a finding. {% endfor %}Report each form found by name **with the file it was found in**.
-- [ ] **Subheader title case, in every piece of prose this run emits for publication. No exceptions and no surface is out of scope.** Scan every H2 in `{{ art("02") }}`{% for c in lf %}{% for sid in dsurf.values() | unique %}{% set sf = c.surfaces[sid] %}, **and every subheader in the {{ sf.label }} in `{{ art("06") }}`**{% if sf.subheads == "bold_line" %} (bolded lines rather than markdown H2s, and therefore invisible to a `grep '^## '`){% endif %}{% endfor %}{% endfor %}. **Report the count as `N of M` per surface.** Reading this check narrowly is how nonconforming subheads survive: every H2 counts, including the {{ profile.cross_links.related_reading_header }} header, and every surface with subheaders counts, whether or not its subheaders are markdown. Rewrite any that are not in title case. {{ v.title_case_rule() }}
-- [ ] **Concrete anchor density:** Confirm the article body contains at least {% for k, md in profile.modes.items() %}{{ md.anchors_min }} concrete anchors ({{ md.label }}){% if not loop.last %} or {% endif %}{% endfor %} per Step {{ n("02") }} Section 3 rule. Anchor types: {{ domain.concreteness_anchors.anchor_types_that_count | map(attribute="label") | map("lower") | list | join(", ") }}. If under threshold, identify which sections lack anchors and rewrite those sections to integrate research-backed named entities. Do not invent anchors not present in the research notes.
-- [ ] **Opening anchor:** Confirm the opening paragraph contains at least one named entity, inline citation, or specific numerical claim. If the opening is purely abstract ("teams often find...", "leaders sometimes..."), rewrite to anchor on a research-backed named entity or number.
-- [ ] **Per-section anchor:** Confirm each body section contains at least one concrete anchor. Add anchors from research notes to any anchor-less section.
+- [ ] **Subheader title case, in every piece of prose this run emits for publication. No exceptions and no surface is out of scope.** Scan every H2 in `{{ art("02") }}`{% for c in lf %}{% for sid in dsurf.values() | unique %}{% set sf = c.surfaces[sid] %}, **and every subheader in the {{ sf.label }} in `{{ art("06") }}`**{% if sf.subheads == "bold_line" %} (bolded lines rather than markdown H2s, and therefore invisible to a `grep '^## '`){% endif %}{% endfor %}{% endfor %}. **Report the count as `N of M` per surface.** Reading this check narrowly is how nonconforming subheads survive: every H2 counts, including the {{ profile.cross_links.related_reading_header }} header, and every surface with subheaders counts, whether or not its subheaders are markdown. Correct any that are not in title case, which is mechanical. {{ v.title_case_rule() }}
+- [ ] **Concrete anchor density:** Confirm the article body contains at least {% for k, md in profile.modes.items() %}{{ md.anchors_min }} concrete anchors ({{ md.label }}){% if not loop.last %} or {% endif %}{% endfor %} per Step {{ n("02") }} Section 3 rule. Anchor types: {{ domain.concreteness_anchors.anchor_types_that_count | map(attribute="label") | map("lower") | list | join(", ") }}. If under threshold, name the sections that lack anchors and list the unused anchors from the research notes against them, as sheet items. Do not add them yourself and never invent one.
+- [ ] **Opening anchor:** Confirm the opening paragraph contains at least one named entity, inline citation, or specific numerical claim. If the opening is purely abstract ("teams often find...", "leaders sometimes..."), record it as a sheet item naming the anchors the research offers.
+- [ ] **Per-section anchor:** Confirm each body section contains at least one concrete anchor. Any section without one is a sheet item.
 - [ ] **Closing CTA compliance (Step {{ n("02") }} Section 4c):** Confirm the closing carries exactly one ask sentence. No {{ reaction }} ask, no share ask, no stacked asks, no external link inside the ask, no newsletter prose.
 - [ ] **{{ profile.cross_links.related_reading_header }} header:** If the block is present, confirm the header is title case: `## {{ profile.cross_links.related_reading_header }}`.
 
 **Additional checks for {{ GEN }} articles only:**
-- [ ] **First sentence test:** Is it independently arresting (tension, contradiction, or specific claim)? If it's a scene-setter, definition, or overview, replace with the headline-worthy insight from Step {{ n("01") }}.
-- [ ] **List check:** Scan for 3+ consecutive paragraphs beginning with "An X... / A Y... / A Z..." or "First... / Second... / Third...". Rewrite as flowing argument.
+- [ ] **First sentence test:** Is it independently arresting (tension, contradiction, or specific claim)? If it is a scene-setter, definition or overview, record a sheet item quoting it and naming the headline-worthy insight from Step {{ n("01") }} as the alternative.
+- [ ] **List check:** Scan for 3+ consecutive paragraphs beginning with "An X... / A Y... / A Z..." or "First... / Second... / Third...". Record the location as a sheet item.
 - [ ] **Human voice:** Confirm at least 2 of: hedged opinion, admitted trade-off, acknowledged complexity, or specific practitioner scenario.
-- [ ] **Section endings:** Last sentence of each section must create forward pull. If it resolves cleanly, add a complicating clause.
+- [ ] **Section endings:** Last sentence of each section must create forward pull. Name each section that resolves cleanly as a sheet item.
 - [ ] **Closing order:** Confirm the conclusion runs {{ profile.closing.general | join(", then ") }}, in that order.
 - [ ] **Follow line:** Confirm the final line of the body is one sentence naming a specific ongoing thread. Reject the bare "follow for more on [topic]" form and anything opening with "If you enjoyed this" framing.
 
@@ -560,7 +636,7 @@ Disclosure line          [PRESENT | INSERTED]
 {% endif %}
 
 {% endif %}
-Only after all applicable checks pass: proceed to {% if par_nums %}{{ steps_list(par_ids) }}{% else %}Step {{ n("03") }}{% endif %}.
+Once every check has been applied or recorded: proceed to {% if par_nums %}{{ steps_list(par_ids) }}{% else %}Step {{ n("03") }}{% endif %}. Open sheet items do not block the run.
 
 ---
 
@@ -590,7 +666,7 @@ For {{ SER }}: also pass Series Name, Series Position, confirmed title prefix
 
 **Output passes to {{ steps_list(["04", "05", "06", "07"]) }}, and write to `{{ m.run_file(art("03")) }}`:** {{ titles_out }}, primary keyphrase, {{ O.secondary_terms }} secondary terms, visual implication note
 
-**Title substitution, immediately after Step {{ n("03") }} writes `{{ art("03") }}`.** Step {{ n("02") }} opens `{{ art("02") }}` with the literal placeholder `{{ profile.structure.title_placeholder }}`. **Replace that first line with the FINAL headline as an H1**, then record the substitution in `run-status.md`. No step file performs this replacement; without it, every later step reads the placeholder as the article's first line and the archive document is assembled around it. {% if host.capabilities.shell %}Verify with `head -1 {{ m.run_file(art("02")) }}` and confirm no `{{ profile.structure.title_placeholder[1:14] }}` string survives anywhere in the file.{% else %}{{ fb.shell("confirm the first line is the H1 headline and no `" ~ profile.structure.title_placeholder[1:14] ~ "` string survives anywhere in the file") }}{% endif +%}
+**Title substitution, immediately after Step {{ n("03") }} writes `{{ art("03") }}`.** Line 1 of `{{ art("02") }}` is either the author's own H1, which Step {{ n("02") }} kept and recorded as the incumbent headline, or the literal placeholder `{{ profile.structure.title_placeholder }}` that Step {{ n("02") }} inserted when they left the draft untitled. **Replace that first line with the FINAL headline as an H1**, then record the substitution in `run-status.md`. No step file performs this replacement; without it, every later step reads the placeholder as the article's first line and the archive document is assembled around it. {% if host.capabilities.shell %}Verify with `head -1 {{ m.run_file(art("02")) }}` and confirm no `{{ profile.structure.title_placeholder[1:14] }}` string survives anywhere in the file.{% else %}{{ fb.shell("confirm the first line is the H1 headline and no `" ~ profile.structure.title_placeholder[1:14] ~ "` string survives anywhere in the file") }}{% endif +%}
 
 ---
 
@@ -715,7 +791,7 @@ The step file defines its own internal structure (inputs, destination folder, do
 **Every state write in this section is row-keyed on `(date, slug)`.** Before appending, check whether that row already exists; if it does, update it in place. A resumed run must not duplicate a row, and `{{ profile.paths.state }}` is append-only, so a duplicate can never be removed.{% if host.capabilities.state_edit_in_place %}{% else %} {{ fb.state_edit(profile.paths.state ~ "<file>", "the updated row, whenever a row for this (date, slug) already exists,") }}{% endif +%}
 
 {% if F.editorial_positions %}
-**Standing positions are read once, at Step {{ n("02") }}.** Step {{ n("02") }} performs the single read of `{{ m.state("editorial-positions.md") }}` and carries forward the positions relevant to this article, exactly as Step {{ n(rot.reader_step) }} carries the rotation axes forward. {% if "07" in S %}Step {{ n("07") }} consumes that digest and does not re-read the file, which grows large.{% endif +%}
+**Standing positions are read once, at Step {{ nxt }}.** {% if "01c" in S %}Step {{ n("01c") }} performs the single read of `{{ m.state("editorial-positions.md") }}` so the author knows before writing which positions the piece touches, and Step {{ n("02") }} finalises the digest against the finished draft.{% else %}Step {{ n("02") }} performs the single read of `{{ m.state("editorial-positions.md") }}` and carries forward the positions relevant to this article.{% endif %} This mirrors the way Step {{ n(rot.reader_step) }} carries the rotation axes forward. {% if "07" in S %}Step {{ n("07") }} consumes that digest and does not re-read the file, which grows large.{% endif +%}
 
 {% endif %}
 {% if F.topic_queue %}
@@ -740,7 +816,7 @@ The step file defines its own internal structure (inputs, destination folder, do
 **`UNASSIGNED` is a permitted {{ idx.scheduled_columns[0] }} value and is the only permitted way to end a run without a date.** Omitting the field is not permitted and neither is omitting the row. A dateless piece with no row is invisible to every coverage surface the pipeline has; a dateless piece with an `UNASSIGNED` row is a question addressed to the operator, which is what it actually is.
 
 {% endif %}
-**A run that ends with no COMMITMENT block{% if F.published_index %}, or with no row in the `## {{ idx.scheduled_section }}` table,{% endif %} is a defect in the same sense that a missing rotation row is a defect.** Record {{ "both writes" if F.published_index else "the write" }} in `run-status.md`.
+**A leg-two run that ends with no COMMITMENT block{% if F.published_index %}, or with no row in the `## {{ idx.scheduled_section }}` table,{% endif %} is a defect in the same sense that a missing rotation row is a defect.**{% if hd_on %} A leg-one run that halts at the Human Draft Gate has no COMMITMENT block by design and is not a defect; its record is the `AWAITING_DRAFT` line in `run-status.md`.{% endif %} Record {{ "both writes" if F.published_index else "the write" }} in `run-status.md`.
 
 ---
 
@@ -1090,7 +1166,7 @@ The pipeline will display a halt block listing the matching prior article(s) and
 > "{{ ph }}"
 {% endfor %}
 
-On override, the pipeline continues to Step {{ n("02") }} with the duplicate match moved into the Different-Slant bucket so the writer can position the new piece against it. Alternatively, pivot the angle and re-run from Step {{ n("01") }}, or cancel the run.
+On override, the pipeline continues to Step {{ nxt }} with the duplicate match moved into the Different-Slant bucket so the new piece is positioned against it. Alternatively, pivot the angle and re-run from Step {{ n("01") }}, or cancel the run.
 
 {% endif %}
 {% if "07" in S %}
@@ -1099,9 +1175,13 @@ After Step {{ n("06") }}, Step {{ n("07") }} produces an advisory scorecard with
 
 {% endif %}
 {% set tn = namespace(i=0) %}
-**Your only manual tasks after the pipeline completes:**
+**Your tasks, during and after the run:**
+{% if hd_on %}
 {% set tn.i = tn.i + 1 %}
-{{ tn.i }}. Human editing pass: {% if "07" in S %}review the audit report, address fix list items or dismiss with reasons, and {% endif %}add one specific personal moment or example the pipeline can't supply
+{{ tn.i }}. **During the run:** write `{{ hd.draft_file }}` from the spine when the run halts, save it in the run folder, and resume from Step {{ n(hd.resume_step) }}
+{% endif %}
+{% set tn.i = tn.i + 1 %}
+{{ tn.i }}. Apply `{{ profile.edit.sheet_file }}`: work the numbered items, and dismiss any you disagree with{% if "07" in S %}. Then review the audit report and address or dismiss its fix list{% endif %}
 {% if "04" in S %}
 {% set tn.i = tn.i + 1 %}
 {% if host.capabilities.image_generation.available %}

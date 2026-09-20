@@ -3,9 +3,13 @@
 
 ## Instructions for the Assistant
 
-You are running an automated pipeline to produce a complete, publish-ready Medium article and its full distribution package. The pipeline has **8 main steps (1 through 8) with an archive scan (Step 1b) running between Step 1 and Step 2.** A YWS Topic Concreteness Check runs before Step 1 for SERIES runs. Step 1b can halt the pipeline if it detects a duplicate-slant match against the author's prior published archive. Step 7 is an advisory audit that produces a scorecard and fix list; it does not halt or modify any output. Step 8 assembles the finished article and the final outputs of Steps 3, 4, 5, and 6 into an archive document (Google Drive); it is an output step only and never halts or modifies prior output. Steps 3, 4, and 5 run as parallel sub-agents off the same final article text; Step 6 waits on Steps 3 and 5 and the rotation log; every other step is strictly sequential.
+You are running an automated pipeline that researches a Medium article, hands the author a plan to write it from, and then edits and packages what they wrote. **You never write the article.** The pipeline has **8 main steps (1 through 8) with an archive scan (Step 1b) and a spine (Step 1c) running before Step 2.** A YWS Topic Concreteness Check runs before Step 1 for SERIES runs. Step 1b can halt the pipeline if it detects a duplicate-slant match against the author's prior published archive. Step 7 is an advisory audit that produces a scorecard and fix list; it does not halt or modify any output. Step 8 assembles the finished article and the final outputs of Steps 3, 4, 5, and 6 into an archive document (Google Drive); it is an output step only and never halts or modifies prior output. Steps 3, 4, and 5 run as parallel sub-agents off the same final article text; Step 6 waits on Steps 3 and 5 and the rotation log; every other step is strictly sequential.
 
 **This pipeline is normally launched unattended.** The operator dispatches it and reads the result later, so no step may wait on an answer that is not coming. Three rules follow from that and they govern everything below. **First, a run writes `run-status.md` into its own folder before Step 1 and updates it at every step boundary**, so an interrupted run is detectable and resumable by a session with no memory of this one. **Second, a gate that can be resolved by a stated default resolves itself, logs the decision as a `NEEDS YOU` line, and proceeds**; only the halts listed in Genuine Blocks may stop a run. **Third, a run ends with a machine-readable COMMITMENT block and an index row, always**, so finished work is never invisible to the next run's coverage check.
+
+**The run has two legs, and the first one always halts.** Leg one is Step 1 through Step 1c: research, archive scan and spine. It ends at the Human Draft Gate, where the author writes `draft.md` from the spine. Leg two is Step 2 onward and begins when they resume.
+
+A leg-one run does not produce a COMMITMENT block, and that is not a defect. It ends with an `AWAITING_DRAFT` record in `run-status.md` naming the run folder. **`AWAITING_DRAFT` is a complete, legitimate ending**, the same way a finished run is; it means the ground is reserved and the piece is waiting on its author. The third rule above governs leg two.
 
 **Before executing any step, read this entire orchestrator file first.**
 
@@ -19,7 +23,7 @@ STEP [N]: [STEP NAME]
 
 After ALL steps complete (including the audit and the Step 8 archive doc), output the **Publish Checklist** defined at the end of this file.
 
-Do not ask clarifying questions between steps. Make reasonable editorial judgments where context is ambiguous. The operator's role is to provide the topic at the start, decide on any archive scan override if the gate triggers, and do the final human editing pass on the draft (informed by the audit report).
+Do not ask clarifying questions between steps. Make reasonable editorial judgments where context is ambiguous. The author's role is to provide the topic at the start, decide on any archive scan override if the gate triggers, **write `draft.md` from the spine when the run halts**, and apply the edit sheet afterwards, informed by the audit report.
 
 **Note on `RUNBOOK.md`:** a human reference document describing the pipeline workflow. It is not a step file, it is never read during pipeline execution, and it must be ignored during a run.
 
@@ -104,7 +108,7 @@ These are the only conditions that may stop a run. Every other gate, check or am
 - **Two files exist for one step.** Stop and report the conflict rather than guessing which to run.
 - **An open decision reaches 3 or more flags** (Open Decisions Check, before Step 1). Output the PIPELINE PAUSED block. The operator's choice, or "defer #N", resumes the run.
 - **A numeric topic reference does not resolve to an `OPEN` row** in `state/topic-queue.md` (the number does not exist, or its Status is not `OPEN`, including `COMMITTED`). Say what was found and stop.
-- **The human draft gate fails.** Output its block and wait for the operator.
+- **The spine is finished and no `draft.md` exists** (Human Draft Gate, after Step 1c). This halt is by design, not a failure: the run is waiting for the author to write the article. Record `AWAITING_DRAFT` in `run-status.md` and stop. "Resume pipeline from Step 2 in output/YYYY-MM-DD-<slug>/" continues the run once the file is in the run folder.
 - **The archive scan finds a duplicate-slant match** (Archive Scan Gate, after Step 1b). Output the halt block from the Step 1b file. Only "proceed past archive gate", "override archive gate" count as an override; a pivot re-runs from Step 1; a cancel ends the run.
 - **The research brief lacks a field the archive scan requires** (Step 1b inputs confirmation). The scan names each missing input and how to supply it, then resumes on the operator's reply.
 - **A resume names no run folder and two folders qualify** (Resume Protocol). Ask which one; never guess.
@@ -224,9 +228,11 @@ When the operator says "Resume pipeline from Step [N]" (where N can be `topic-ch
    Inputs: reloaded from output/YYYY-MM-DD-<slug>/ on disk
    ```
 3. Re-resolve the step file for Step N per the Step File Lookup Protocol, and read it.
-4. Reload prior step outputs from `output/YYYY-MM-DD-<slug>/` on disk (`draft.md`, `titles.md`, `images.md`, `tags.md`, `social.md`) as inputs, and read `run-status.md` to see what actually completed. Do not re-run or regenerate earlier steps, and do not rely on conversation scrollback.
+4. Reload prior step outputs from `output/YYYY-MM-DD-<slug>/` on disk (`spine.md`, `draft.md`, `titles.md`, `images.md`, `tags.md`, `social.md`) as inputs, and read `run-status.md` to see what actually completed. Do not re-run or regenerate earlier steps, and do not rely on conversation scrollback.
 5. Execute Step N and all remaining steps to completion, honoring the parallel dispatch of Steps 3, 4, and 5 and the sequential ordering of every other step
 6. Output the Publish Checklist after the final step
+
+**A resume from Step 2 that finds no `draft.md` in the run folder does not proceed.** Re-emit the Human Draft Gate block, leave `run-status.md` at `AWAITING_DRAFT`, and stop. Do not fall back to an earlier step, and do not supply a draft. The run is not stuck; it is waiting, and the only thing that moves it is the author writing the file.
 
 **`topic-check` resume special case:** Used after the operator revises the YWS Topic following a concreteness check. The pipeline re-runs the YWS Topic Concreteness Check with the revised Topic and proceeds from there.
 
@@ -277,7 +283,7 @@ At the start of every run, create `output/YYYY-MM-DD-<slug>/` where the date is 
 | 1 | `research.md` |
 | 1b | `archive-scan.md` |
 | 1c | `spine.md` |
-| 2 (post quality gate) | `draft.md` |
+| 2 (post quality gate) | `draft.md`, written by the author, plus `edit-sheet.md` |
 | 3 | `titles.md` |
 | 4 | `images.md` |
 | 5 | `tags.md` |
@@ -287,7 +293,7 @@ At the start of every run, create `output/YYYY-MM-DD-<slug>/` where the date is 
 | final | `publish-checklist.md` |
 | every step boundary | `run-status.md` |
 
-`draft.md` must be Markdown so the operator can highlight a passage and revise it in place. The Publish Checklist is written to `publish-checklist.md` in addition to being output inline.
+`draft.md` is the author's own file, written by hand in Markdown between Step 1c and Step 2. Step 2 normalises and corrects it in place and never rewrites its prose. The Publish Checklist is written to `publish-checklist.md` in addition to being output inline.
 
 **`run-status.md` is the run's own record of itself, and it is written first.** Create it immediately after the Pre-Run File Inventory, before Step 1, and rewrite it at every step boundary. Without it an interrupted run leaves no trace of where it stopped, and the Resume Protocol has nothing to read.
 
@@ -320,7 +326,18 @@ DEGRADED
 [one line per tool failure, unreachable source, or skipped check, naming the substitute used; "none" if none]
 ```
 
-Permitted step states are `PENDING`, `IN_PROGRESS`, `DONE`, `SKIPPED` and `FAILED`. Anything not `DONE` at the end of the run carries a reason on the same line. A run that ends with `run-status.md` absent or stale is a defect in the same sense that a missing rotation row is a defect.
+Permitted step states are `PENDING`, `IN_PROGRESS`, `DONE`, `SKIPPED`, `FAILED` and `AWAITING_DRAFT`. Anything not `DONE` at the end of the run carries a reason on the same line. A run that ends with `run-status.md` absent or stale is a defect in the same sense that a missing rotation row is a defect.
+
+The step states above are illustrative, not a sequence to copy: write the real state of each step at every boundary.
+
+**`AWAITING_DRAFT` is a complete ending, not an interruption.** When the run halts at the Human Draft Gate, the step that owns the draft carries that state and every later step stays `PENDING`:
+
+```
+Step 1c spine              DONE      HH:MM
+Step 2  draft              AWAITING_DRAFT  waiting on draft.md in this folder
+```
+
+The run is resumable from Step 2 the moment that file exists, by a session with no memory of this one.
 
 ---
 
@@ -407,43 +424,91 @@ The step file defines its own internal structure and runs it in a fixed order: t
 
 ---
 
-## ARCHIVE SCAN GATE: After Step 1b, Before Step 2
+## ARCHIVE SCAN GATE: After Step 1b, Before Step 1c
 
 This gate runs from the Step 1b file. The orchestrator acknowledges and enforces its halt behavior.
 
 **If Step 1b classifies any prior article as a DUPLICATE-SLANT MATCH:**
 - Output the halt block defined in the Step 1b file
-- **Stop the pipeline.** Do not proceed to Step 2.
+- **Stop the pipeline.** Do not proceed to Step 1c.
 - Wait for the operator to issue an override or pivot
 
 **Override commands (only these phrases count):**
 - `proceed past archive gate`
 - `override archive gate`
 
-**On override:** Continue to Step 2. The previously matched article is moved into the Different-Slant bucket so the writer step is forced to position the new piece against it.
+**On override:** Continue to Step 1c. The previously matched article is moved into the Different-Slant bucket so the spine positions the new piece against it.
 
 **On pivot:** The operator re-runs Step 1 with a sharper or different angle. The pipeline restarts from Step 1.
 
 **On cancel:** Stop and exit. No further steps run.
 
-**If Step 1b returns Duplicate-Slant Gate: PASS:** Continue directly to Step 2 with the Archive Scan Brief.
+**If Step 1b returns Duplicate-Slant Gate: PASS:** Continue directly to Step 1c with the Archive Scan Brief.
 
 ---
 
-## STEP 2: WRITE THE ARTICLE
+## STEP 1c: SPINE
+
+**Step file:** `01c-spine.md`
+
+**Inputs to pass:** Article Type, Article Mode, Reader Level, Tone Mode, full Step 1 output (research notes + Handoff Summary), **Archive Scan Brief from Step 1b (cite-or-extend list, different-slant list, override status if applicable),** Audience, contents of `state/editorial-positions.md`
+For SERIES: also pass Series Name, Series Position, Series Publication, Topic Concreteness Gate result
+
+**Step 1c performs the single read of `state/editorial-positions.md`** on behalf of the whole run. The author needs to know which standing positions the piece touches before they write it, not after. Step 2 finalises the digest against the finished draft and does not re-read the file.
+**Read and execute `01c-spine.md`.**
+
+**Step 1c produces a plan, never prose.** It may not open the article, draft a section, or offer a first line as a suggestion. If its output contains a sentence the author could paste into the piece, the step overstepped.
+
+**Output passes to:** the Human Draft Gate below.
+
+---
+
+## HUMAN DRAFT GATE: After Step 1c, Before Step 2
+
+This gate always fires. It is not a failure condition and it has no override: a run cannot default its way past an article that has not been written.
+
+When `spine.md` is written, record `AWAITING_DRAFT` in `run-status.md`, output the block below, and **stop**.
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+RUN PAUSED: AWAITING DRAFT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The spine is ready: output/YYYY-MM-DD-<slug>/spine.md
+
+Your turn. Write the article from the spine and save it as:
+  output/YYYY-MM-DD-<slug>/draft.md
+
+Markdown. An H1 is optional: title it or leave it untitled, either is handled.
+
+Then resume with exactly:
+  Resume pipeline from Step 2 in output/YYYY-MM-DD-<slug>/
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
+
+**The run has ended for now, and ended legitimately.** `AWAITING_DRAFT` means the topic is reserved and the piece is waiting on its author. Do not produce a COMMITMENT block, do not write the publish checklist, and do not run any later step.
+
+**Never fill the gap yourself.** Not a full draft, not an opening paragraph, not an example of what the piece could look like. If the author asks you to write it, the answer is that this pipeline does not do that, and the reason is on the first page of the spine.
+
+---
+
+## STEP 2: EDIT THE DRAFT
 
 **Step file:** `02-edit.md`
 
-**Inputs to pass:** Article Type, Article Mode, Reader Level, Tone Mode, full Step 1 output (research notes + Handoff Summary), **Archive Scan Brief from Step 1b (cite-or-extend list, different-slant list, override status if applicable),** Author context, Prior articles, Audience, contents of `state/editorial-positions.md`
-For SERIES: also pass Series Name, Series Position, Series Publication, Topic Concreteness Gate result
+**Inputs to pass:** the author's `draft.md`, `spine.md`, full Step 1 output (research notes + Handoff Summary), Archive Scan Brief from Step 1b, Article Type, Article Mode, Reader Level, Tone Mode
+For SERIES: also pass Series Name, Series Position, Series Publication
 
-**Step 2 determines the publication.** Publication is not a run input. Step 2 infers the masthead from the piece it is writing and, for a GENERAL story, routes it to an external publication by default with that masthead as the fallback. It states the call in its output as `Publication inferred: EXTERNAL (target: [name]). Fallback: [X]. Basis: [one clause].`, or as `Publication inferred: [X]. Basis: [one clause].` for SERIES and for a piece no external row fits. It records that line in Flagged Items and passes it forward to Steps 4, 5, 6, 7, and 8. The target list is `state/publication-targets.md`; the target routes the tag pool and community targeting, the fallback masthead routes the archive doc header.
+**Step 2 edits; it does not write.** It corrects what has exactly one right answer, logs every instance, and puts everything needing judgment on `edit-sheet.md` for the author to apply. It never adds argument, never restructures, and never rewrites a paragraph to clear a check.
+
+**If `draft.md` is not in the run folder, Step 2 does not run.** Re-emit the Human Draft Gate block and stop.
+
+**Step 2 determines the publication.** Publication is not a run input. Step 2 infers the masthead from the finished draft and, for a GENERAL story, routes it to an external publication by default with that masthead as the fallback. It states the call in its output as `Publication inferred: EXTERNAL (target: [name]). Fallback: [X]. Basis: [one clause].`, or as `Publication inferred: [X]. Basis: [one clause].` for SERIES and for a piece no external row fits. It records that line in its normalisation header and in Flagged Items, and passes it forward to Steps 4, 5, 6, 7, and 8. The target list is `state/publication-targets.md`; the target routes the tag pool and community targeting, the fallback masthead routes the archive doc header.
 
 If Step 2 infers Your Publication: Practitioner voice is the floor and the ceiling.
 If Step 2 infers Your Second Publication: May lean documentary; first-person opinion still never flexes.
 A voice variance never licenses a neutral explainer, and a citation-heavy piece is still an argument with a position.
 
-Step 2 reads `state/editorial-positions.md` before drafting; a draft that contradicts a standing position without explicitly acknowledging the reversal is a Step 7 audit finding, not a style preference.
+A draft that contradicts a standing position without naming the reversal is a Step 7 audit finding and an edit-sheet item, not a style preference. Step 2 finalises the digest that Step 1c opened.
 
 **Read and execute `02-edit.md`.**
 
@@ -453,7 +518,11 @@ Step 2 reads `state/editorial-positions.md` before drafting; a draft that contra
 
 ## QUALITY GATE: After Step 2, Before Step 3
 
-This gate runs from the orchestrator. It is not a step file. Fix failures inline and continue; do not stop to ask.
+This gate runs from the orchestrator. It is not a step file. It **re-verifies** what Step 2 did; it does not do the work again, and it never rewrites the author's prose.
+
+**What "pass" means here.** Every mechanical check was applied per `edit.apply_mode`, and every judgment failure is recorded on `edit-sheet.md` with a location. It does **not** mean the draft satisfies every rule: a draft with open sheet items passes this gate and proceeds, because the items are the author's to apply. A gate that demanded compliance here would have no way to get it except by writing, which this pipeline does not do.
+
+Where a check below says to fix something, that means: apply it inline if it is one of the mechanical categories (em dashes, spelling, subhead case, mid prose bold) and this profile allows inline correction, and otherwise add it to the sheet. Never stop to ask.
 
 **Every check reports its result.** A gate that runs silently cannot be told apart from a gate that was skipped, and a check that the audit is told to trust goes unverified in practice.
 
@@ -470,8 +539,8 @@ Reader questions         N directed at the reader        [min 3]
 Opening rule             First sentence is [first-person observation | scene | question];
                          first documentary anchor lands in paragraph N   [must be <=3]
 Banned formulas          N of 12 present, near-variants checked
-Word count               N words, target A to B           [IN BAND | ADJUSTED]
-Research containment     N claims untraceable, N fixed
+Word count               N words, target A to B           [IN BAND | ON SHEET]
+Research containment     N claims untraceable, N on edit sheet
 US spelling              N non-US forms across ALL emitted files, N fixed (list them, by file)
 Subheader title case     N of M conform, N rewritten   (ALL emitted files, incl. social.md)
 Concrete anchors         N found, threshold M
@@ -484,7 +553,7 @@ Related Reading header   [OK | n/a | FIXED]
 
 **Checks for all article types:**
 - [ ] **No fixed disclosure line.** Do not insert one, and remove one if a draft arrives carrying it. Medium's AI policy: disclosure required for AI-generated prose; research, outlining and fact-checking assistance exempt. A template sentence in the same position on every story is itself a strong "generated" cue. A story with genuinely generated content discloses its own situation in the author's words.
-- [ ] **Em dashes: zero, everywhere.** `grep -n $'\xe2\x80\x94' <file>` over the whole file must return nothing except the SERIES compound title line. Cross-link titles inside the Related Reading block reproduce published titles verbatim and are exempt: the check stops at that header. Replace each with real punctuation chosen for the context: a comma for a parenthetical aside, a colon for elaboration, a period for a clean break, parentheses for a true aside. **No em dashes. None.** Not in the draft, not in subheads, not in pull quotes, not in any other file this run emits. Use commas, colons, parentheses, or a sentence break. The single exception is the SERIES compound title line (`Your Weekly Series: [Topic] — [Subtitle]`), a title-line convention only. Do not substitute an en dash, double hyphen, or spaced hyphen to pass a check. This check runs on **every file the run emits**, not just the draft: the LinkedIn editions and the social copy are pasted out as written.
+- [ ] **Em dashes: zero, everywhere.** `grep -n $'\xe2\x80\x94' <file>` over the whole file must return nothing except the SERIES compound title line. Cross-link titles inside the Related Reading block reproduce published titles verbatim and are exempt: the check stops at that header. Each is corrected with real punctuation chosen for the context: a comma for a parenthetical aside, a colon for elaboration, a period for a clean break, parentheses for a true aside. Inside a direct quotation it stays as written and is reported instead. **No em dashes. None.** Not in the draft, not in subheads, not in pull quotes, not in any other file this run emits. Use commas, colons, parentheses, or a sentence break. The single exception is the SERIES compound title line (`Your Weekly Series: [Topic] — [Subtitle]`), a title-line convention only. Do not substitute an en dash, double hyphen, or spaced hyphen to pass a check. This check runs on **every file the run emits**, not just the draft: the LinkedIn editions and the social copy are pasted out as written.
 - [ ] **Rhythm, not a cap.** Paragraphs vary in length. There is **no maximum**. Every STANDARD and DEEP DIVE story carries at least 2 paragraphs longer than 4 sentences and at least 3 of one sentence. **A story in which more than 80% of paragraphs are 3 sentences or fewer is a defect.**
 - [ ] **Antithesis is rationed.** The construction "X is not A. It is B.", "was never A", and "not about A, it is about B" appears **at most once per thousand words**. Count it with a method that catches instances joined by a colon or a dash; a sentence-boundary regex undercounts it.
 - [ ] **Argue with the reader.** At least **3 direct questions to the reader** per story. Declarations alone read as generated.
@@ -493,25 +562,25 @@ Related Reading header   [OK | n/a | FIXED]
 - [ ] **Word count:**
   - STANDARD mode: Confirm 1,600 to 1,900 words.
   - DEEP DIVE mode: Confirm 2,400 to 3,200 words.
-- [ ] **Research containment:** Scan for any factual claim, data point, or named example not traceable to Step 1 output. Remove, replace, or reframe as editorial judgment.
+- [ ] **Research containment:** Scan for any factual claim, data point, or named example not traceable to Step 1 output. Each one is a blocking sheet item reading "drop it, or supply a source". Do not remove or reframe it yourself: a claim the author can source is not yours to cut.
 **Settled rules.** These are settled and are not re-derived from measurement. A future measurement arguing the other way is a conversation to open, not a change to make. If a future measurement argues against one of them, surface the measurement and wait for the operator; do not act on it.
 - [ ] **Spelling: US English, all article types.** -ize not -ise, -or not -our, -er not -re, and single l before a suffix (labeled, modeling, canceled), and `defense`, `offense`, `judgment`, `acknowledgment`, `artifact`, `skeptical`, `program`, `license (noun and verb)`, `monetize`. **Two carve-outs, both mandatory: a direct quotation keeps its source's spelling verbatim and proper nouns are never touched.** Quoting a source accurately means quoting it in its own spelling; changing a quotation's spelling is misquoting it.
 
   **Check every file, not just `draft.md`.** A rule checked only against the draft leaks through every other file: the archive doc is filed as written and the image prompt is pasted straight into a generator. The files to check are `research.md`, `archive-scan.md`, `draft.md`, `titles.md`, `images.md`, `tags.md`, `social.md`, `archive-doc.md`, `publish-checklist.md`, and `audit.md`.
 
   Do not implement this as a fixed word list, which misses forms a list did not anticipate. Match every word ending `-ise/-ised/-ising/-iser/-isation/-isable` and subtract the forms that are spelled that way in US English too (`surprise`, `advertise`, `exercise`, `franchise`, `supervise`, `compromise`, `enterprise`, `expertise`, `comprise`, `devise`, `revise`, `improvise`, `arise`, `promise`, `disguise`, `merchandise`), then run the `-our`, `-re`, doubled-consonant, and miscellaneous families as explicit forms. Analyses (as a plural noun) is correct and is not a finding. Report each form found by name **with the file it was found in**.
-- [ ] **Subheader title case, in every piece of prose this run emits for publication. No exceptions and no surface is out of scope.** Scan every H2 in `draft.md`, **and every subheader in the LinkedIn Native Article in `social.md`**, **and every subheader in the LinkedIn Newsletter Edition in `social.md`** (bolded lines rather than markdown H2s, and therefore invisible to a `grep '^## '`). **Report the count as `N of M` per surface.** Reading this check narrowly is how nonconforming subheads survive: every H2 counts, including the Related Reading header, and every surface with subheaders counts, whether or not its subheaders are markdown. Rewrite any that are not in title case. Title case rule: first and last words capitalized; articles (a, an, the), coordinating conjunctions (and, but, or, nor, for, yet, so), and short prepositions (at, by, in, of, on, to, up, for) lowercase unless first or last; words after a colon capitalized; all other words, including short verbs (Is, Are, Be, Do) and adverbs (Not, No, So), capitalized.
-- [ ] **Concrete anchor density:** Confirm the article body contains at least 5 concrete anchors (STANDARD) or 8 concrete anchors (DEEP DIVE) per Step 2 Section 3 rule. Anchor types: named real person with attribution, named organization, specific numerical claim with source, named technique or framework, named real-world case, named publication or study. If under threshold, identify which sections lack anchors and rewrite those sections to integrate research-backed named entities. Do not invent anchors not present in the research notes.
-- [ ] **Opening anchor:** Confirm the opening paragraph contains at least one named entity, inline citation, or specific numerical claim. If the opening is purely abstract ("teams often find...", "leaders sometimes..."), rewrite to anchor on a research-backed named entity or number.
-- [ ] **Per-section anchor:** Confirm each body section contains at least one concrete anchor. Add anchors from research notes to any anchor-less section.
+- [ ] **Subheader title case, in every piece of prose this run emits for publication. No exceptions and no surface is out of scope.** Scan every H2 in `draft.md`, **and every subheader in the LinkedIn Native Article in `social.md`**, **and every subheader in the LinkedIn Newsletter Edition in `social.md`** (bolded lines rather than markdown H2s, and therefore invisible to a `grep '^## '`). **Report the count as `N of M` per surface.** Reading this check narrowly is how nonconforming subheads survive: every H2 counts, including the Related Reading header, and every surface with subheaders counts, whether or not its subheaders are markdown. Correct any that are not in title case, which is mechanical. Title case rule: first and last words capitalized; articles (a, an, the), coordinating conjunctions (and, but, or, nor, for, yet, so), and short prepositions (at, by, in, of, on, to, up, for) lowercase unless first or last; words after a colon capitalized; all other words, including short verbs (Is, Are, Be, Do) and adverbs (Not, No, So), capitalized.
+- [ ] **Concrete anchor density:** Confirm the article body contains at least 5 concrete anchors (STANDARD) or 8 concrete anchors (DEEP DIVE) per Step 2 Section 3 rule. Anchor types: named real person with attribution, named organization, specific numerical claim with source, named technique or framework, named real-world case, named publication or study. If under threshold, name the sections that lack anchors and list the unused anchors from the research notes against them, as sheet items. Do not add them yourself and never invent one.
+- [ ] **Opening anchor:** Confirm the opening paragraph contains at least one named entity, inline citation, or specific numerical claim. If the opening is purely abstract ("teams often find...", "leaders sometimes..."), record it as a sheet item naming the anchors the research offers.
+- [ ] **Per-section anchor:** Confirm each body section contains at least one concrete anchor. Any section without one is a sheet item.
 - [ ] **Closing CTA compliance (Step 2 Section 4c):** Confirm the closing carries exactly one ask sentence. No clap ask, no share ask, no stacked asks, no external link inside the ask, no newsletter prose.
 - [ ] **Related Reading header:** If the block is present, confirm the header is title case: `## Related Reading`.
 
 **Additional checks for GENERAL articles only:**
-- [ ] **First sentence test:** Is it independently arresting (tension, contradiction, or specific claim)? If it's a scene-setter, definition, or overview, replace with the headline-worthy insight from Step 1.
-- [ ] **List check:** Scan for 3+ consecutive paragraphs beginning with "An X... / A Y... / A Z..." or "First... / Second... / Third...". Rewrite as flowing argument.
+- [ ] **First sentence test:** Is it independently arresting (tension, contradiction, or specific claim)? If it is a scene-setter, definition or overview, record a sheet item quoting it and naming the headline-worthy insight from Step 1 as the alternative.
+- [ ] **List check:** Scan for 3+ consecutive paragraphs beginning with "An X... / A Y... / A Z..." or "First... / Second... / Third...". Record the location as a sheet item.
 - [ ] **Human voice:** Confirm at least 2 of: hedged opinion, admitted trade-off, acknowledged complexity, or specific practitioner scenario.
-- [ ] **Section endings:** Last sentence of each section must create forward pull. If it resolves cleanly, add a complicating clause.
+- [ ] **Section endings:** Last sentence of each section must create forward pull. Name each section that resolves cleanly as a sheet item.
 - [ ] **Closing order:** Confirm the conclusion runs reframing close, then conversation hook, then follow line, in that order.
 - [ ] **Follow line:** Confirm the final line of the body is one sentence naming a specific ongoing thread. Reject the bare "follow for more on [topic]" form and anything opening with "If you enjoyed this" framing.
 
@@ -523,7 +592,7 @@ Related Reading header   [OK | n/a | FIXED]
 - [ ] **Series tagline footer:** Confirm the fixed tagline appears as the final line **of the article body, before any Related Reading block**, which is where Step 2 Section 4b puts it. Do not move the tagline or the Related Reading block to satisfy a literal reading of "final line": on any SERIES run with cross-links, which is the normal case, that silently breaks the writer's fixed closing order. The tagline text: "Your Weekly Series is a weekly series on foundational topics in your field, one fixed sentence that closes every installment."
 - [ ] **Topic Concreteness Override compensation:** If the Topic Concreteness Gate was OVERRIDDEN, confirm the body uses DEEP DIVE-tier anchor density (8+) regardless of selected mode. If under threshold, add anchors from research notes.
 
-Only after all applicable checks pass: proceed to Steps 3, 4, and 5.
+Once every check has been applied or recorded: proceed to Steps 3, 4, and 5. Open sheet items do not block the run.
 
 ---
 
@@ -542,7 +611,7 @@ For SERIES: also pass Series Name, Series Position, confirmed title prefix
 
 **Output passes to Steps 4, 5, 6, and 7, and write to `output/<slug>/titles.md`:** FINAL Medium Headline (or confirmed SERIES title), primary keyphrase, 3 secondary terms, visual implication note
 
-**Title substitution, immediately after Step 3 writes `titles.md`.** Step 2 opens `draft.md` with the literal placeholder `[TITLE PENDING - SEE STEP 03]`. **Replace that first line with the FINAL headline as an H1**, then record the substitution in `run-status.md`. No step file performs this replacement; without it, every later step reads the placeholder as the article's first line and the archive document is assembled around it. Verify with `head -1 output/<slug>/draft.md` and confirm no `TITLE PENDING` string survives anywhere in the file.
+**Title substitution, immediately after Step 3 writes `titles.md`.** Line 1 of `draft.md` is either the author's own H1, which Step 2 kept and recorded as the incumbent headline, or the literal placeholder `[TITLE PENDING - SEE STEP 03]` that Step 2 inserted when they left the draft untitled. **Replace that first line with the FINAL headline as an H1**, then record the substitution in `run-status.md`. No step file performs this replacement; without it, every later step reads the placeholder as the article's first line and the archive document is assembled around it. Verify with `head -1 output/<slug>/draft.md` and confirm no `TITLE PENDING` string survives anywhere in the file.
 
 ---
 
@@ -635,7 +704,7 @@ The step file defines its own internal structure (inputs, destination folder, do
 
 **Every state write in this section is row-keyed on `(date, slug)`.** Before appending, check whether that row already exists; if it does, update it in place. A resumed run must not duplicate a row, and `state/` is append-only, so a duplicate can never be removed.
 
-**Standing positions are read once, at Step 2.** Step 2 performs the single read of `state/editorial-positions.md` and carries forward the positions relevant to this article, exactly as Step 4 carries the rotation axes forward. Step 7 consumes that digest and does not re-read the file, which grows large.
+**Standing positions are read once, at Step 1c.** Step 1c performs the single read of `state/editorial-positions.md` so the author knows before writing which positions the piece touches, and Step 2 finalises the digest against the finished draft. This mirrors the way Step 4 carries the rotation axes forward. Step 7 consumes that digest and does not re-read the file, which grows large.
 
 **Second**, if the run's topic was resolved from `state/topic-queue.md`, flip that row's `Status` from `OPEN` to **`COMMITTED`**, recording the slug in the row's `Notes`. **Not `PUBLISHED`.** A production run produces a draft, not a published article: `PUBLISHED` is set by the promote step, after the piece is live and has a Medium article ID. Flipping a drafted-but-unpublished row to `PUBLISHED` makes the queue assert something false. Do not delete the row and do not renumber. If the topic was typed directly, the queue is untouched; a production run never appends to it.
 
@@ -649,7 +718,7 @@ The step file defines its own internal structure (inputs, destination folder, do
 
 **`UNASSIGNED` is a permitted Scheduled value and is the only permitted way to end a run without a date.** Omitting the field is not permitted and neither is omitting the row. A dateless piece with no row is invisible to every coverage surface the pipeline has; a dateless piece with an `UNASSIGNED` row is a question addressed to the operator, which is what it actually is.
 
-**A run that ends with no COMMITMENT block, or with no row in the `## Scheduled, not yet published` table, is a defect in the same sense that a missing rotation row is a defect.** Record both writes in `run-status.md`.
+**A leg-two run that ends with no COMMITMENT block, or with no row in the `## Scheduled, not yet published` table, is a defect in the same sense that a missing rotation row is a defect.** A leg-one run that halts at the Human Draft Gate has no COMMITMENT block by design and is not a defect; its record is the `AWAITING_DRAFT` line in `run-status.md`. Record both writes in `run-status.md`.
 
 ---
 
@@ -889,14 +958,14 @@ The pipeline will display a halt block listing the matching prior article(s) and
 > "proceed past archive gate"
 > "override archive gate"
 
-On override, the pipeline continues to Step 2 with the duplicate match moved into the Different-Slant bucket so the writer can position the new piece against it. Alternatively, pivot the angle and re-run from Step 1, or cancel the run.
+On override, the pipeline continues to Step 1c with the duplicate match moved into the Different-Slant bucket so the new piece is positioned against it. Alternatively, pivot the angle and re-run from Step 1, or cancel the run.
 
 **The audit report (Step 7):**
 After Step 6, Step 7 produces an advisory scorecard with four dimension scores and a prioritized fix list. The full audit report is written to `output/<slug>/audit.md`. During your manual editing pass, review each fix list item; if any are false positives in context, mark them in the audit's Dismissal Log section with a brief reason. The audit does not halt the pipeline; it informs your editing.
 
-**Your only manual tasks after the pipeline completes:**
-1. Human editing pass: review the audit report, address fix list items or dismiss with reasons, and add one specific personal moment or example the pipeline can't supply
-2. Generate images: copy each 🎨 IMAGE PROMPT → paste into your image generator → upload to Medium using the placement and caption info in the checklist
-3. Generate the friend link in Medium after publishing (Share, then Get friend link) and replace {FRIEND_LINK} in social posts
-4. Cross-links need no work. They are live `https://medium.com/p/<id>` URLs on emission. Check only the `Unresolved cross-links` list in the Cross-Link Index block: an entry there is a prior article the archive scan could not supply an article ID for, usually because it was retitled after publication, and it is mentioned in prose without a link. Add the link by hand or leave the plain mention.
-5. Follow the publishing sequence in the checklist
+**Your tasks, during and after the run:**
+1. **During the run:** write `draft.md` from the spine when the run halts, save it in the run folder, and resume from Step 2
+2. Apply `edit-sheet.md`: work the numbered items, and dismiss any you disagree with. Then review the audit report and address or dismiss its fix list3. Generate images: copy each 🎨 IMAGE PROMPT → paste into your image generator → upload to Medium using the placement and caption info in the checklist
+4. Generate the friend link in Medium after publishing (Share, then Get friend link) and replace {FRIEND_LINK} in social posts
+5. Cross-links need no work. They are live `https://medium.com/p/<id>` URLs on emission. Check only the `Unresolved cross-links` list in the Cross-Link Index block: an entry there is a prior article the archive scan could not supply an article ID for, usually because it was retitled after publication, and it is mentioned in prose without a link. Add the link by hand or leave the plain mention.
+6. Follow the publishing sequence in the checklist

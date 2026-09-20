@@ -31,4 +31,20 @@ DEGRADED
 [one line per tool failure, unreachable source, or skipped check, naming the substitute used; "none" if none]
 ```
 
-Permitted step states are `PENDING`, `IN_PROGRESS`, `DONE`, `SKIPPED` and `FAILED`. Anything not `DONE` at the end of the run carries a reason on the same line. A run that ends with `run-status.md` absent or stale is a defect in the same sense that a missing rotation row is a defect.
+Permitted step states are `PENDING`, `IN_PROGRESS`, `DONE`, `SKIPPED`, `FAILED` and `AWAITING_DRAFT`. Anything not `DONE` at the end of the run carries a reason on the same line. A run that ends with `run-status.md` absent or stale is a defect in the same sense that a missing rotation row is a defect.
+
+The step states above are illustrative, not a sequence to copy: write the real state of each step at every boundary.
+{% set rs_ids = derived.inventory.production | map(attribute="id") | list %}
+{% if profile.gates.human_draft is defined and profile.gates.human_draft.enabled and "01c" in rs_ids and "02" in rs_ids %}
+{% set rs = {} %}
+{% for s in derived.inventory.production %}{% set _ = rs.update({s.id: s}) %}{% endfor %}
+
+**`AWAITING_DRAFT` is a complete ending, not an interruption.** When the run halts at the Human Draft Gate, the step that owns the draft carries that state and every later step stays `PENDING`:
+
+```
+Step {{ "%-3s"|format(rs["01c"].num) }}{{ "%-19s"|format(rs["01c"].short) }}DONE      HH:MM
+Step {{ "%-3s"|format(rs["02"].num) }}{{ "%-19s"|format(rs["02"].short) }}AWAITING_DRAFT  waiting on {{ profile.gates.human_draft.draft_file }} in this folder
+```
+
+The run is resumable from Step {{ rs["02"].num }} the moment that file exists, by a session with no memory of this one.
+{% endif %}
