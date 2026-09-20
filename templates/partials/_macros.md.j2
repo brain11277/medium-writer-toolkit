@@ -1,0 +1,106 @@
+{#- Shared helpers. Import with context:
+    {% import "partials/_macros.md.j2" as m with context %}
+    Every name here reads config; none carries a literal value. -#}
+
+{%- macro rule() -%}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{%- endmacro %}
+
+{%- macro thin_rule() -%}
+─────────────────────────────────────
+{%- endmacro %}
+
+{#- The unattended-run log label: "NEEDS <SHORT NAME>" (ADR-012). -#}
+{%- macro needs() -%}
+NEEDS {{ identity.author.short_name | upper }}
+{%- endmacro %}
+
+{%- macro operator() -%}
+{{ identity.author.short_name }}
+{%- endmacro %}
+
+{#- The first configured series, or none. Templates guard with profile.features.series. -#}
+{%- macro series_name() -%}
+{{ identity.series[0].name if identity.series else "" }}
+{%- endmacro %}
+
+{#- Article type token as it appears in rendered output and state rows. A series type
+    renders as its identity series type_token. -#}
+{%- macro type_token(type_id) -%}
+{%- set t = (profile.article_types | selectattr("id", "equalto", type_id) | list) -%}
+{%- if t and t[0].series_ref is defined and t[0].series_ref -%}
+{%- for s in identity.series if s.id == t[0].series_ref %}{{ s.type_token }}{% endfor -%}
+{%- else -%}
+{{ type_id }}
+{%- endif -%}
+{%- endmacro %}
+
+{#- "GENERAL | <SERIES TOKEN>" -#}
+{%- macro type_tokens(sep=" | ") -%}
+{%- for t in profile.article_types %}{{ type_token(t.id) }}{% if not loop.last %}{{ sep }}{% endif %}{% endfor -%}
+{%- endmacro %}
+
+{#- Publication tokens, plus the EXTERNAL form when routing allows it (ADR-013). -#}
+{%- macro pub_tokens(sep=" | ") -%}
+{%- for p in identity.publications %}{{ p.token }}{% if not loop.last %}{{ sep }}{% endif %}{% endfor -%}
+{%- if profile.features.external_routing %}{{ sep }}{{ profile.publication_routing.output_form }}{% endif -%}
+{%- endmacro %}
+
+{%- macro pub_names(conj="and") -%}
+{{ identity.publications | map(attribute="name") | list | oxford(conj) }}
+{%- endmacro %}
+
+{%- macro mode_label(mode_id) -%}
+{{ profile.modes[mode_id].label }}
+{%- endmacro %}
+
+{%- macro mode_tokens(sep=" | ") -%}
+{%- for k, v in profile.modes.items() %}{{ v.label }}{% if not loop.last %}{{ sep }}{% endif %}{% endfor -%}
+{%- endmacro %}
+
+{%- macro words(mode_id) -%}
+{{ profile.modes[mode_id].words | range_words }} words
+{%- endmacro %}
+
+{#- Path helpers (profile.paths). -#}
+{%- macro state(file) -%}
+{{ profile.paths.state }}{{ file }}
+{%- endmacro %}
+
+{%- macro run_file(file) -%}
+{{ profile.paths.output }}<slug>/{{ file }}
+{%- endmacro %}
+
+{#- How this host names a capability's tool, or a neutral phrase. -#}
+{%- macro tool(name, fallback) -%}
+{%- if host.tool_names is defined and name in host.tool_names -%}
+{{ host.tool_names[name] }}
+{%- else -%}
+{{ fallback }}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro platform_term(key) -%}
+{{ platform.terminology[key] }}
+{%- endmacro %}
+
+{#- A length-band description from profile.titles.length_bands, with the series tokens
+    filled from the derived title overhead: {budget}, {budget_total},
+    {budget_total_plus_one}, {hard_cap}. Shared by the titles and audit steps. -#}
+{%- macro band_text(text) -%}
+{%- if profile.features.series and identity.series and platform.fields.compound_title is defined -%}
+{%- set ct = platform.fields.compound_title -%}
+{%- set total = derived.title_overhead[identity.series[0].id] + ct.topic_subtitle_budget_chars -%}
+{{ text | replace("{budget_total_plus_one}", (total + 1) | string) | replace("{budget_total}", total | string) | replace("{budget}", ct.topic_subtitle_budget_chars | string) | replace("{hard_cap}", ct.hard_cap_chars | string) }}
+{%- else -%}
+{{ text }}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro em_dash_exception() -%}
+{%- if profile.features.series and identity.series -%}
+The single exception is the {{ identity.series[0].type_token }} compound title line (`{{ identity.series[0].title_prefix }}[Topic]{{ identity.series[0].separator }}[Subtitle]`), a title-line convention only.
+{%- else -%}
+There are no exceptions.
+{%- endif -%}
+{%- endmacro %}

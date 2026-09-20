@@ -1,0 +1,9 @@
+# Production step 5 (tags). Values from the source step.
+tags:
+  # Make-up of the candidate shortlist (tags.shortlist is its total size).
+  shortlist_mix:
+    niche: [3, 4]
+    broad: [2, 3]
+  # Excluded tags reported in section B, and Strategic Summary length.
+  alternatives: [3, 5]
+  summary_sentences: [4, 6]

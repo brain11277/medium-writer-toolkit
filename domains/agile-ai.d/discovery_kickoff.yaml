@@ -1,0 +1,8 @@
+# Discovery step 6 (kickoff generation): worked examples from this subject area.
+steps:
+  discovery_kickoff:
+    series_position_examples: ["Principle 10 of 12", "Installment 4 of 6"]
+    series_position_rendered: "In this tenth installment..."
+    series_position_misuse: "In this AI in Sprint Planning installment."
+    author_context_example: "Several years coaching delivery teams through AI tool rollouts, with direct visibility into how those rollouts change retrospective psychological safety."
+    positioning_example: "avoid the well-trodden surface take that [X named voice] already wrote on; lead with the practitioner-economics angle"

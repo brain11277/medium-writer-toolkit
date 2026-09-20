@@ -1,0 +1,13 @@
+# Production step 6 (distribution).
+terminology:
+  partner_program: "Partner Program"
+distribution:
+  external_traffic_rewarded: true
+
+citations:
+  - claim: "The Partner Program rewards member activity that originates outside the platform (social, search, email)"
+    keys: [terminology.partner_program, distribution.external_traffic_rewarded]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

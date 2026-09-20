@@ -1,0 +1,9 @@
+# Production step 3 (titles and SEO): worked examples of concrete headline anchors (B15).
+# Metaphorical headlines and abstract series topics are examples.metaphorical_headlines
+# and examples.abstract_series_topics in the base domain file.
+examples:
+  titles:
+    techniques: [Kanban, BDD, Story Points, Iron Triangle, User Story, Definition of Done]
+    roles: [Product Owner, Scrum Master, Agile Coach, AI Coach, Senior Engineer, Product Manager]
+    dichotomies: ["Adoption vs Transformation", "Coaching vs Mentoring"]
+    numbers: ["The 4-Million-Square-Foot Facility...", "267% Surge"]

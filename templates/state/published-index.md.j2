@@ -1,0 +1,125 @@
+{#- State template: published-index.md (ADR-010: always rendered).
+    The top-level sets below are this file's schema vocabulary. kit/render.py reads them
+    (make_module) to write tools/corpus_tools.config.json, so the tool and this file can
+    never disagree on a section name, a column or a COMMITMENT field. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% set series_sections = [] %}
+{% if profile.features.series %}
+{% for s in identity.get("series", []) %}{% set _ = series_sections.append(s.name ~ " installments") %}{% endfor %}
+{% endif %}
+{% set other_section = "All other published stories" if series_sections else "Published stories" %}
+{% set index_schema = {
+    "published_sections": series_sections + [other_section],
+    "scheduled_section": "Scheduled, not yet published",
+    "date_column": "Date",
+    "id_column": "Article ID",
+    "unassigned": "UNASSIGNED",
+} %}
+{% set drafts = derived.inventory.production | selectattr("id", "equalto", "02") | list %}
+{% set commitment_schema = {
+    "file": "publish-checklist.md",
+    "draft_file": drafts[0].artifact if drafts else "draft.md",
+    "marker": "COMMITMENT",
+    "fields": {"Slug": "slug", "Article Type": "type", "Publication": "pub", "Lifecycle": "lifecycle", "Target slot": "slot", "Article ID": "id"},
+    "min_fields": 4,
+    "scan_lines": 12,
+    "lifecycle": {"drafted": "DRAFTED", "scheduled": "SCHEDULED", "published": "PUBLISHED"},
+    "unassigned": "UNASSIGNED",
+    "no_id": "NONE",
+} %}
+{% set canonical = platform.get("urls", {}).get("canonical") %}
+{% set tool = profile.paths.get("tools", "tools/") ~ "corpus_tools.py" %}
+# Published Index
+
+**The authoritative list of every published story.** This file, not the archive store and not the metrics file, is what a coverage check reads for article IDs and dates.{% if profile.features.corpus %} For what an article argues, read `{{ m.state("corpus.md") }}`.{% endif %}
+
+
+Seed it once from {{ platform.display_name }}'s own list of your published stories, captured to the end of the list, then keep it current through the promote step below. **Counts are not restated in prose here.** A hand-maintained total goes stale silently and is then read as authoritative; each section header carries its table's count and is updated in the same write as its rows.
+{% if profile.features.corpus %}
+
+{% if host.capabilities.code_execution %}
+`python3 {{ tool }} lint` cross-checks this file against `{{ m.state("corpus-full.md") }}` in both directions and warns on overdue Scheduled rows.
+{% else %}
+`{{ m.state("corpus-full.md") }}` must hold one record for every row in the published tables below, with the same date, and no record without a row. On this host that cross-check runs by hand: compare the Article ID column of every published table with the record headers in `{{ m.state("corpus-full.md") }}`, in both directions, and list every mismatch.
+{% endif %}
+{% endif %}
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }} reads this file first, before any archive or web search, and supplies each cross-link's article ID from it. {% endif %}{% if "2" in profile.pipeline.discovery %}{{ sm.step("discovery", "2", cap=true) }} reads it for every coverage and absence claim. {% endif %}The promote step reads the Scheduled table to find the row it completes. |
+| **Write** | The production orchestrator's end-of-run state writes append one row to the Scheduled table for every run. The promote step, run after the piece is live, moves that row into its published table with the real publish date and the article ID{% if profile.features.corpus %}, and appends the article's record to `{{ m.state("corpus-full.md") }}`{% endif %}. The operator re-captures from the platform after publishing. |
+
+{{ sm.discipline("append and promote", "Rows are appended, and a Scheduled row is promoted into a published table exactly once. An article ID, once recorded, is never overwritten, and a row is never deleted except by its own promotion. Every write is keyed on date and slug: a resumed run checks for its row before appending.") }}
+
+{% if host.capabilities.file_write %}
+Both writes are direct edits to this file.
+{% else %}
+On this host the assistant cannot write this file. The Scheduled row arrives as an `APPEND TO` block and each promotion as an `EDIT IN` block; the operator applies them here by hand.
+{% endif %}
+
+## Rules
+
+- **Coverage checks read this file first.** Search is corroboration and full-text detail only, never the basis for an absence claim.
+- **Titles are the match surface.** A title match is direct coverage until a full read proves the thesis differs. A near miss on subject still requires reading the article before anything is called open.
+- **Refresh after publishing.** A stale index reintroduces exactly the failure this file exists to end: a finished article reported as open ground.
+
+## URLs
+
+{% if canonical %}
+The `{{ index_schema.id_column }}` column links to `{{ canonical | replace("{article_id}", "<id>") }}`, which is canonical and stable when a title or slug changes. Record the short form.
+{% else %}
+The `{{ index_schema.id_column }}` column records {{ platform.display_name }}'s identifier for the story. Record whatever stays stable when the title changes.
+{% endif %}
+
+Publication values: `{{ m.pub_tokens("`, `") }}`.
+
+## The COMMITMENT block
+
+Every production run ends its `{{ commitment_schema.file }}` with a machine-readable block, written before any other checklist content, one field per line, exactly as named:
+
+```
+{{ commitment_schema.marker }}
+{% for f in commitment_schema.fields %}
+{{ "%-14s"|format(f ~ ":") }}{% if commitment_schema.fields[f] == "slug" %}[the folder name under {{ profile.paths.output }}]{% elif commitment_schema.fields[f] == "type" %}[{{ m.type_tokens() }}]{% elif commitment_schema.fields[f] == "pub" %}[{{ m.pub_tokens() }}]{% elif commitment_schema.fields[f] == "lifecycle" %}[{{ commitment_schema.lifecycle.values() | join(" | ") }}]{% elif commitment_schema.fields[f] == "slot" %}[YYYY-MM-DD | {{ commitment_schema.unassigned }}]{% else %}[the article ID | {{ commitment_schema.no_id }}]{% endif %}
+
+{% endfor %}
+```
+
+- **Lifecycle** is `{{ commitment_schema.lifecycle.drafted }}` when the piece is written but not dated or published, `{{ commitment_schema.lifecycle.scheduled }}` when a slot is set, and `{{ commitment_schema.lifecycle.published }}` only after the promote step has recorded a real article ID.
+- **Target slot** is `{{ commitment_schema.unassigned }}` when no date is set. It is never omitted and never blank.
+- **Article ID** is `{{ commitment_schema.no_id }}` until the platform publishes the piece.
+
+A run folder with a draft counts as committed ground whether or not it has a block. A `{{ commitment_schema.lifecycle.drafted }}` or `{{ commitment_schema.lifecycle.scheduled }}` folder must have a row in the Scheduled table below; a `{{ commitment_schema.lifecycle.published }}` folder must have its ID in a published table; no slot may be claimed by two folders.
+{% if profile.features.corpus %}
+
+{% if host.capabilities.code_execution %}
+`python3 {{ tool }} committed` reports the committed set and fails on any of these defects.
+{% else %}
+On this host, check the committed set by hand: open each run folder under `{{ profile.paths.output }}` that holds a draft, read its `{{ commitment_schema.marker }}` block, and test the three rules above against this file.
+{% endif %}
+{% endif %}
+
+## {{ index_schema.scheduled_section }}
+
+Rows here have no article ID, because the ID does not exist until the platform publishes the piece. A row leaves this table only through the promote step, which records the article's **real** publish date, not the scheduled one.
+
+**`{{ index_schema.unassigned }}` is a valid Scheduled value.** It means the piece is committed but has no date yet: written, audited and awaiting a slot. It is not the same as uncommitted, and a row carrying it counts as occupied ground for every saturation, displacement and coverage check. Every production run writes a row here, so a finished piece can never be absent from this table because nobody chose a date for it.
+
+**Scheduled dates are not publish dates.** Pieces often go live on a different day than scheduled. Never copy the Scheduled value into a `{{ index_schema.date_column }}` column.
+
+| Scheduled | Title | Publication |
+|---|---|---|
+
+{% for name in index_schema.published_sections %}
+## {{ name }} (0)
+
+| {{ index_schema.date_column }} | Title | Publication | {{ index_schema.id_column }} |
+|---|---|---|---|
+
+{% endfor %}
+## Capture notes
+
+Anything worth knowing about how this index was captured or corrected, dated, newest last.

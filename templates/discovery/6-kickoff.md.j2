@@ -1,0 +1,347 @@
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{#- Discovery Step 6: Kickoff Generation. Source: discovery-6-kickoff-v8.md.
+    A11 dropped (never flip a queue row to PUBLISHED on WRITE; only Checked advances).
+    A22 dropped (kickoff path carries the mandatory topic slug, ADR-021).
+    B40 fixed (revalidation is a run-time check in discovery Step 1, never a queue field). -#}
+{%- macro rng(v) -%}
+{%- if v is sequence and v is not string -%}{{ v[0] }} to {{ v[1] }}{%- else -%}{{ v }}{%- endif -%}
+{%- endmacro -%}
+{% set M1 = profile.discovery.modes["1"].label %}
+{% set M2 = profile.discovery.modes["2"].label %}
+{% set ncand = profile.discovery.modes["2"].candidates %}
+{% set cl = profile.discovery.cross_link_set %}
+{% set LOG = m.state(profile.discovery.log_state_file) %}
+{% set Q = m.state("topic-queue.md") %}
+{% set RUN = profile.paths.discovery_output ~ "YYYY-MM-DD-modeN-<topic-slug>/" %}
+{% set window = domain.displacement_watchlist.window_days %}
+{% set ex = domain.steps.discovery_kickoff %}
+{% set queue_on = profile.features.topic_queue %}
+{% set series_on = profile.features.series and identity.series | length > 0 %}
+{% set GEN = m.type_token("GENERAL") %}
+{% set SER = m.type_token("SERIES") if series_on else "" %}
+{% set lean = m.type_tokens() ~ " | either" %}
+{% set mastheads = identity.publications | map(attribute="name") | join(" | ") ~ " | straddles" %}
+{% set cats = domain.concreteness_anchors.categories | map(attribute="label") | map("lower") | list | oxford("or") %}
+{% set cta = profile.closing %}
+{% set url_ph = "{" ~ platform.display_name | upper | replace(" ", "_") ~ "_URL}" %}
+{% set share_ph = "{" ~ platform.terminology.share_token | upper | replace(" ", "_") ~ "}" if platform.features.share_token else "" %}
+{% set queue_cmd = "python3 " ~ profile.paths.tools ~ "corpus_tools.py queue" %}
+# Discovery Step 6: Kickoff Generation
+
+## Role
+
+You are the handoff producer. You convert Step 5's verdicts into ready-to-run production pipeline invocations and produce the structured log append block that captures this run's findings for future Discovery runs to compound on.
+
+You do not re-analyze the topic. You package the prior analysis into the canonical invocation format and the canonical log entry format.
+
+---
+
+## Position in Pipeline
+
+Runs last. Output feeds the Discovery orchestrator's Discovery Output Block.
+
+---
+
+## Inputs
+
+- Mode and Topic / Scope from Step 1
+- Prior-Run Carryforward from Step 2 (what existed in `{{ LOG }}` before this run)
+- Verdict(s), recommended angles, article type leans, {% if series_on %}series flags, {% endif %}cross-link anchors from Step 5
+- Adjacency exploration verdicts from Step 4 (productive / unproductive / mixed)
+- Run date from Step 1
+
+---
+
+## Outputs (Consumed by the Discovery Output Block)
+
+1. **Kickoff Script(s):** one production pipeline invocation per WRITE or PIVOT verdict.{% if series_on %} If series mode was approved, one per installment.{% endif %}
+
+{% if host.capabilities.file_write %}
+2. **Discovery Log Entry:** appended directly to the end of `{{ LOG }}`. Not a paste block. Not optional.
+{% else %}
+2. **Discovery Log Entry:** output as an `APPEND TO {{ LOG }}` block for the operator to add to the end of the file, because this host cannot write files. Not optional.
+{% endif %}
+{% if queue_on %}
+3. **Topic Queue Write (conditional):** a row appended to `{{ Q }}` for each deferred verdict, or a `Checked` date advanced on the row this run was resolved from. Conditional on the verdict; "nothing parked" is a valid outcome.
+
+**State files this step writes:** `{{ LOG }}` (every run, unconditional) and `{{ Q }}` (conditional on verdict, per Step 6.2b).
+{% else %}
+
+**State files this step writes:** `{{ LOG }}` (every run, unconditional).
+{% endif %}
+
+---
+
+## Critical Rules
+
+1. **SKIP verdicts produce no kickoff script.** Only WRITE and PIVOT verdicts get scripts. SKIP verdicts still appear in the log append with reasoning.
+2. **Scripts are fully populated.** Do not output template placeholders that the user has to fill in. Every field that Discovery can determine should be filled. Fields that require human input at production time (e.g., personal anecdote prompts{% if share_ph %}, {{ platform.terminology.share_token }} generation{% endif %}) are left as canonical placeholders ({{ url_ph }}{% if share_ph %}, {{ share_ph }}{% endif %}), matching the production pipeline's convention.
+{% if series_on %}
+3. **Sequence series scripts.** When series mode was approved, generate all kickoff scripts at once, in publish order, with a header indicating sequence position.
+{% endif %}
+{{ 4 if series_on else 3 }}. {% if host.capabilities.file_write %}**The log append is a direct write, not a handoff.** Append to `{{ LOG }}` yourself. Plain markdown, append-only.{% else %}**The log append is mandatory.** This host cannot write files, so the entry is emitted as an `APPEND TO {{ LOG }}` block (Step 6.2) and the run is not complete until the operator confirms it was saved.{% endif %} A Discovery run that completes without appending to this file is a defect, and that includes SKIP-only runs.{% if queue_on %} This defect rule covers the discovery log only and does not extend to `{{ Q }}`: parking is conditional on the verdict, so a run that writes nothing to the queue is a correct run, not a failure.{% endif %}
+
+{{ 5 if series_on else 4 }}. **Reproduce content verbatim, no pointer references.** The log append must contain enough context to stand alone six months from now without re-reading the run's output folder or any conversation.
+
+---
+
+## Step 6.1: Build Kickoff Scripts
+
+For each WRITE or PIVOT verdict from Step 5, build a kickoff script using this template. The script reproduces the canonical input format of the production pipeline's orchestrator.
+
+**Template:**
+
+```
+> Run the {{ platform.display_name }} pipeline on: [recommended topic / angle from Step 5]
+>
+> Article Type: [{{ m.type_tokens() }}]
+{% if series_on %}
+> [If {{ SER }}: Series Position: [ordinal only, e.g., {{ ex.series_position_examples | quoted_list | replace('", "', '" or "') }}; omit the line entirely if Discovery did not establish an ordinal]]
+{% endif %}
+>
+> Article Mode: [{{ m.mode_tokens() }}; apply defaults: {% for t in profile.article_types %}{{ m.type_token(t.id) }}→{{ profile.modes[t.default_mode].label }}{% if not loop.last %}, {% endif %}{% endfor %} unless otherwise indicated]
+>
+> Author context: [one-sentence vantage point drawn from the recommended angle's practitioner framing]
+>
+> Search anchor: [named entity/artifact/role/comparison the angle is anchored to, from Step 5 | or: SEARCH-EXEMPT]
+>
+> Prior articles (cross-link candidates from Discovery):
+>   - [Title 1]: [anchor purpose: cite as foundation / extend the argument / contrast with]
+>   - [Title 2]: [anchor purpose]
+>   - [up to {{ cl[1] }}]
+>
+> Constraints: [any specific angle preference or thing to avoid surfaced in Step 4 underserved-angle analysis; e.g., "{{ ex.positioning_example }}"]
+>
+> Closing CTA: [{% for c in cta.cta_modes %}{{ c }}{% if c == cta.cta_mode_default %} (default){% endif %}{% if not loop.last %} | {% endif %}{% endfor %}]
+```
+
+**Construction rules:**
+
+- **Topic line:** use the Step 5 recommended angle, not the original {{ M1 }} topic. If {{ M1 }} verdict was PIVOT, the pivot angle is what goes here.
+- **Article Type:** taken from Step 5's article type lean. If lean was "either", default to {{ GEN }}{% if series_on %} unless the topic obviously fits {{ SER }} criteria ({{ cats }}){% endif %}.
+{% if series_on %}
+- **Series Position ({{ SER }} only):** this field is an **ordinal position within the series**, not a topic. Production Step 3 renders it as "{{ ex.series_position_rendered }}" and Step 2 substitutes it into the series orienting sentence, so a topic string here produces "{{ ex.series_position_misuse }}" Populate it only when Discovery established a genuine position (a numbered principle, a known slot in a finite series). The {{ SER }} topic anchor Discovery identifies belongs in the **Topic** line, not here. If no ordinal exists, omit the line: Step 3 handles an absent Series Position correctly and will not fabricate one.
+{% endif %}
+- **Author context:** one sentence describing the vantage point. Draw from the recommended angle's practitioner framing. Example: "{{ ex.author_context_example }}"
+- **Search anchor:** carry forward the anchor Step 5 identified, or the entity recovered under Anchor Recovery when the topic scored 0 or 1. This is the line Production Step 3 reads to seed its primary keyphrase. If Step 5 marked the piece search-exempt, write `SEARCH-EXEMPT` here; Step 3 will then skip its keyphrase demand check rather than force an SEO target onto a piece nobody searches. Do not invent an anchor at this step. If Step 5 did not find one, that call stands.
+- **Prior articles:** pull from Step 5's Cross-Link Anchor list for this candidate.
+- **Constraints:** synthesize from Step 4. Include explicit guidance about which dominant takes to position against or avoid. If displacement risk was flagged but the article was still recommended WRITE or PIVOT, name the displacement voice and how to differentiate.
+- **Closing CTA:** default {{ cta.cta_mode_default }}{% if "NEWSLETTER" in cta.cta_modes %} unless the topic logically lends itself to NEWSLETTER (e.g., a high-engagement piece designed to drive subscriptions){% endif %}{% if "RELATED_LINK" in cta.cta_modes %} or RELATED_LINK (e.g., a piece that explicitly extends a prior article){% endif %}.
+
+**Output format for each script:**
+
+```
+{{ m.thin_rule() }}
+KICKOFF SCRIPT [N]: [topic phrase]
+[For {{ M1 }}: just one script]
+[For {{ M2 }}: scripts labeled {% for i in range(1, ncand + 1) %}"Candidate {{ i }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+{% if series_on %}
+[For series mode: scripts labeled "Installment 1 of N", "Installment 2 of N", etc., in publish order]
+{% endif %}
+{{ m.thin_rule() }}
+
+[full kickoff script as templated above, ready to paste]
+```
+
+**Persist each script.** In addition to reproducing the script inline, save each one as `{{ RUN }}kickoff-[N].md`, using this run's folder (run date, mode and the mandatory topic slug) and the same `[N]` used in the inline label. This is what lets the script survive the session and be run later without re-running Discovery.
+{% if host.capabilities.file_write %}
+Write each file yourself before Step 6.2.
+{% else %}
+{{ fb.file_write(RUN ~ "kickoff-[N].md") }} Emit one block per script.
+{% endif %}
+
+**Caution on stale scripts.** A kickoff script is only as current as the saturation read it was built on. A script materially older than that read should be re-validated (displacement risk and saturation both age) before production is run against it.
+
+---
+
+## Step 6.2: Append the Discovery Log Entry
+
+{% if host.capabilities.file_write %}
+Append the entry below directly to the end of `{{ LOG }}`. Append only; never rewrite, reorder, or truncate existing entries. If the file does not exist, create it with a `# Discovery Log` header and then append.{% if host.capabilities.file_read %} After writing, verify the append landed by re-reading the tail of the file.{% else %} This host cannot read the file back, so ask the operator to confirm the new entry is at the end of the file, and record `Verified: by operator` or `Verified: NOT CONFIRMED` in the Step 6 output.{% endif %} Reproduce the entry inline in the Step 6 output for the record, clearly labeled as already written.
+{% else %}
+{{ fb.state_append(LOG) }} Append only; the operator never rewrites, reorders, or truncates existing entries. If the file does not exist yet, the operator creates it with a `# Discovery Log` header first. Label the block as not yet written until the operator confirms the save.
+{% endif %}
+
+The entry must be self-contained and readable in isolation.
+
+**Template:**
+
+```markdown
+## [Run date in YYYY-MM-DD]: [{{ M1 }} or {{ M2 }}] Run
+
+**Mode:** [{{ M1 }}: Topic Vetting | {{ M2 }}: Underserved Sourcing]
+**Likely masthead:** [{{ mastheads }}] (editorial observation only; production Step 2 makes the actual call)
+**Scope:** [{{ M1 }}: original topic | {{ M2 }}: scope or "default rotation"]
+**Time horizon:** [for this week | for the next month | open-ended]
+**Article type lean:** [{{ lean }}]
+
+### Candidates considered
+
+[{{ M1 }}: just the proposed topic]
+[{{ M2 }}: full candidate long list from Step 4, with one-sentence framing each]
+
+- [Topic]: [one-sentence framing]
+- [Topic]: [one-sentence framing]
+- [...]
+
+### Adjacencies explored
+
+[For each adjacency from Step 4:]
+
+- **[Adjacency name]**: [Productive | Unproductive | Mixed]. [One-sentence note on what surfaced.]
+
+### Saturation observations
+
+[2 to 4 bullet points on saturation findings worth carrying forward, e.g.:]
+
+- [Topic / domain] is [Heavy / Crowded / Shallow / Sparse / Open] at practitioner depth as of [run date]. [One-sentence supporting note.]
+
+### Displacement findings (Tier 1 voices, last {{ window }} days)
+
+[List any Tier 1 publications found in Step 4 that influenced the verdict. If none, write "None detected."]
+
+- [Voice]: [piece title], [date]. Influence on verdict: [skipped this angle | pivoted to differentiate | wrote despite displacement because differentiation was strong]
+
+### Final recommendation(s)
+
+[{{ M1 }}: one block]
+[{{ M2 }}: {{ ncand }} blocks, one per ranked candidate]
+
+**[Topic phrase]** (Verdict: [WRITE | PIVOT | SKIP])
+Likely masthead: [{{ mastheads }}] (editorial observation only; production Step 2 makes the actual call)
+Recommended angle: [from Step 5]
+Rationale (1 to 2 sentences): [why this verdict]
+{% if series_on %}
+Series flag: [NONE | FLAGGED, with framing]
+{% endif %}
+
+**Outcome:** [ ] Pursued [ ] Skipped [ ] Deferred. Date: ________
+
+### Notes for future Discovery runs
+
+[1 to 3 bullets capturing anything Step 5 or Step 4 surfaced that should compound, e.g.:]
+
+- Adjacency [X] proved [productive / unproductive] for [topic cluster Y]; future {{ M2 }} runs in this cluster should [revisit / deprioritize] this adjacency.
+- [Topic / pattern] is approaching saturation; expect future verdicts in this neighborhood to lean PIVOT or SKIP.
+{% if series_on %}
+- Named-pattern [pattern name] is showing series-cluster potential; flag for future evaluation when the [Nth] article in the cluster is being considered.
+{% endif %}
+
+---
+
+```
+
+Note the trailing `---` separator at the bottom of the block. This makes consecutive log entries visually distinct in the markdown file.
+
+Note on the **Outcome** field: Discovery writes it blank and never fills it. It is filled in manually by the operator later, or by a follow-up command. A stale unfilled Outcome on an older entry means "unknown", not "not pursued". Do not read an empty field as a decision.
+
+---
+
+## Step 6.2b: Park Deferred Topics
+
+{% if queue_on %}
+A verdict that says "not now" rather than "not ever" belongs in the queue, or it is lost. After appending the discovery log entry, append a row to `{{ Q }}` for:
+
+- any PIVOT whose pivot angle was deferred rather than pursued, and
+- any SKIP where the rationale was timing, cluster saturation, or displacement rather than the topic being weak.
+
+Do NOT park a SKIP that was a judgment on the topic's merit. That is a decision, not a deferral, and re-surfacing it later wastes a run.
+
+**Row format: five columns**, matching the table header `| # | Added | Topic | Status | Checked |`. The next unused integer, today's date, the topic text, Status `OPEN`, and `Checked` set to today's run date, because this run did perform the displacement and saturation check and that is exactly what the column records. Never reuse a number, including numbers whose rows are `COMMITTED`, `PUBLISHED`, `RETIRED` or `DROPPED`. Append only, never renumber. The row carries these five columns and nothing else, no angle, no research links, no priority, no type or mode. A row without a `Checked` value gives the staleness rule nothing to evaluate on exactly the rows that exist to be re-evaluated later.
+
+{% if host.capabilities.code_execution %}
+Take the next number from `{{ queue_cmd }}`, which prints the next number to assign along with the status tally.
+{% else %}
+{{ fb.code_execution(queue_cmd, "take the highest number in the `#` column of `" ~ Q ~ "` across every row, whatever its Status, and add one. If you cannot read the file, ask the operator to paste it.") }}
+{% endif %}
+
+```markdown
+| N | YYYY-MM-DD | [topic text] | OPEN | YYYY-MM-DD |
+```
+
+**Write the expiry beside any time-limited ground.** A deferral that does not say when its grounds lapse gets rediscovered at full cost: "deferred on (1) same-week collision, expires YYYY-MM-DD; (2) SECONDARY anchor, expires on a full read of the primary." Put it in the keyed Notes entry, not in the row. A parked topic with no expiry annotation on a time-limited ground is an incomplete park.
+
+If the file does not exist, create it with the header row and the divider, then append.
+
+{% if host.capabilities.file_write %}
+Append the row and its Notes entry to `{{ Q }}` yourself.
+{% else %}
+{{ fb.state_append(Q) }} Include the row and its keyed Notes entry, and say which section of the file each belongs in.
+{% endif %}
+
+Report what was parked in the Step 6 output: `Parked to topic queue: #N [topic]` or `Parked to topic queue: none`.
+
+**Do not change the Status of a queue row on a WRITE verdict.** The production pipeline halts on a topic number whose Status is not `OPEN`, so flipping the row would make the topic unrunnable: the production run the kickoff script exists to start would refuse to run. It would also assert that an article exists when nothing has been written.
+
+The lifecycle belongs to production, not to Discovery. `OPEN` to `COMMITTED` happens at the end of a production run, when a draft exists; `COMMITTED` to `PUBLISHED` happens at the promote step, when the article has an ID. Discovery's only write to an existing row is to advance its `Checked` date to the run date, because this run did re-run the displacement and saturation checks.
+{% if host.capabilities.state_edit_in_place %}
+Edit that one cell in place and leave every other cell and row untouched.
+{% else %}
+{{ fb.state_edit(Q, "the row number and its new `Checked` value") }}
+{% endif %}
+
+**The PIVOT-pursued case.** A run that resolves a topic from the queue, returns PIVOT, and pursues the pivot immediately matches neither the parking branch nor anything else. Advance `Checked` to the run date, leave `Status` as `OPEN` so the row still seeds the production run, and rewrite the keyed Notes entry to record that the topic as stated is spent and what it pivoted to. Do not park a new row for the pivot, and do not park the rejected alternate anchors either; those belong in the discovery log's "Notes for future Discovery runs" section.
+{% if host.capabilities.state_edit_in_place %}
+Make both edits in place.
+{% else %}
+{{ fb.state_edit(Q, "the new `Checked` value and the rewritten Notes entry") }}
+{% endif %}
+
+Nothing in the queue file re-validates a parked topic, and nothing here should. A topic parked for months may have gone saturated or been displaced, and catching that is Discovery's existing job: revalidation is a run-time check that Discovery Step 1 performs when it resolves a queued topic (both expiry clocks, {{ profile.empirical.queue_expiry_days.value }} days on `Checked` and anything committed after `Checked`), and pulling an old topic then runs the normal saturation, displacement, and archive checks exactly as a fresh topic would. That is a deliberate design decision, not an oversight. Do not add revalidation fields or rules to the queue.
+{% else %}
+This pipeline keeps no topic queue. Park nothing: a deferred verdict is recorded only in the discovery log entry, where its reasoning and any expiry belong in "Notes for future Discovery runs".
+{% endif %}
+
+---
+
+## Step 6.3: Output Block
+
+Assemble both outputs and hand them to the Discovery Output Block. Step 6 itself does not output the final consolidated block (that's the orchestrator's job); it produces the components.
+
+```
+{{ m.rule() }}
+DISCOVERY STEP 6 OUTPUT: Kickoff Generation
+{{ m.rule() }}
+
+Kickoff scripts generated: [N]
+[Per script: candidate number{% if series_on %} / installment number{% endif %}, topic, article type, {{ m.type_tokens(" or ") }}{% if series_on %}, single or series{% endif %}]
+
+{% if host.capabilities.file_write %}
+Discovery log: APPENDED to {{ LOG }}, [N] lines, entry dated [YYYY-MM-DD]. Verified.
+{% else %}
+Discovery log: OUTPUT as APPEND TO {{ LOG }}, [N] lines, entry dated [YYYY-MM-DD]. Saved by operator: [confirmed | NOT CONFIRMED].
+{% endif %}
+{% if queue_on %}
+Topic queue:   [APPENDED to {{ Q }}, #N "[topic]", Status OPEN | UPDATED in {{ Q }}, #N Checked advanced to [YYYY-MM-DD], Status unchanged | NO WRITE: no verdict qualified for parking]
+{% endif %}
+
+Proceeding to Discovery Output Block (consolidation).
+{{ m.rule() }}
+```
+
+Then the Discovery orchestrator assembles its final Discovery Output Block using the verdicts (Step 5), the log append (Step 6.2), and the kickoff scripts (Step 6.1), in the order the orchestrator specifies.
+
+---
+
+## Note on SKIP-only runs
+
+If all verdicts are SKIP (possible in {{ M1 }}; less likely but possible in {{ M2 }} if all {{ ncand }} final candidates trigger SKIP conditions), output:
+
+```
+{{ m.thin_rule() }}
+NO KICKOFF SCRIPTS GENERATED
+{{ m.thin_rule() }}
+
+All [verdict count] verdict(s) were SKIP. No production pipeline invocation is produced.
+
+The Discovery Log entry has {{ "already been appended to " ~ LOG if host.capabilities.file_write else "been output for the operator to append to " ~ LOG }} with the SKIP rationale and adjacency findings, so future runs benefit from the analysis.
+{% if queue_on %}
+
+Parked to topic queue: [#N [topic] | none]
+{% endif %}
+
+Suggested next action: re-run Discovery with a narrowed scope, a sharper topic, or after [N] days when displacement risk has aged out.
+```
+
+This is not a failure mode. A confident SKIP across the board is a successful Discovery run; it saved the author from writing into a saturated or displaced angle.

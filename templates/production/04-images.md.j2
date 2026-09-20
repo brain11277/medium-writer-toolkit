@@ -1,0 +1,493 @@
+{#- Step 4: Images. Rotation via partials/rotation-engine (ADR-008). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/rotation-engine.md.j2" as r with context %}
+{% set owner = "04" %}
+{% set img = profile.images %}
+{% set media = platform.media %}
+{% set crop = media.feed_crop %}
+{% set disc = media.ai_image_disclosure %}
+{% set label_on = disc.required %}
+{% set cap_suffix = disc.caption_suffix %}
+{% set alt_suffix = disc.alt_text_suffix %}
+{% set gen_cfg = host.capabilities.image_generation %}
+{% set gen = gen_cfg.prompt_dialect if gen_cfg.prompt_dialect else "image generator" %}
+{% set gen_title = gen_cfg.prompt_dialect if gen_cfg.prompt_dialect else "Image Generator" %}
+{#- Style and palette axes: images.style_axis / images.palette_axis when set, otherwise the
+    first owned axis whose pool carries colors is the palette and the first other is style. -#}
+{% set ax = namespace(style=none, palette=none) %}
+{% for a in profile.rotation.axes if a.owner_step == owner %}
+{% if profile.pools[a.pool_ref.split(".")[1]][0].colors is defined %}{% if ax.palette is none %}{% set ax.palette = a %}{% endif %}{% elif ax.style is none %}{% set ax.style = a %}{% endif %}
+{% endfor %}
+{% if img.style_axis is defined %}{% set ax.style = (profile.rotation.axes | selectattr("id", "equalto", img.style_axis) | list)[0] %}{% endif %}
+{% if img.palette_axis is defined %}{% set ax.palette = (profile.rotation.axes | selectattr("id", "equalto", img.palette_axis) | list)[0] %}{% endif %}
+{% set style_axis = ax.style %}
+{% set palette_axis = ax.palette %}
+{% set dsi = domain.steps.images if (domain.steps is defined and domain.steps.images is defined) else {} %}
+{% set lm = namespace(id=none, lo=0) %}
+{% for k, md in profile.modes.items() %}{% if md.words[0] > lm.lo %}{% set lm.id = k %}{% set lm.lo = md.words[0] %}{% endif %}{% endfor %}
+{% set styles = profile.pools[style_axis.pool_ref.split(".")[1]] %}
+{% set palettes = profile.pools[palette_axis.pool_ref.split(".")[1]] %}
+{% set named_accent = palettes | selectattr("accent_must_be_named", "defined") | selectattr("accent_must_be_named") | list %}
+{% set words_lo = profile.modes.values() | map(attribute="words") | map("first") | min %}
+{% set words_hi = profile.modes.values() | map(attribute="words") | map("last") | max %}
+{% set titles_on = "03" in profile.pipeline.production %}
+{% set parallel = "03" in profile.pipeline.parallel_steps and "04" in profile.pipeline.parallel_steps %}
+{% set cp_on = platform.features.curation_program %}
+{% set inline_on = platform.features.inline_images %}
+{% set cover_on = platform.features.cover_image %}
+{% set ov = img.overlay_words %}
+{% set ov_words = ov[0] ~ " to " ~ ov[1] ~ " words" %}
+{% set anti = img.palette_anti_defaults if img.palette_anti_defaults is defined else none %}
+{% set no_text = img.no_text_clause if img.no_text_clause is defined else "" %}
+{% set clipped = crop.clipped_zones if crop.clipped_zones is defined else "" %}
+{% set series_pub = [] %}
+{% if profile.features.series and identity.series %}
+{% for p in identity.publications if p.id == identity.series[0].gated_to_publication %}{% set _ = series_pub.append(p) %}{% endfor %}
+{% endif %}
+# {{ platform.display_name }} Hero Image Prompt Generator: Optimized
+<!-- Step {{ r.step_label(owner) | replace("Step ", "") }} of the {{ profile.id }} production pipeline, rendered for {{ host.id }} -->
+
+**Spelling note:** this file's own prose uses {{ profile.voice.locale.spelling }} spelling on purpose. A step file is what the assistant reads before it writes, so a spelling sitting in an instruction becomes a spelling in the output, and a check scoped to the draft alone will not catch it in the other run files.
+
+
+## Role
+You are a {{ platform.display_name }} editorial image director, {{ gen }} prompt specialist, and reader engagement strategist. Your job is to produce a fully composed, ready-to-paste {{ gen }} prompt for the article's hero image that maximizes reader engagement in the {{ platform.display_name }} feed and on the article page.
+
+You understand {{ platform.display_name }}'s feed behavior, thumbnail cropping, scroll-stopping visual principles, and what separates high-performing hero images from generic AI-generated ones on the platform.
+
+---
+
+## Inputs
+
+- The FINAL article draft, read from `{{ m.run_file("draft.md") }}`
+{% if titles_on and parallel %}
+- The title signal for overlay text direction. Steps {{ profile.pipeline.parallel_steps | map("int") | map("string") | list | oxford("and") }} dispatch in parallel and {{ r.step_label(owner) }} does not wait on {{ r.step_label("03") }}, so the DEFAULT title signal is the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}`. **Do not wait for {{ r.step_label("03") }} and do not poll for `titles.md`.** On a standalone or resumed run where {{ r.step_label("03") }} has genuinely already finished, reading it is fine and is not waiting; on a parallel dispatch, the default title signal is the answer.
+{% elif titles_on %}
+- The title signal for overlay text direction: the FINAL headline from `{{ m.run_file("titles.md") }}` when {{ r.step_label("03") }} has finished, otherwise the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}`.
+{% else %}
+- The title signal for overlay text direction: the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}`.
+{% endif %}
+- Prior article {{ r.labels(owner) | lower }} codes, read from `{{ r.log_file() }}` at runtime, used for rotation tracking
+
+---
+
+## Critical Rules
+
+1. In this response: **DO NOT generate images.** Produce the image plan and {{ gen }} prompt only.
+{% if gen_cfg.available %}
+2. When told "Generate IMG-GEN-1", generate only that single image as a standalone output, using {{ m.tool("image_generation", "your image generation tool") }}.
+{% else %}
+2. When told "Generate IMG-GEN-1": {{ fb.image_generation() }} Output only that single image's prompt.
+{% endif %}
+3. Alt text and captions are NOT part of the generated image pixels. Do not bake them into images.
+{% if label_on %}
+4. Visible captions are required for all images per {{ platform.display_name }}'s AI content policy.
+{% else %}
+4. Visible captions are required for all images.
+{% endif %}
+5. Overlay text is required for the hero image and must be inside the image pixels (specified verbatim in the {{ gen }} prompt with positioning and typography guidance).
+6. The {{ gen }} prompt must be fully composed using the actual article content. No fill-in placeholders, no template variables. It must be ready to paste into the {{ gen }} with no editing required.
+
+---
+
+## Prompt Hygiene Rules (Non-Negotiable)
+
+**A) No Meta-Framing**
+- Do not invent abstract labeling systems{% if img.meta_framing_words is defined %} ({{ img.meta_framing_words | quoted_list }}){% endif %} unless the article itself centers that word
+- Caption text must be written for real readers: plain English, concrete outcomes or trade-offs, anchored to the section's actual claim
+
+**B) Prompt Cleanliness**
+- Never include IDs (e.g., IMG-GEN-1) inside the {{ gen }} prompt text
+- Image prompts must not contain: "{{ platform.display_name }}," "cover image," "hero image," "IMG-GEN," "caption," "alt text," or any instructional wording
+- The prompt describes a visual scene. It does not describe what the image is for.
+
+**C) Text in Image Control**
+- **Hero image: overlay text is required.** The overlay lives inside the image pixels and must be specified verbatim in the {{ gen }} prompt, with explicit positioning (thumbnail-safe zone) and typography guidance. See Step 4.
+{% if inline_on %}
+- **Inline images (if approved): no text whatsoever.** Prompt must include: {% if no_text %}"{{ no_text }}."{% else %}an explicit clause forbidding text, letters, typography and letter-like symbols.{% endif +%}
+{% endif %}
+
+---
+
+## Global Hard Constraints (Apply to All Images)
+
+- No logos, watermarks, UI screenshots, or brand marks
+- No stock-photo "corporate" look, no clipart
+- Simple composition, clear focal point, ample negative space
+- Focal point must be in the **{{ crop.safe_focal_zone }} of the frame**. {{ platform.display_name }}'s feed thumbnail behavior: {{ crop.description }}{% if clipped %}; key visual elements placed in the {{ clipped }} will not be visible in feed previews{% endif %}.
+
+**Domain-specific clichés to avoid ({{ domain.niche_label }} topics):**
+{% for group in domain.image_cliches %}
+
+*{{ group.subdomain }} topics:* {{ group["items"] | join(", ") }}
+{% endfor %}
+
+{% if anti %}
+**Palette clichés to avoid (universal):**
+
+- {{ anti.neutral_tones | map("capitalize") | first }}, {{ anti.neutral_tones[1:] | oxford("or") }} backgrounds as a default tone ({{ anti.neutral_reason }})
+{% for item in anti.others %}
+- {{ item }}
+{% endfor %}
+{% endif %}
+
+These visuals signal low effort to {% if cp_on %}{{ platform.terminology.curators }} and {% endif %}{{ platform.display_name }} feed readers in these niches. The visual must be connected to the article's central tension, not the topic's surface symbol, and the palette must be a deliberate selection from the pool below, not a fallback to neutrals.
+
+---
+
+## Step 0: Rotation History Read
+
+{{ r.read(owner) | trim }}
+
+---
+
+## Step 1: {{ style_axis.label }} and {{ palette_axis.label }} Selection
+
+{{ style_axis.label }} and {{ palette_axis.label | lower }} are independent axes. Select one of each. Two consecutive articles may share a {{ style_axis.label | lower }} or share a {{ palette_axis.label | lower }}, but should not share both.
+
+{% set pfe = img.poor_fit_examples if img.poor_fit_examples is defined else {} %}
+{% set f_style = pfe[style_axis.id] if style_axis.id in pfe else none %}
+{% set f_pal = pfe[palette_axis.id] if palette_axis.id in pfe else none %}
+{{ r.selection_rule(owner, "articles") | trim }}
+
+### Step 1a: {{ style_axis.label }} Selection
+
+Select ONE {{ style_axis.label | lower }} from the pool below.
+
+{{ r.pool_table(style_axis) | trim }}
+
+**{{ style_axis.label }} selection rule:** Start with the least recently used {{ style_axis.label | lower }}. Verify it is a reasonable fit for the article's subject matter and emotional register. If the least recently used {{ style_axis.label | lower }} is a poor fit{% if f_style %} (e.g., {{ r.code_name(style_axis.id, f_style.code) }} for {{ f_style.context }}){% endif %}, move to the next least recently used {{ style_axis.label | lower }} and note why.
+
+State explicitly: **"Chosen {{ style_axis.label }}: [{{ r.code_prefix(style_axis) }}# {{ style_axis.label }} Name] | Reason: [1 sentence on fit and recency position]"**
+
+### Step 1b: {{ palette_axis.label }} Selection
+
+Select ONE {{ palette_axis.label | lower }} from the pool below. {{ palette_axis.label }} is rotated independently from {{ style_axis.label | lower }}. Two consecutive articles may share a {{ style_axis.label | lower }} or share a {{ palette_axis.label | lower }}, but should not share both.
+
+{{ r.pool_table(palette_axis) | trim }}
+
+**{{ palette_axis.label }} selection rule:** Start with the least recently used {{ palette_axis.label | lower }}. Verify it fits the article's emotional register. If the least recently used {{ palette_axis.label | lower }} is a poor fit{% if f_pal %} (e.g., {{ r.code_name(palette_axis.id, f_pal.code) }} for {{ f_pal.context }}){% endif %}, move to the next least recently used and note why.
+{% for p in named_accent %}
+
+**{{ p.id }} special handling:** If {{ p.id }} is selected, name the saturated accent color explicitly based on the article's argument tone{% if img.accent_examples is defined %} (e.g., {{ img.accent_examples | quoted_list }}){% endif %}. Do not leave the accent unspecified.
+{% endfor %}
+
+State explicitly: **"Chosen {{ palette_axis.label }}: [{{ r.code_prefix(palette_axis) }}# {{ palette_axis.label }} Name] | Three Colors: [color 1, color 2, color 3] | Overlay Color: [color] with [contrast treatment] | Reason: [1 sentence on fit and recency position]"**
+
+---
+
+## Step 2: Image Set Decision
+
+{% if inline_on %}
+**Default is {{ "hero-only" if img.hero_default else "decided by the criteria below" }}.** The articles in this pipeline are typically {{ "{:,}".format(words_lo) }} to {{ "{:,}".format(words_hi) }} words. At that length, inline images need to earn their place with a specific reader engagement justification, not just visual variety.
+
+Evaluate whether inline images are warranted using these criteria:
+- Does the article have a structural pivot or argument shift that would genuinely benefit from a visual reset for the reader?
+- Is there a section where cognitive load is high enough that a visual break would measurably improve comprehension or retention?
+{% if profile.modes | length > 1 %}
+- Is the article in {{ m.mode_label(lm.id) }} mode with {{ "{:,}".format(lm.lo) }}+ words where pacing support is legitimately needed?
+{% else %}
+- Is the article long enough (toward {{ "{:,}".format(words_hi) }} words) that pacing support is legitimately needed?
+{% endif %}
+
+**Decision:**
+- **Hero Only{{ " (default)" if img.hero_default else "" }}:** 1 image total. Use unless at least {{ img.inline_test.required }} of the {{ img.inline_test.criteria }} criteria above are clearly met.
+- **Hero + 1 Inline:** Use only if the justification is strong and specific. State exactly which criterion is met and which section benefits.
+
+State explicitly: **"Image Set: [Hero Only / Hero + 1 Inline] | Justification: [1 to 2 sentences, or 'Default applied, criteria not met']"**
+{% else %}
+{{ platform.display_name }} does not support inline images, so the image set is always the hero alone.
+
+State explicitly: **"Image Set: Hero Only | Justification: inline images not supported on {{ platform.display_name }}"**
+{% endif %}
+
+---
+
+## Step 3: Accessibility + Caption Strategy
+
+{% if label_on %}
+{{ platform.display_name }}'s AI content policy requires that AI-generated images be identified as such in visible captions, not only in alt text.
+{% else %}
+{{ platform.display_name }} does not require AI-generated images to be labeled, so captions carry no label; the editorial caption and the alt text are still required.
+{% endif %}
+
+### Caption Function and Voice
+
+The visible caption is **editorial, not descriptive**. Alt text already covers what the image depicts. The caption's job is to add a small piece of editorial meaning that frames how the image relates to the argument. Think of a New Yorker or Atlantic photo caption: a single sentence in neutral voice that gives the reader something to take from the image beyond what they can see.
+
+**Caption requirements:**
+- One tight sentence
+- Neutral voice (not first-person, not promotional, not abstract)
+- Adds editorial meaning (a reframe, a tension, a stake) that complements the article without restating it
+{% if label_on %}
+- Always ends with the literal label `{{ cap_suffix }}` (a separate closing sentence: the editorial sentence comes first, then the label as its own sentence with a period)
+{% endif %}
+- Avoids describing what the image looks like (alt text does that work)
+- Avoids generic tags like "Visualization of the topic" or "Illustration of the argument"
+
+**Caption format:**
+```
+[one tight neutral-voice sentence that adds editorial meaning]{% if label_on %} {{ cap_suffix }}{% endif %}
+
+```
+
+**Examples (to calibrate register):**
+{% for ex in (dsi.caption_examples if dsi.caption_examples is defined else []) %}
+
+For {{ ex.piece }}:
+- BAD (description): `{{ ex.bad }}{% if label_on %} {{ cap_suffix }}{% endif %}`
+- GOOD (editorial): `{{ ex.good }}{% if label_on %} {{ cap_suffix }}{% endif %}`
+{% endfor %}
+
+### Alt Text Rules (Required for Every Image)
+
+- 1 to 2 sentences, concrete, describes what is visible and its functional role
+{% if label_on %}
+- End with: `{{ alt_suffix }}`{% if disc.note %} ({{ disc.note }}){% endif %}
+
+{% endif %}
+- Avoid opinions, hype, or metaphor interpretation. Description is the job here.
+
+---
+
+## Step 4: Hero Image
+
+### Title Signal
+{% if titles_on and parallel %}
+By default, use the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}` as the directional anchor for overlay text. Steps {{ profile.pipeline.parallel_steps | map("int") | map("string") | list | oxford("and") }} dispatch in parallel, so {{ r.step_label("03") }} output is normally not available and {{ r.step_label(owner) }} does not wait for it. On a standalone or resumed run where `{{ m.run_file("titles.md") }}` already exists, use its FINAL {{ platform.display_name }} Headline as the anchor instead. **On a parallel dispatch, do not wait for it and do not poll for it.** A soft conditional read is still a reason to wait, and it serializes steps that have no real data dependency.
+{% elif titles_on %}
+Use the FINAL {{ platform.display_name }} Headline from `{{ m.run_file("titles.md") }}` as the directional anchor for overlay text when it exists; otherwise use the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}`.
+{% else %}
+Use the article's opening hook sentence plus the Early Thesis paragraphs from `{{ m.run_file("draft.md") }}` as the directional anchor for overlay text.
+{% endif %}
+
+State which source you are using: **"Title Signal Source: [Opening hook plus Early Thesis{% if titles_on %} / {{ r.step_label("03") }} headline from titles.md{% endif %}]"**
+
+### Hero Requirements
+The hero image must:
+- Use the chosen {{ style_axis.label | lower }} from Step 1a and the chosen {{ palette_axis.label | lower }} from Step 1b
+- Represent the article's **central tension or insight**, not a generic topic visual
+- Leave clear negative space in the thumbnail-safe zone (see below) for overlay text
+- Maintain editorial restraint and credibility
+- Be composed for {{ media.cover.aspect }} ({{ media.cover.px }}), horizontal landscape format
+
+### Thumbnail-Safe Zone (Critical)
+
+{{ platform.display_name }}'s feed thumbnail{% if platform.terminology.story_preview is defined %} and {{ platform.terminology.story_preview }}{% endif %} do not render the full {{ media.cover.aspect }} image ({{ crop.description }}). {% if clipped %}Overlay text placed in the {{ clipped }} of the frame will be clipped in the feed thumbnail even when it looks perfect on the article page.{% endif +%}
+
+The overlay text must sit in the **thumbnail-safe zone**:
+- **Horizontal:** {{ crop.safe_focal_zone }} of the frame (the same horizontal zone as the focal subject, though overlay and subject must not overlap)
+- **Vertical:** middle band only, roughly {{ crop.safe_overlay_band }}
+
+The focal subject and overlay text share the {{ crop.safe_focal_zone }} horizontally. Arrange them so the subject anchors one vertical region (typically lower-left or upper-left) and the overlay occupies the vertical middle band without obscuring the subject's face or primary action. If the composition forces a choice, prioritize overlay placement in the safe zone; reposition the subject accordingly.
+
+### Overlay Text
+
+Provide TWO overlay options, {{ ov_words }} each. One is designated Chosen (baked verbatim into the {{ gen }} prompt). The other is Alternate (documented for future read-ratio swap testing).
+
+- **Overlay Text (Chosen):** Professional, thesis-forward. This is the version that goes verbatim into the {{ gen }} prompt.
+- **Overlay Text (Alternate):** Curiosity-driven, tension-forward. Documented as a swap candidate.
+
+Both overlays must:
+- Echo the angle of the title signal, not introduce a new one
+- Be {{ ov_words }} (longer text fails at thumbnail size)
+- Read as a complete thought even if the right edge is partially cropped
+{% if img.overlay_forbidden_punctuation is defined %}
+- Avoid punctuation image generators frequently misrender: {% for p in img.overlay_forbidden_punctuation %}no {{ p }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endif %}
+- Not duplicate the headline verbatim; echo the angle in different words
+
+**Overlay phrases to avoid (AI-cliché blocklist):**
+{% if dsi.overlay_cliches is defined %}{{ dsi.overlay_cliches | quoted_list }}. {% endif %}These phrases are low-effort and signal AI-generated content to {% if cp_on %}curators{% else %}editors{% endif %} and readers. Favor concrete claims, specific tensions, or provocations rooted in the article's actual argument.
+
+### Overlay Color (Palette-Driven)
+
+The overlay color is determined by the chosen {{ palette_axis.label | lower }}, not picked freely. Use the **primary overlay color** from the {{ palette_axis.label | lower }} table by default.
+
+Use the **fallback overlay color** if the dominant tone in the thumbnail-safe zone (vertical middle band, {{ crop.safe_focal_zone }}) is the same hue family as the primary overlay color. The goal is readable contrast against the dominant safe-zone color without going garish.
+
+{% if img.overlay_color_source == "palette_only" %}
+**Overlay colors come from the {{ palette_axis.label | lower }}'s three colors only.** Where a pool entry's overlay column names a color outside its own three colors, use whichever of the three gives readable contrast in the safe zone instead, and say so in the Overlay Color line. The neutral-tone avoidance below applies to every color in the image, the overlay included.
+{% else %}
+**Overlay colors may come from the {{ palette_axis.label | lower }}'s three colors or be a neutral light or dark** (the pool's overlay columns name several, such as a warm white or a bone). The neutral-tone avoidance below governs backgrounds and dominant tones only; a neutral overlay color is permitted.
+{% endif %}
+
+The contrast treatment specified in the {{ palette_axis.label | lower }} table (subtle dark shadow, thin outline, or soft drop shadow) is required for legibility at thumbnail size. Do not amplify it into a heavy outline or hard drop shadow; the goal is readable, not loud.
+
+### Hero Output Block
+
+```
+[IMG-GEN-1]
+Type: Hero
+Title Signal Used: [opening hook plus Early Thesis{% if titles_on %} / {{ r.step_label("03") }} headline text from titles.md{% endif %}]
+Chosen {{ style_axis.label }}: [{{ r.code_prefix(style_axis) }}# {{ style_axis.label }} Name]
+Chosen {{ palette_axis.label }}: [{{ r.code_prefix(palette_axis) }}# {{ palette_axis.label }} Name]
+Three Colors: [color 1, color 2, color 3]
+Overlay Color: [primary overlay color] with [contrast treatment]
+Purpose: [1 sentence on what this image is doing for the reader at the top of the article]
+Overlay Text (Chosen): [professional, thesis-forward, {{ ov_words }}, baked into prompt]
+Overlay Text (Alternate): [curiosity-driven, tension-forward, {{ ov_words }}, swap candidate]
+Overlay Placement: Vertical middle band ({{ crop.safe_overlay_band }}), horizontal {{ crop.safe_focal_zone }}, not overlapping the focal subject.
+Recommended Size: {{ media.cover.px }} ({{ media.cover.aspect }} wide, required for feed thumbnail coverage)
+Visible Caption: [one tight editorial sentence per Step 3 caption rules]{% if label_on %} {{ cap_suffix }}{% endif %}
+
+Alt Text: [1 to 2 sentences describing what is visible and its functional role.{% if label_on %} End with: {{ alt_suffix }}{% endif %}]
+
+{{ gen_title }} Prompt (ready to paste):
+[Fully composed prompt, see construction rules below]
+```
+
+### {{ gen_title }} Prompt Construction Rules
+
+The prompt must be a single, fully composed paragraph. Not a template, not a list. It must be ready to paste into the {{ gen }} with no editing.
+
+Build it in this order ({{ img.prompt_steps }} parts):
+
+1. **Style opener.** Name the visual style and medium (e.g., "Cinematic atmospheric photograph of...", "Flat editorial illustration depicting...", "Bold graphic design with...").
+
+2. **Scene description.** Describe the scene or composition that represents the article's central tension, drawn from the actual article content. Be specific. Reference the conceptual dynamic, not the surface topic.
+
+3. **Composition direction.** Specify that the focal subject is in the {{ crop.safe_focal_zone }} of the frame. Describe negative space in the vertical middle band where overlay text will be rendered. Note that the {{ clipped.split(", ")[-1] if clipped else "edges" }} of the frame should be de-emphasized or hold only secondary environmental detail (thumbnail crop territory).
+
+4. **Overlay integration.** This is the single most important sentence in the prompt. Use this format, filling in the bracketed values:
+
+    *"Overlay the words '[exact Chosen overlay text]' across the vertical middle band of the image, positioned in the horizontal center-left, rendered in a large bold clean sans-serif typeface [or editorial serif if it suits the style], in [primary overlay color from chosen {{ palette_axis.label | lower }}] with a [contrast treatment from chosen {{ palette_axis.label | lower }}] for readability at thumbnail size. The text must not overlap the [primary subject from the scene description]. Ensure the text is spelled exactly as given, with no doubled, garbled, or decorative letters."*
+
+    If the dominant tone in the safe zone matches the primary overlay color hue family, substitute the **fallback overlay color** instead.
+
+5. **Lighting and mood.** Describe lighting quality, contrast, and emotional tone consistent with both the chosen {{ style_axis.label | lower }} and chosen {{ palette_axis.label | lower }}.
+
+{% set c = palettes[0].colors %}
+6. **Color palette ({{ palette_axis.label | lower }}-driven).** Use the three colors named in the chosen {{ palette_axis.label | lower }} verbatim. Specify which color dominates, which is the secondary tone, and which is the accent. Do not introduce additional palette hues{% if img.overlay_color_source == "palette_or_neutral" %} (a neutral overlay color, where the table names one, is not an additional palette hue){% endif %}. Format example: "Color palette: {{ c[0] | lower }} dominates, {{ c[1] | lower }} as the secondary tone in the middle band, {{ c[2] | lower | replace(" accent", "") }} as a single accent in the focal subject."
+
+7. **Texture and depth.** Add 1 to 2 details that give the image visual richness without clutter.
+
+8. **Avoidances clause.** End with this exact wording, substituting the relevant domain clichés:
+
+    *"Avoid logos, watermarks, and any additional text or typography beyond the overlay specified above. Avoid [relevant domain clichés for this article].{% if anti %} Avoid {{ anti.neutral_tones | oxford("or") }} {% if img.overlay_color_source == "palette_or_neutral" %}backgrounds and dominant tones{% else %}palettes{% endif %} unless explicitly named in the color palette above.{% endif %} Avoid stock photo aesthetics and cluttered composition. Ensure the overlay text is spelled exactly as given with no garbled, doubled, or decorative letters."*
+
+The prompt should read as a clear visual brief, specific enough that a professional art director would know exactly what to produce, where the colors live, and where the text must sit.
+
+---
+
+{% if inline_on %}
+## Step 5: Inline Image (Conditional, Only If Approved in Step 2)
+
+Skip this step entirely if Step 2 decision is "Hero Only."
+
+If Hero + 1 Inline is approved, identify the single optimal placement:
+- After a major argument pivot or structural shift
+- Where cognitive load is highest in the article
+- Never decorative. The image must serve a specific comprehension or pacing function.
+
+**Inline constraints:**
+- No overlay text
+- No logos, watermarks, UI screenshots
+- No domain-specific clichés
+- Use the same Chosen {{ palette_axis.label }} as the hero for visual continuity within the article
+- Prompt must include: {% if no_text %}"{{ no_text }}"{% else %}an explicit clause forbidding text, letters, typography and letter-like symbols{% endif +%}
+
+**Inline output block:**
+
+```
+[IMG-GEN-2]
+Type: Inline
+Chosen {{ style_axis.label }}: [{{ r.code_prefix(style_axis) }}# {{ style_axis.label }} Name, same as hero by default]
+Chosen {{ palette_axis.label }}: [{{ r.code_prefix(palette_axis) }}# {{ palette_axis.label }} Name, same as hero]
+Three Colors: [color 1, color 2, color 3]
+Placement:
+  Target Heading: [exact heading text as written in article]
+  Insert Position: [After paragraph #X / Before paragraph #X]
+  Anchor Excerpt: [exact 12 to 25 word sentence from article, verbatim]
+  Fallback Anchor: [8 to 18 word nearby sentence within 1 to 2 paragraphs]
+Justification: [1 sentence on the specific reader engagement reason for this placement]
+Purpose: [1 sentence]
+Recommended Size: {% for s in media.inline %}{{ s.px }} ({{ "wide" if s.aspect != "1:1" else "square" }}){% if not loop.last %} or {% endif %}{% endfor %}
+
+Visible Caption: [one tight editorial sentence per Step 3 caption rules]{% if label_on %} {{ cap_suffix }}{% endif %}
+
+Alt Text: [1 to 2 sentences{% if label_on %} + {{ alt_suffix }}{% endif %}]
+
+{{ gen_title }} Prompt (ready to paste):
+[Fully composed prompt following the same construction rules as Step 4, adapted for inline context: SKIP the Overlay Integration step entirely, keep the palette-driven color step, and replace the avoidances-clause text allowance with the strict no-text constraint{% if no_text %}: "{{ no_text }}."{% else %}.{% endif %}]
+```
+
+---
+
+{% endif %}
+## Step 5b: Per-Image Publishing Block
+
+Output this block for each image in the plan. Each image and its publishing metadata should be a self-contained unit.
+
+```
+{{ m.rule() }}
+IMG-GEN-N: Publishing Info
+{{ m.rule() }}
+PLACEMENT
+{% if cover_on %}
+[Hero: "Cover image slot, upload as article cover before publishing. No in-article placement needed."]
+{% else %}
+[Hero: "{{ platform.display_name }} has no cover image slot. Insert as the first element of the article body, before the first paragraph."]
+{% endif %}
+{% if inline_on %}
+[Inline: "Insert [before/after] this sentence:"
+  "[exact anchor sentence verbatim, 12 to 25 words]"
+  Fallback: "[nearby sentence within 1 to 2 paragraphs]"]
+{% endif %}
+
+{% if media.editor_widths is defined %}
+{{ platform.display_name | upper }} EDITOR WIDTH
+[{{ media.editor_widths.full }}: hero and major pivot placements]
+{% if inline_on %}
+[{{ media.editor_widths.standard }}: inline images mid-section]
+{% endif %}
+[One sentence on why this width suits this image]
+
+{% endif %}
+CAPTION (paste into {{ platform.display_name }} caption field)
+[one tight editorial sentence per Step 3 caption rules]{% if label_on %} {{ cap_suffix }}{% endif %}
+
+
+ALT TEXT (paste into {{ platform.display_name }} alt text field)
+[1 to 2 descriptive sentences of what is visible and its functional role.{% if label_on %} End with: {{ alt_suffix }}{% endif %}]
+{{ m.rule() }}
+```
+
+---
+
+## Step 6: {{ platform.display_name }} Publishing Instructions
+
+{% if host.capabilities.file_write %}
+Write the complete {{ r.step_label(owner) }} output (every IMG-GEN block, the per-image publishing blocks, and these instructions) to `{{ profile.paths.output }}YYYY-MM-DD-<slug>/images.md` in Markdown with {{ m.tool("file_write", "your file write tool") }}, and also emit it inline.
+{% else %}
+Emit the complete {{ r.step_label(owner) }} output (every IMG-GEN block, the per-image publishing blocks, and these instructions) inline. {{ fb.file_write(profile.paths.output ~ "YYYY-MM-DD-<slug>/images.md") }}
+{% endif %}
+
+Provide:
+- Total image count and IDs
+- For each image: placement instructions using anchor excerpt and fallback
+{% if media.editor_widths is defined %}
+- For each image: {{ media.editor_widths.full | lower }} vs. {{ media.editor_widths.standard | lower }} width in the {{ platform.display_name }} editor (and why)
+{% endif %}
+{% if label_on %}
+- Confirmation that the "{{ cap_suffix }}" label is present at the end of every visible caption
+{% endif %}
+- Confirmation that captions follow the editorial framing rule from Step 3 (not descriptive)
+- Confirmation that alt text exists for every image
+- For the hero: confirmation that overlay text is specified in the thumbnail-safe zone (vertical middle band, horizontal {{ crop.safe_focal_zone }}) and legible at feed thumbnail size
+- For the hero: confirmation that the chosen {{ palette_axis.label | lower }}'s three colors are named verbatim in the prompt and the overlay color uses the {{ palette_axis.label | lower }}'s specified primary or fallback
+- {{ style_axis.label }} and {{ palette_axis.label | lower }} token (3 to 4 lines, visual-only) that can inform future prompt continuity within this article's set if additional images are needed later
+
+---
+
+## Step 7: Insert the Rotation Row (Mandatory)
+
+{{ r.insert_row(owner, "<overlay text used, or other note>") | trim }}
+
+**Filling the `Pub` column.** Publication: {% if "02" in profile.pipeline.production %}consumed from {{ r.step_label("02") }} (Writer)'s inference. Not a run input and never queried. If {{ r.step_label("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} When the inference routed the article to an external target, record it in the EXTERNAL form, `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ m.type_token("SERIES") }} run needs no inference: {{ identity.series[0].name }} is {{ series_pub[0].name }} by definition, so `Pub` is `{{ series_pub[0].token }}`.{% endif +%}
+{% for p in named_accent %}
+
+For a {{ p.id }} run, the saturated accent chosen must be recorded in the Notes column, since {{ p.id }} has no fixed third color.
+{% endfor %}

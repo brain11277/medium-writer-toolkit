@@ -1,0 +1,29 @@
+id: bluesky
+kind: social
+display_name: Bluesky
+description: Short-post social network.
+
+features:
+  hashtags: true
+  threads: true
+  long_form: false
+
+post:
+  max_chars: 300
+  thread: {max_posts: 2, each_max_chars: 300, when: "only if the post exceeds the limit"}
+  hashtags: {min: 0, max: 3}
+  style: "tight and topical"
+
+citations:
+  - claim: "300 character post limit"
+    keys: [post.max_chars]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "0 to 3 hashtags fit platform norms"
+    keys: [post.hashtags]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification

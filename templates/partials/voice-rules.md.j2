@@ -1,0 +1,85 @@
+{#- Voice rules shared by the writer, the quality gate, distribution and audit (ADR-014).
+    Import with context:  {% import "partials/voice-rules.md.j2" as v with context %}
+    Every number and phrase comes from profile.voice. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+
+{%- macro em_dash_rule(scope="body prose, not in subheads, not in pull quotes") -%}
+**No em dashes. None.** Not in {{ scope }}. Use commas, colons, parentheses, or a sentence break. {{ m.em_dash_exception() }} Do not substitute an {{ profile.voice.punctuation.em_dash_substitutes_forbidden | oxford("or") }} to pass a check.
+{%- endmacro %}
+
+{%- macro settled_note() -%}
+{%- if profile.voice.settled_rules %}
+**Settled rules.** {{ profile.voice.settled_note }}
+{%- endif %}
+{%- endmacro %}
+
+{%- macro paragraph_rule() -%}
+{%- set p = profile.voice.paragraphs -%}
+{%- if p.mode == "rhythm" -%}
+{%- set labels = [] -%}{%- for k in p.rhythm.applies_to %}{% set _ = labels.append(profile.modes[k].label) %}{% endfor -%}
+**Rhythm, not a cap.** Paragraphs vary in length. There is **no maximum**. Every {{ labels | oxford("and") }} story carries at least {{ p.rhythm.long_min }} paragraphs longer than {{ p.rhythm.long_over_sentences }} sentences and at least {{ p.rhythm.one_sentence_min }} of one sentence. **A story in which more than {{ p.rhythm.short_max_share | pct }} of paragraphs are {{ p.rhythm.short_at_most_sentences }} sentences or fewer is a defect.**
+{%- else -%}
+**Paragraph cap.** No paragraph runs longer than {{ p.cap_sentences }} sentences. One-sentence paragraphs are permitted for emphasis.
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro antithesis_rule() -%}
+**Antithesis is rationed.** The construction {{ profile.voice.antithesis_forms | oxford("and") }} appears **at most {{ "once" if profile.voice.antithesis_max_per_1000 == 1 else profile.voice.antithesis_max_per_1000 ~ " times" }} per thousand words**. Count it with a method that catches instances joined by a colon or a dash; a sentence-boundary regex undercounts it.
+{%- endmacro %}
+
+{%- macro questions_rule() -%}
+{%- set q = profile.voice.reader_questions_min -%}
+**Argue with the reader.** At least **{{ q }} direct question{{ "s" if q != 1 else "" }} to the reader** per story. Declarations alone read as generated.
+{%- endmacro %}
+
+{%- macro banned_rule() -%}
+**Banned formulas**, removed on sight: {{ profile.voice.banned_formulas | quoted_list }}.{% if profile.voice.banned_near_variants %} Watch for near-variants: {{ profile.voice.banned_near_variants | quoted_list }} are the same formula wearing a different coat.{% endif %}
+{%- endmacro %}
+
+{%- macro banned_count() -%}
+{{ profile.voice.banned_formulas | length }}
+{%- endmacro %}
+
+{%- macro opening_rule() -%}
+{%- set o = profile.voice.opening -%}
+**Opening rule.** The **first sentence** carries {{ o.first_sentence | map("replace", "observation", "a first-person observation") | map("replace", "scene", "a specific scene") | map("replace", "question", "a direct question") | list | oxford("or") }}. The documentary anchor (the dated event, the named company, the published figure) follows {{ "in the first paragraph" if o.anchor_within_paragraphs == 1 else "within the first " ~ o.anchor_within_paragraphs ~ " paragraphs" }} and never before the voice does.
+{%- endmacro %}
+
+{%- macro subhead_rule() -%}
+{%- set h = profile.voice.h2_max -%}
+**Subheaders:** title case{% for mode, cap in h.items() if cap %}; at most {{ cap }} H2s in a {{ profile.modes[mode].label }} story{% endfor %}. {% if profile.voice.subheads.style == "claim" %}Subheadings make a claim or signal a tension; they do not just label a topic.{% else %}Subheadings describe the section plainly; they are not clever.{% endif %}
+{%- endmacro %}
+
+{#- The five measured rules as a numbered list, then the opening rule. -#}
+{%- macro measured_rules() -%}
+1. {{ em_dash_rule() }}
+2. {{ paragraph_rule() }}
+3. {{ antithesis_rule() }}
+4. {{ questions_rule() }}
+5. {{ banned_rule() }}
+
+{{ opening_rule() }}
+{%- endmacro %}
+
+{%- macro title_case_rule() -%}
+Title case rule: first and last words capitalized; articles (a, an, the), coordinating conjunctions (and, but, or, nor, for, yet, so), and short prepositions (at, by, in, of, on, to, up, for) lowercase unless first or last; words after a colon capitalized; all other words, including short verbs (Is, Are, Be, Do) and adverbs (Not, No, So), capitalized.
+{%- endmacro %}
+
+{%- macro title_case_examples() -%}
+{% for ex in domain.examples.subhead_examples %}
+- `{{ ex | titlecase }}`
+{% endfor %}
+{%- endmacro %}
+
+{%- macro spelling_rule() -%}
+{%- set l = profile.voice.locale -%}
+**Spelling: {{ l.spelling }} English, all article types.** {{ l.rules | oxford("and") }}, and {% for w in l.words %}`{{ w }}`{% if not loop.last %}, {% endif %}{% endfor %}. **Two carve-outs, both mandatory: {{ l.carve_outs | oxford("and") }}.** Quoting a source accurately means quoting it in its own spelling; changing a quotation's spelling is misquoting it.
+{%- endmacro %}
+
+{%- macro spelling_files() -%}
+{% for f in profile.voice.locale.check_files %}`{{ f }}`{% if not loop.last %}{{ ", and " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}
+{%- endmacro %}
+
+{%- macro markers_example() -%}
+{{ profile.voice.voice_markers[:3] | quoted_list }}
+{%- endmacro %}

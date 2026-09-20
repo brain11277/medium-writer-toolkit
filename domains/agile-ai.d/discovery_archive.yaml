@@ -1,0 +1,4 @@
+# Discovery step 2 (archive gap scan): examples of a latent series cluster in this subject area.
+steps:
+  discovery_archive:
+    cluster_examples: ["a build-it / buy-it / govern-it stack", "a personal / team / org retrospective stack"]

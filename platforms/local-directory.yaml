@@ -1,0 +1,45 @@
+id: local-directory
+kind: archive
+display_name: Local directory
+description: A folder of markdown files on the operator's machine, one file per published article.
+
+features:
+  search: true
+  full_text: true
+  create: true
+  in_place_edit: true
+  trash: false
+  permanent_delete: false
+
+query:
+  parent_filter: "files under {path}"
+  unsupported_forms: []
+  title_search: "file names and first-line headings containing '{term}'"
+  fulltext_search: "file contents containing '{term}'"
+  prefer_title_over_fulltext_when_known: true
+  exclude_content_snippets: false
+  page_size: null
+  page_size_note: "no pagination; list the directory"
+  pagination_token: null
+
+limits:
+  title_truncates_at: null
+
+format:
+  single_newline: preserved
+  pipe_tables: supported
+  tables_become: "unchanged"
+  headings: {h1: "#", h2: "##"}
+  transformed_copy_is_upload_payload_only: false
+
+trash:
+  recoverable_days: null
+  order: [create, verify]
+
+citations:
+  - claim: "A local directory has no platform behaviour beyond the filesystem"
+    keys: [features]
+    source: "n/a (local filesystem)"
+    verified_on: "2026-09-19"
+    confidence: high
+    status: verified

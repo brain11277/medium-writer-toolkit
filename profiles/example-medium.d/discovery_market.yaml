@@ -1,0 +1,17 @@
+# Discovery step 4 (market and saturation). Sub-step search counts that sit inside the
+# budgets.discovery.market_mode1 / market_mode2 caps (B34). Values from the source step.
+steps:
+  discovery_market:
+    # Mode 1 saturation scan: how the saturation searches split across query types.
+    saturation_query_mix:
+      direct: [1, 2]
+      practitioner: [1, 2]
+      platform: 1
+      named_pattern: [1, 2]
+    practitioner_qualifiers: ["practitioner", "in practice", "what nobody says"]
+    # Mode 2 default rotation: searches per primary domain (rotation_aperture.primary).
+    searches_per_primary_domain: [2, 3]
+    # Adjacency exploration, both modes: searches per adjacency explored.
+    searches_per_adjacency: [1, 2]
+    # Mode 2 saturation map size.
+    mode2_sub_areas: [6, 10]

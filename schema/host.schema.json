@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Host",
+  "description": "Which AI tool executes the rendered pipeline. Capability declarations only; never editorial content.",
+  "type": "object",
+  "required": ["id", "display_name", "capabilities"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "display_name": {"type": "string"},
+    "description": {"type": "string"},
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "web_search", "web_fetch", "web_search_domain_filter",
+        "archive_search", "archive_read", "archive_write", "archive_trash", "archive_pagination",
+        "authenticated_browser", "image_generation",
+        "file_read", "file_write", "state_edit_in_place",
+        "shell", "code_execution", "subagents",
+        "conversation_memory", "long_context_tokens"
+      ],
+      "properties": {
+        "web_search": {"type": "boolean"},
+        "web_fetch": {"type": "boolean"},
+        "web_search_domain_filter": {"type": "boolean"},
+        "archive_search": {"type": "boolean"},
+        "archive_read": {"type": "boolean"},
+        "archive_write": {"type": "boolean"},
+        "archive_trash": {"type": "boolean"},
+        "archive_pagination": {"type": "boolean"},
+        "authenticated_browser": {"type": "boolean"},
+        "image_generation": {
+          "type": "object",
+          "required": ["available", "prompt_dialect"],
+          "additionalProperties": false,
+          "properties": {
+            "available": {"type": "boolean"},
+            "prompt_dialect": {"type": ["string", "null"]}
+          }
+        },
+        "file_read": {"type": "boolean"},
+        "file_write": {"type": "boolean"},
+        "state_edit_in_place": {"type": "boolean"},
+        "shell": {"type": "boolean"},
+        "code_execution": {"type": "boolean"},
+        "subagents": {"type": "boolean"},
+        "conversation_memory": {"type": "boolean", "enum": [false]},
+        "long_context_tokens": {"type": "integer"}
+      }
+    },
+    "tool_names": {
+      "type": "object",
+      "description": "Optional, cosmetic: how the rendered runbook names each capability's tool on this host.",
+      "additionalProperties": {"type": "string"}
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

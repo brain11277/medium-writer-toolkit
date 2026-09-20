@@ -1,0 +1,267 @@
+id: medium
+kind: publishing
+display_name: Medium
+description: Long-form publishing platform with tags, publications, a member paywall and curated distribution.
+
+features:
+  tags: true
+  tag_count: 5
+  subtitle_field: true
+  seo_fields: true
+  cover_image: true
+  inline_images: true
+  paywall: true
+  share_token: true
+  curation_program: true
+  publication_submission: true
+  email_to_followers: true
+  post_publish_edit: true
+  slug_stable_on_retitle: true
+  native_subscribe_unit: true
+  email_subject_field: false
+  preheader_field: false
+  sections: false
+
+fields:
+  headline:
+    target_min_chars: 55
+    target_max_chars: 70
+    hard_cap_chars: 80
+    anchor_within_chars: 40
+  compound_title:
+    topic_subtitle_budget_chars: 55
+    hard_cap_chars: 90
+    topic_flag_chars: 40
+  subtitle:
+    min_chars: 80
+    max_chars: 120
+  seo_title:
+    min_chars: 50
+    max_chars: 60
+    defaults_to: headline
+  seo_description:
+    min_chars: 150
+    max_chars: 160
+    keyphrase_within_words: 20
+
+tags:
+  count: 5
+  niche_slots: [2, 3]
+  broad_slots: [1, 2]
+  broad_min: 1
+  first_tag_signals_primary_topic: true
+  banned: ["Medium", "Writing on Medium"]
+  banned_reason: "meta-content tags route a story to network-only distribution"
+  editable_after_publish: true
+
+body:
+  h1_in_body: false
+  byline_shows_publication: true
+  read_time_wpm: 250
+  min_read_minutes_for_curation: 5
+
+media:
+  cover: {aspect: "16:9", px: "1792x1024"}
+  inline:
+    - {aspect: "16:9", px: "1792x1024"}
+    - {aspect: "1:1", px: "1024x1024"}
+  feed_crop:
+    description: "crops toward square or 4:3, removes the right edge, trims top and bottom"
+    safe_focal_zone: "left-center third"
+    safe_overlay_band: "35% to 65% of image height"
+    clipped_zones: "upper and lower fifth, right third"
+  ai_image_disclosure:
+    required: true
+    surface: visible_caption
+    caption_suffix: "AI-generated image."
+    alt_text_suffix: "(AI-generated image)"
+    note: "alt text alone is insufficient"
+
+urls:
+  canonical: "https://medium.com/p/{article_id}"
+  pretty: "https://medium.com/{publication_slug}/{slug}-{article_id}"
+  profile: "https://medium.com/{handle}"
+  publication: "https://medium.com/{publication_slug}"
+  article_id_format: "12 hexadecimal characters"
+  site_search_template: "site:medium.com/{handle} {topic}"
+  public_archive_fetchable: false
+
+terminology:
+  share_token: "friend link"
+  curation_program: "Boost"
+  curators: "Boost reviewers"
+  metrics_unit: "Presentations"
+  metrics_view_rate: "view rate (Views divided by Presentations)"
+  follower_email: "Email a link to my subscribers"
+  publication: "publication"
+  member: "member"
+  stats_page: "the stats page"
+  seo_settings_path: "story settings, SEO settings"
+
+distribution:
+  share_token_param: "?sk="
+  referral_param: "?sharedUserId="
+  share_token_earns_on: reads_including_non_members
+  share_token_never_at_top: true
+  search_indexes: canonical_url
+  search_traffic_pool: true
+  member_read_seconds: 30
+  read_ratio_adjusts_earnings: true
+  member_conversion_bonus_on_paywall: true
+  follower_email_higher_rate: true
+  follower_email_one_shot_day0: true
+  curation:
+    expectations:
+      - original first-person voice
+      - enriches the reader
+      - no product promotion
+      - mobile formatting
+      - about a five minute minimum read
+    signals: [clicks, reading time, highlights, claps, comments, follows]
+    compounding_signal: follows
+    ineligible_if_primary_point: "gathering signups or traffic, selling something, or soliciting donations"
+    nomination_program_ended: "2026-05-31"
+  ai_text_policy: "disclosure required for AI-generated prose; research, outlining and fact-checking assistance exempt"
+  publish_days: [Tuesday, Wednesday, Thursday]
+  publish_time_note: "morning or midday US Eastern; treat any specific hour as a hypothesis to test against your own stats"
+
+citations:
+  - claim: "Headline 55 to 70 characters, hard cap 80, concrete anchor in the first 40"
+    keys: [fields.headline]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Subtitle 80 to 120 characters; SEO title about 50 to 60; SEO description about 150 to 160"
+    keys: [fields.subtitle, fields.seo_title, fields.seo_description]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "SEO title defaults to the headline and lives under story settings, SEO settings"
+    keys: [fields.seo_title.defaults_to, terminology.seo_settings_path]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Exactly 5 tags per story; tags editable after publication"
+    keys: [tags.count, tags.editable_after_publish]
+    source: "https://help.medium.com/hc/en-us/articles/214741038-Add-tags"
+    verified_on: "2026-09-19"
+    confidence: high
+    status: verified
+  - claim: "Meta-content tags route a story to network-only distribution"
+    keys: [tags.banned]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+  - claim: "Tag order signals the primary topic to the recommendation system"
+    keys: [tags.first_tag_signals_primary_topic]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+  - claim: "URL slug does not change when a published story is retitled"
+    keys: [features.slug_stable_on_retitle]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Friend links give anyone free access to a paywalled story, and read time from those reads is factored into the writer's earnings"
+    keys: [distribution.share_token_param, distribution.referral_param, distribution.share_token_earns_on]
+    source: "https://help.medium.com/hc/en-us/articles/360006543813-About-Friend-Links"
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: verified
+  - claim: "Search engines index the canonical URL, never friend links"
+    keys: [distribution.search_indexes]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "An additional share of the Partner Program budget goes to stories members discover through search engines; a member read counts after 30 seconds, and the member read ratio adjusts earnings up or down"
+    keys: [distribution.search_traffic_pool, distribution.member_read_seconds, distribution.read_ratio_adjusts_earnings]
+    source: "https://help.medium.com/hc/en-us/articles/360036691193-Calculating-earnings-in-the-Partner-Program"
+    verified_on: "2026-09-19"
+    confidence: high
+    status: verified
+  - claim: "A member-conversion bonus fires only when a non-member hits the paywall"
+    keys: [distribution.member_conversion_bonus_on_paywall]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "A story can be emailed to subscribers once, at publish time, through the option named in terminology.follower_email"
+    keys: [distribution.follower_email_one_shot_day0, terminology.follower_email, features.email_to_followers]
+    source: "https://help.medium.com/hc/en-us/articles/115004682167-Newsletter"
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: verified
+  - claim: "Member reads arriving through the follower email earn at a higher rate"
+    keys: [distribution.follower_email_higher_rate]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+    note: "the earnings page documents a search-discovery bonus but says nothing about follower email"
+  - claim: "Curators review stories for Boost, General or Network distribution, looking for stories that move readers forward; Boosted stories receive greater distribution"
+    keys: [distribution.curation.expectations, body.min_read_minutes_for_curation]
+    source: "https://help.medium.com/hc/en-us/articles/360006362473-Medium-s-Distribution-Guidelines-How-curators-review-stories-for-Boost-General-and-Network-Distribution"
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: verified
+  - claim: "Distribution signals include clicks, reading time, highlights, claps, comments and follows; a story whose primary point is gathering signups or traffic, selling, or soliciting donations is ineligible for general distribution"
+    keys: [distribution.curation.signals, distribution.curation.ineligible_if_primary_point]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "The Boost Nomination Program ended on 2026-05-31; Boost review continues"
+    keys: [distribution.curation.nomination_program_ended]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "AI-generated writing (the majority written by an AI program with little editing) must be disclosed; AI outlining and fact, spelling or grammar checkers are excluded from that definition; AI-generated images must be captioned as such; undisclosed AI writing is limited to network-only distribution"
+    keys: [distribution.ai_text_policy, media.ai_image_disclosure]
+    source: "https://help.medium.com/hc/en-us/articles/22576852947223-Artificial-Intelligence-AI-content-policy"
+    verified_on: "2026-09-19"
+    confidence: high
+    status: verified
+  - claim: "Feed thumbnail crops toward square or 4:3, removing the right edge and trimming top and bottom"
+    keys: [media.feed_crop]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "The platform supplies the title field; no H1 belongs in the body; the publication name appears in the byline"
+    keys: [body.h1_in_body, body.byline_shows_publication]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Read time is computed at about 250 words per minute"
+    keys: [body.read_time_wpm]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "A native subscribe unit renders at the foot of every story"
+    keys: [features.native_subscribe_unit]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Public archive pages return a JavaScript shell to a fetch; paywalled fetches truncate at the fold"
+    keys: [urls.public_archive_fetchable]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Publishing Tuesday to Thursday, morning or midday US Eastern, performs best"
+    keys: [distribution.publish_days, distribution.publish_time_note]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification

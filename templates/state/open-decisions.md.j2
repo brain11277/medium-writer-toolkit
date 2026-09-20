@@ -1,0 +1,65 @@
+{#- State template: open-decisions.md (ADR-010: gated by profile.features.open_decisions).
+    Threshold from profile.empirical.open_decisions_threshold (ADR-015). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% if not profile.features.open_decisions %}
+{{ sm.disabled("open-decisions.md", "the profile turns `features.open_decisions` off") }}
+{% else %}
+{% set threshold = profile.empirical.open_decisions_threshold %}
+{% set gate = profile.get("gates", {}).get("open_decisions", {}) %}
+{% set defer = gate.get("defer_phrase", "defer #N") %}
+# Open Decisions
+
+Decisions only the operator can make. One row per decision.
+
+**Why this file exists.** Flagging is not a closure mechanism. A decision recorded inside the artifact it blocks can be re-flagged indefinitely at no cost; recorded here, it accumulates flags until it forces an answer.
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | The production orchestrator{% if profile.pipeline.discovery %} and the discovery orchestrator{% endif %}, before Step 1. |
+| **Write** | Any step that meets a decision only the operator can make appends a row. Each run increments `Flags` in place on every row it would otherwise have re-flagged. The operator closes rows. |
+
+{{ sm.discipline("append; increment in place", "Rows are appended and never deleted. `Flags` is incremented in place and never reset. A row is closed by setting `Status` and writing the `Resolution`, never by removing it.") }}
+
+{% if host.capabilities.state_edit_in_place %}
+Appends and flag increments are direct edits to this file.
+{% else %}
+On this host the assistant cannot edit this file. A new row arrives as an `APPEND TO` block and each flag increment as an `EDIT IN` block naming the row; the operator applies them here by hand.
+{% endif %}
+
+## The forcing rule
+
+Every run reads this file before Step 1 and increments `Flags` on any row the run would otherwise have re-flagged.
+
+{% if gate.get("on_threshold", "halt") == "halt" %}
+- **A production run halts** before Step 1 on any row at `Flags` {{ threshold.value }} or more, and puts the decision to the operator with its options already written out. It resumes on the answer. Replying `{{ defer }}` adds a flag and continues.
+{% else %}
+- **A production run reports** every row at `Flags` {{ threshold.value }} or more at the top of its output, with its options written out, and continues. Replying `{{ defer }}` adds a flag.
+{% endif %}
+{% if profile.pipeline.discovery %}
+- **A discovery run never halts on this.** It reports rows at or over the threshold in its output block and carries on.
+{% endif %}
+
+{% if threshold.status == "measured" %}
+The threshold is {{ threshold.value }}: {{ threshold.note }}.
+{% else %}
+The threshold is {{ threshold.value }}, a rule rather than a measurement.
+{% endif %}
+
+**Closing a row:** set `Status` to `CLOSED YYYY-MM-DD` and write the decision in `Resolution`. Never delete a row, and never reset a flag count: the count is the record of how long the decision went unmade.
+
+## Register
+
+| # | Opened | Decision | What it blocks | Options | Flags | Status | Resolution |
+|---|---|---|---|---|---|---|---|
+
+`#` is a stable integer, never reused. `Status` is `OPEN` or `CLOSED YYYY-MM-DD`.
+
+---
+
+# Briefs
+
+A row at or near the threshold gets a brief here, headed `## Brief: #N, <decision>`: the context, a table of options with cost and effect, and the single line the operator needs to say to answer it. Briefs stay after the row closes, as the record of the reasoning.
+{% endif %}

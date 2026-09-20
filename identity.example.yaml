@@ -1,0 +1,74 @@
+# Example identity. Copy to identity.local.yaml (gitignored) and fill in your own values.
+# Every string here is a placeholder; the example profiles render with this file so the
+# output says "Your Publication" rather than anyone's real name.
+
+author:
+  name: "Your Name"
+  short_name: "You"
+  handles:
+    primary_platform: "@your-handle"
+    linkedin: "your-linkedin"
+  email: "you@example.com"
+  audience_line: "practitioners in your field, many of whom are not members of the publishing platform"
+  context: "Any vantage point, experience, or angle you bring. Optional."
+
+publications:
+  - id: primary
+    name: "Your Publication"
+    token: YOUR_PUBLICATION
+    slug: your-publication
+    scope: "Agile methodology, team practice, delivery, and AI tooling in the practitioner's hands"
+    accepts_types: [GENERAL, SERIES]
+    voice_variance: "Practitioner voice is the floor and the ceiling."
+    communities:
+      reddit:
+        primary: [r/agile]
+        secondary: [r/scrum, r/projectmanagement, r/ExperiencedDevs]
+  - id: secondary
+    name: "Your Second Publication"
+    token: YOUR_SECOND_PUBLICATION
+    slug: your-second-publication
+    scope: "AI ethics, governance, regulation, enforcement, accountability, and published frameworks"
+    accepts_types: [GENERAL]
+    voice_variance: "May lean documentary; first-person opinion still never flexes."
+    communities:
+      reddit:
+        primary: [r/ControlProblem, r/artificial]
+        secondary: [r/MachineLearning, r/privacy, r/technology]
+        avoid_note: "r/agile is wrong for governance material"
+
+series:
+  - id: weekly
+    name: "Your Weekly Series"
+    abbreviation: "YWS"
+    type_token: SERIES
+    title_prefix: "Your Weekly Series: "
+    separator: " — "
+    tagline: "Your Weekly Series is a weekly series on foundational topics in your field, one fixed sentence that closes every installment."
+    gated_to_publication: primary
+    hashtags: ["#YourWeeklySeries", "#YourSeries"]
+    publish_day: Friday
+    successor_line: "Coming next: [named next topic]"
+    follow_line: "Your Weekly Series runs every Friday. Next week is [named next topic]; follow or subscribe if you want it when it lands."
+
+follow_line: "I'm writing my way through [thread]; follow along if you want the next piece."
+
+disclosure:
+  article_form: "Disclosure: <your exact wording>."
+  position: "between paragraphs 2 and 3"
+  short_form: "<variant for syndicated copy>"
+
+archive:
+  folder_id: "example-archive-folder-id"
+  folder_name: "Example Articles"
+  path: "archive/"
+  owner_email: "you@example.com"
+  coverage_note: "holds articles from <start date> forward only"
+
+coined_terms:
+  - term: "Your Framework Name"
+    note: "author coinage, exempt from search-anchor scoring"
+
+policies:
+  series_lookahead: "single article by default; do not build far ahead"
+  project_instructions: "If your AI tool has project-level instructions, they are read before any step file. Keep them consistent with this pipeline."

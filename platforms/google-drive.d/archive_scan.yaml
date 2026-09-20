@@ -1,0 +1,12 @@
+# Production step 1b (archive scan): how an archive document is opened by its file ID.
+urls:
+  document: "https://docs.google.com/document/d/{file_id}/edit"
+
+citations:
+  - claim: "A document opens at a URL built from its file ID"
+    keys: [urls.document]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: high
+    status: needs-verification
+    note: "standard document URL form"

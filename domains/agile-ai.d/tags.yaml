@@ -1,0 +1,15 @@
+# Production step 5 (tags): subject-area examples.
+steps:
+  tags:
+    # Narrow niche tags: strong topical signal, small follower pools.
+    narrow_examples: [Agile, Scrum, DevOps]
+    # A broad tag that is also strongly relevant moves up the order.
+    broad_relevance_examples:
+      - {tag: Technology, article: "a software engineering article"}
+      - {tag: Leadership, article: "a management article"}
+    # Tags a series installment may follow over the series community weighting.
+    series_relevance_examples: [Leadership, Product Management]
+    # How an external target's topic list changes the shortlist.
+    external_target_examples:
+      - "a leadership and organizational-behavior publication wants leadership, work and careers tags"
+      - "an AI-governance publication wants ethics and regulation tags"

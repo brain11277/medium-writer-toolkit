@@ -1,0 +1,12 @@
+# Platform words the orchestrator's quality gate and checklist use.
+terminology:
+  reaction: "clap"
+  share_token_path: "Share, then Get friend link"
+
+citations:
+  - claim: "The reader reaction is called a clap; the friend link is reached through Share, then Get friend link"
+    keys: [terminology.reaction, terminology.share_token_path]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

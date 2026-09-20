@@ -1,0 +1,27 @@
+# Production step 4 (images). Values from the source step.
+
+images:
+  # Which rotation axes (rotation.axes[].id) the images step treats as style and palette.
+  style_axis: image_style
+  palette_axis: image_palette
+  # One worked poor-fit example per axis, for the "move to the next least recently used" rule.
+  poor_fit_examples:
+    image_style: {code: S3, context: "an article with a complex multi-clause headline"}
+    image_palette: {code: P4, context: "a piece on grief, harm, or somber ethics"}
+  # Examples for naming the accent of a palette whose accent is chosen per article.
+  accent_examples: ["ember orange", "deep crimson", "electric blue"]
+  # Palette anti-defaults (universal, not domain).
+  palette_anti_defaults:
+    neutral_tones: [beige, cream, taupe, sand, warm-neutral]
+    neutral_reason: "these signal AI-generated stock at thumbnail size"
+    others:
+      - "Synthwave purple-pink-cyan combinations"
+      - "Glowing neon-on-black gradients"
+      - "Mesh gradient backgrounds with no compositional anchor"
+      - "Saturation across the entire frame with no resting tone"
+  # Abstract labels the step must not invent unless the article centers the word.
+  meta_framing_words: [lens, framework, paradigm, signal, playbook, blueprint]
+  # Required clause in every inline image prompt.
+  no_text_clause: "no text, no letters, no typography, no symbols resembling letters"
+  # Punctuation image generators misrender in overlay text.
+  overlay_forbidden_punctuation: [em dashes, ampersands, parentheses, colons, ellipses]

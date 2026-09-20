@@ -1,0 +1,15 @@
+# Discovery step 3 (performance patterns): the platform's own names for its stats columns.
+terminology:
+  metric_views: "Views"
+  metric_reads: "Reads"
+  metric_read_ratio: "Read Ratio"
+  metric_appreciation: "Claps"
+  metric_responses: "Responses"
+
+citations:
+  - claim: "Stats columns are named Views, Reads, Read Ratio, Claps and Responses"
+    keys: [terminology.metric_views, terminology.metric_reads, terminology.metric_read_ratio, terminology.metric_appreciation, terminology.metric_responses]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

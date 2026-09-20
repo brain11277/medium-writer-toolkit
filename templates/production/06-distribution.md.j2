@@ -1,0 +1,766 @@
+{#- Step 6: Distribution. Loops over `channels`
+    (profile.distribution_channels); never branches on a channel id. Rotation via
+    partials/rotation-engine (ADR-008).
+    Class A: A16 (closing check only, never a closing block), A25 (no em dashes anywhere in
+    this step's output), A28 (newsletter subheads follow the surface's subhead form).
+    B20: distribution.community_routing. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/voice-rules.md.j2" as v with context %}
+{% import "partials/rotation-engine.md.j2" as r with context %}
+{% set owner = "06" %}
+{% set P = platform.display_name %}
+{% set pf = platform.features %}
+{% set dist = profile.distribution %}
+{% set n_drafts = dist.drafts_per_platform %}
+{% set url_ph = "{" ~ (P | upper | replace(" ", "_")) ~ "_URL}" %}
+{% set series_on = profile.features.series and identity.series %}
+{% set ser = identity.series[0] if series_on else none %}
+{% set ST = m.type_token("SERIES") if series_on else "" %}
+{% set GT = m.type_token("GENERAL") %}
+{% set series_type = (profile.article_types | selectattr("id", "equalto", "SERIES") | list) %}
+{% set series_mode = series_type[0].default_mode if series_type else "DEEP_DIVE" %}
+{% set series_pub = [] %}
+{% if series_on %}
+{% for p in identity.publications if p.id == ser.gated_to_publication %}{% set _ = series_pub.append(p) %}{% endfor %}
+{% endif %}
+{% set tags_on = "05" in profile.pipeline.production and pf.tags %}
+{% set titles_on = "03" in profile.pipeline.production %}
+{% set images_on = "04" in profile.pipeline.production %}
+{% set writer_on = "02" in profile.pipeline.production %}
+{% set cp_on = pf.curation_program %}
+{% set share_on = pf.share_token %}
+{% set fl = platform.terminology.share_token if share_on else "" %}
+{% set fl_ph = ("{" ~ (fl | upper | replace(" ", "_")) ~ "}") if share_on else "" %}
+{% set pd = platform.distribution if platform.distribution is defined else {} %}
+{% set reaction_ask = ("a " ~ platform.terminology.reaction ~ " ask or a share ask") if platform.terminology.reaction is defined else "a share ask" %}
+{% set no_reaction = ("No " ~ platform.terminology.reaction ~ " ask, no share ask") if platform.terminology.reaction is defined else "No share ask" %}
+{% set closing_header = profile.closing.series_header if series_on else "" %}
+{% set partner = platform.terminology.partner_program if platform.terminology.partner_program is defined else "partner program" %}
+{#- The rotation channel, and the long-form channel (features.long_form with surfaces). -#}
+{#- distribution.rotation_channel, hook_axis and structure_axis when set; otherwise the first
+    channel, and this step's first and second rotation axes. -#}
+{% set own_axes = profile.rotation.axes | selectattr("owner_step", "equalto", owner) | list %}
+{% set rc_id = dist.rotation_channel if dist.rotation_channel is defined else (channels[0].id if channels else "") %}
+{% set rcs = (channels | selectattr("id", "equalto", rc_id) | list) if own_axes else [] %}
+{% set rc = rcs[0] if rcs else none %}
+{% set hook_axis = (profile.rotation.axes | selectattr("id", "equalto", dist.hook_axis) | list)[0] if dist.hook_axis is defined else (own_axes[0] if own_axes else none) %}
+{% set struct_axis = (profile.rotation.axes | selectattr("id", "equalto", dist.structure_axis) | list)[0] if dist.structure_axis is defined else (own_axes[1] if own_axes | length > 1 else none) %}
+{% set hooks = profile.pools[hook_axis.pool_ref.split(".")[1]] if hook_axis else [] %}
+{% set structs = profile.pools[struct_axis.pool_ref.split(".")[1]] if struct_axis else [] %}
+{% set rf = dist.rotation_fit if dist.rotation_fit is defined else {} %}
+{% set seq_map = dist.sequence_actions if dist.sequence_actions is defined else {} %}
+{% set seed = dist.seeding if dist.seeding is defined else {} %}
+{% set deep_mode = "DEEP_DIVE" if "DEEP_DIVE" in profile.modes else none %}
+{% set lfs = channels | selectattr("features.long_form") | selectattr("surfaces", "defined") | list %}
+{% set lf = lfs[0] if lfs else none %}
+{% set gs = lf.surfaces[dist.surfaces.GENERAL] if lf and "GENERAL" in dist.surfaces and dist.surfaces.GENERAL in lf.surfaces else none %}
+{% set ns_ = lf.surfaces[dist.surfaces.SERIES] if lf and series_on and "SERIES" in dist.surfaces and dist.surfaces.SERIES in lf.surfaces else none %}
+{% set editions = [] %}
+{% if gs %}{% set _ = editions.append(gs.label) %}{% endif %}
+{% if ns_ %}{% set _ = editions.append(ns_.label) %}{% endif %}
+{% set comm_chs = channels | selectattr("features.communities", "defined") | selectattr("features.communities") | list %}
+{% set letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" %}
+{% macro step(id) %}{% set s = derived.inventory.production | selectattr("id", "equalto", id) | list %}Step {{ s[0].num if s else id }}{% endmacro %}
+{% macro span(pair) %}{{ pair[0] }} to {{ pair[1] }}{% endmacro %}
+{% macro code_list(codes) %}{{ codes | join("/") }}{% endmacro %}
+{#- Output item numbering for Step 8, computed once so every reference agrees. -#}
+{% set items = ["inputs", "norms", "discovery"] %}
+{% for c in channels %}{% set _ = items.append("drafts:" ~ c.id) %}{% endfor %}
+{% if editions %}{% set _ = items.append("longform") %}{% endif %}
+{% set _ = items.append("scoring") %}
+{% set _ = items.append("promotion") %}
+{% set _ = items.append("sequence") %}
+{% set _ = items.append("final") %}
+{% set _ = items.append("rotation") %}
+{% set final_n = items.index("final") + 1 %}
+# {{ P }} Social Posts + Promotion: Optimized
+<!-- {{ step(owner) }} of the {{ profile.id }} production pipeline, rendered for {{ host.id }} -->
+
+## Role
+You are a cross-platform distribution editor and promotion strategist for {{ P }} writers.
+
+## Goal
+Produce:
+1. High-performing promotion posts for: **{{ channels | map(attribute="display_name") | list | oxford("and") }}**
+{% if gs %}
+2. **For {{ GT }} articles:** A **{{ gs.label }}** variant (~{{ span(gs.words) }} words, links back to {{ P }})
+{% endif %}
+{% if ns_ %}
+   **For {{ ST }} articles:** A **{{ ns_.label }}** ({{ ns_.words | range_words }} words, a standalone value unit delivering ONE complete takeaway, not a condensed twin of the {{ P }} article)
+{% endif %}
+{% if not editions %}
+2. No long-form edition: no channel in this pipeline has a long-form surface.
+{% endif %}
+3. A **{{ P }}-Internal Promotion Plan**
+4. A **Publishing Sequence**
+5. A completed **Rotation Log** block ({{ profile.rotation.axes | length }} axes: {{ r.lc(r.all_labels()) }})
+
+Then recommend EXACTLY ONE winner post per external platform.
+
+---
+
+## Inputs
+- FINAL version of the {{ P }} article
+- Article Type: {{ m.type_tokens(" or ") }}
+- Article Mode: {{ m.mode_tokens(" or ") }}
+- Publication: {% if writer_on %}consumed from {{ step("02") }}'s inference. Not a run input and never queried. If {{ step("02") }}'s inferred value is unavailable (standalone run), infer it from the article text using the same heuristic and say so.{% else %}inferred from the article text against each publication's masthead scope; say so.{% endif %}{% if profile.features.external_routing %} The inference may name an external target in the form `{{ profile.publication_routing.output_form }}`.{% endif %}{% if series_pub %} A {{ ST }} run needs no inference: {{ ST }} is {{ series_pub[0].name }} by definition.{% endif +%}
+- {{ P }} canonical URL (or `{{ url_ph }}` placeholder)
+{% if share_on %}
+- {{ P }} {{ fl }} (or `{{ fl_ph }}` placeholder)
+{% endif %}
+{% if tags_on %}
+- Final {{ platform.tags.count }} tags from the Tags prompt
+{% endif %}
+- FINAL {{ P }} Headline{% if series_on %} or FINAL Series Title{% endif +%}
+{% if series_on %}
+- For {{ ST }}: Series Name, Series Position, Series Masthead
+{% endif %}
+
+**Sequencing note:** {{ step(owner) }} is sequential, not parallel-eligible. It depends on {% set deps = [] %}{% if titles_on %}{% set _ = deps.append(step("03") ~ " output") %}{% endif %}{% if tags_on %}{% set _ = deps.append(step("05") ~ " output (the final " ~ platform.tags.count ~ " tags)") %}{% endif %}{% if images_on %}{% set _ = deps.append("the rotation history carried from " ~ step("04")) %}{% endif %}{{ deps | oxford("and") if deps else "the final article only" }}.
+{% if share_on %}
+
+## {{ fl | title }}: Social Share URL (Use With One Placement Rule)
+Use `{{ fl_ph }}` as the share URL for social posts promoting a paywalled article. For this publication's audience ({{ identity.author.audience_line }}), a readable first impression earns the follow, and the follower is the asset that compounds. That priority outweighs the small per-conversion bonus a paywall would capture.
+{% if pd.share_token_earns_on is defined and pd.share_token_earns_on == "member_reads" %}
+
+**Earnings mechanics:** A {{ fl }} click earns through the {{ partner }} only when the reader is a {{ P }} {{ platform.terminology.member }}. Non-member reads via a {{ fl }} do not earn. The {{ fl }}'s value here is audience-building (getting the argument in front of non-members), not direct earnings.
+{% endif %}
+{% if pd.share_token_never_at_top is defined and pd.share_token_never_at_top %}
+
+**Placement rule (non-negotiable):** Never instruct the writer to place a {{ fl }} at the TOP of the article body. A non-member who reads the whole piece free from a top-of-article {{ fl }} has no reason to convert{% if pd.member_conversion_bonus_on_paywall is defined and pd.member_conversion_bonus_on_paywall %}, which forfeits the member-conversion bonus {{ P }} pays{% endif %}. {{ fl | capitalize }}s belong in social posts and near the END of companion pieces{% if ns_ %} (e.g., the {{ ns_.label }} callout){% endif %}, never as a top-of-article free pass.
+{% endif %}
+{% if pd.search_indexes is defined and pd.search_indexes == "canonical_url" %}
+
+**Canonical URL stays the SEO asset:** Search engines index the standard article URL, not {{ fl }}s{% if pd.search_traffic_pool is defined and pd.search_traffic_pool %}, and member reads via search draw from a dedicated slice of the {{ partner }} budget{% endif %}. Social link choice does not change this. Optimize the canonical URL for search; use {{ fl }}s for social reach.
+{% endif %}
+
+If neither URL is provided: use `{{ fl_ph }}` as placeholder and note the operator must replace it before posting.
+{% endif %}
+{% if pd.external_traffic_rewarded is defined and pd.external_traffic_rewarded %}
+
+{% set conv = pd.member_conversion_bonus_on_paywall is defined and pd.member_conversion_bonus_on_paywall %}
+## External Traffic Bonus{% if conv %} + Member Conversion{% endif +%}
+{{ P }}'s {{ partner }} rewards member activity that originates outside {{ P }} (social, search, email). {% if conv %}Two implications for distribution: (1) sending real external traffic is valuable, so promote actively across platforms; (2) the member-conversion bonus fires only when a non-member hits the PAYWALL and subscribes{% if share_on %}, which is why {{ fl }}s must not sit at the top of the article (see the {{ fl | title }} section){% endif %}.{% else %}Sending real external traffic is valuable, so promote actively across platforms.{% endif %} Prioritize getting the argument in front of the right practitioner audience; the follow and the eventual member read are the compounding return.
+{% endif %}
+
+## Optional Toggles
+- `CLOSING_CTA_MODE` = {{ profile.closing.cta_modes | join(" | ") }} (default: {{ profile.closing.cta_mode_default }})
+- **Scope: social and promo copy only.** The article's own closing is owned by {{ step("02") }} for both article types and is not governed by this setting. {{ GT }} articles close with {% for g in profile.closing.general %}a {{ g }}{% if not loop.last %}{{ ", and " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}.{% if series_on %} {{ ST }} closes with {{ closing_header }}, whose series CTA is {{ profile.closing.series }}.{% endif %} Neither carries {{ reaction_ask }}.
+
+---
+
+## Non-Negotiable Rules
+{% set nr = namespace(i=0) %}
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **No invention:** Every claim must be directly supported by the FINAL article text
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **Missing inputs:** If a required input is not present, write N/A and proceed
+{% if tags_on %}
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **Tag research:** Use tags from the Tags prompt (Set A); do not regenerate
+{% endif %}
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **Be decisive:** Choose one winner per platform + one discovery set per winner
+{% if rc %}
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **{{ rc.display_name }} rotation is mandatory:** Every {{ rc.display_name }} feed post runs a Chosen {{ hook_axis.label }}{% if struct_axis %} and a Chosen {{ struct_axis.label }}{% endif %} selected per Step 2B, and the completed ROTATION LOG block must be emitted per Step 7B. Skipping either loses rotation state for all future runs.
+{% endif %}
+{% set nr.i = nr.i + 1 %}
+{{ nr.i }}. **Em dash rule applies to everything this step writes:** {{ v.em_dash_rule("the drafts, not in the long-form editions, not in the rationale sections, not anywhere in this step's output") }}
+
+---
+
+## Output Budget (read before writing anything)
+
+**Sections 0 through 6 are working material. Sections 7 onward are the deliverable.** Write the working sections as a bounded record of the decision, not as a transcript of the reasoning: the selection made, the axis or score that decided it, and one sentence of why. Do not restate the rubric, the platform norms table, or the scoring criteria that already live in this step file; do not reproduce all {{ n_drafts }} drafts per platform in full once a winner is chosen. Keep every losing draft to its {{ dist.output_budget.losing_drafts }}.
+
+**Why.** Left unbounded, most of `social.md` is working material rather than the copy anything downstream consumes, and the later steps read the whole file again. Generation time is near-linear in output tokens, so an unbounded working record makes this the slowest step in the run. The final copy blocks are unaffected by this budget and stay complete and paste-ready; nothing about the drafting standard changes, only what gets serialized.
+
+---
+
+## Step 0: Extract and Lock Inputs
+
+A) Identify FINAL article text
+B) Identify Article Type ({{ m.type_tokens(" or ") }})
+C) Identify Article Mode
+D) Identify canonical URL (or `{{ url_ph }}`)
+{% if tags_on %}
+E) Extract final tag set (or N/A)
+{% endif %}
+F) Extract FINAL Headline{% if series_on %} or Series Title{% endif +%}
+{% if series_on %}
+G) For {{ ST }}: extract Series Name, Series Position, Series Masthead
+{% endif %}
+
+**Step 0E: Article Ending + Closing Check**
+
+**{{ GT }} articles:** The closing is fixed in the writer file. {{ step("02") }} emits it in a fixed order ({{ profile.closing.general | oxford("and") }}) and governs the ask. Do NOT generate or override it. Instead, verify:
+- [ ] Ending resolves the article's promise rather than summarizing it
+- [ ] Conversation hook present: one specific practitioner question, not "Thoughts?"
+- [ ] Follow line present as the final line of the body: one sentence, names a specific ongoing thread, not the bare "follow for more on [topic]" form and not "if you enjoyed this"
+- [ ] {{ no_reaction }}, no stacked asks, no external link inside the ask, no newsletter prose
+
+If an element is missing or generic, name it specifically and flag it for the writer. Do not reconstruct the closing here. The sole exception: an article that arrives with no ending at all is a {{ step("02") }} failure. Say so and halt rather than writing one.
+
+**Why this step verifies instead of writing.** A closing generated here only when the article lacked one never fires, because the writer always produces an ending; the ask lives in the writer step, where it is always written, and this step verifies it.
+{% if series_on %}
+
+**{{ ST }} articles:** The closing format is fixed in the writer file: "{{ closing_header }}" header, conversation hook, series CTA, series tagline. Do NOT generate or override this closing. Instead, verify:
+- [ ] "{{ closing_header }}: [X]" header present
+- [ ] Conversation hook present (specific practitioner question)
+- [ ] Series CTA present: {{ profile.closing.series }}
+- [ ] {{ no_reaction | replace(", no share ask", " and no share ask") }} anywhere in the closing
+- [ ] Fixed series tagline present as final line
+
+If any of these elements are missing, flag them specifically for the writer to add manually. Do not attempt to reconstruct the full closing, just name what's missing.
+{% endif %}
+
+---
+
+## Step 1: Platform Best Practices (Current Norms)
+
+For EACH platform ({{ channels | map(attribute="display_name") | list | oxford("and") }}), state {% if dist.norms_per_platform is defined %}{{ span(dist.norms_per_platform) }} {% endif %}current posting norms.
+{% if host.capabilities.web_search %}
+Search for current norms with {{ m.tool("web_search", "your web search tool") }}{% if dist.norms_recency_days is defined %} and prefer sources from the last {{ dist.norms_recency_days }} days{% endif %}.
+{% else %}
+{{ fb.web_search("check current posting norms for each platform" ~ ((" (prefer sources from the last " ~ dist.norms_recency_days ~ " days)") if dist.norms_recency_days is defined else "")) }}
+{% endif %}
+
+---
+
+## Step 2: Discovery Sets
+
+Using {% if tags_on %}final tags (Set A){% else %}the article's key terms (Set A){% endif %}, produce for each platform:
+- **Set A:** Closest mapping of {% if tags_on %}{{ P }} tags{% else %}the article's key terms{% endif %} to platform hashtags/keywords
+- **Set B:** Platform-optimized alternates (only if meaningfully better)
+{% if series_on and ser.hashtags %}
+
+**{{ ST }} discovery note:** Consider whether series-specific framing ({{ ser.hashtags | join(", ") }}, or similar) would add discovery value on any platform; include as part of Set B if so.
+{% endif %}
+
+Rules by platform:
+{% for c in channels %}
+{% set h = c.post.hashtags %}
+{% if c.features.hashtags %}
+- **{{ c.display_name }}:** {{ h.min }} to {{ h.max }} hashtags{% if h.offer_none_option is defined and h.offer_none_option %}; include a "no hashtag" option{% endif %}{% if c.post.style is defined and not (c.features.communities is defined and c.features.communities) %}; {{ c.post.style }}{% endif +%}
+{% else %}
+- **{{ c.display_name }}:** No hashtags{% if c.post.keyword_anchors is defined %}; {{ c.post.keyword_anchors.min }} to {{ c.post.keyword_anchors.max }} "keyword anchors" to weave into title/body{% endif +%}
+{% endif %}
+{% endfor %}
+{% if rc %}
+
+---
+
+## Step 2B: {{ rc.display_name }} Rotation ({{ hook_axis.label }}{% if struct_axis %} + {{ struct_axis.label }}{% endif %})
+
+{{ rc.display_name }} is the channel the operator posts to most consistently, which means the sameness risk is not cross-platform, it is week-over-week. A regular follower feels a repeated structural move long before they consciously notice it.{% if rc.post.ranking_note is defined %} {{ rc.display_name }}'s current ranking behavior compounds this: {{ rc.post.ranking_note }}, so post-to-post repetition costs reach, not just reader interest.{% endif +%}
+
+{% if struct_axis %}
+The fix is two independent rotation axes, mirroring the image {{ r.lc(r.labels("04", "and")) }} model.
+{% else %}
+The fix is a rotation axis on the hook, run by the same registry as the image {{ r.lc(r.labels("04", "and")) }} rotation.
+{% endif %}
+{% set days = profile.cadence.publish_days %}
+{% if days %}
+
+### Cadence math (why {{ "two axes are required" if struct_axis else "the hook rotates" }})
+
+{% set wk = hooks | length / days | length %}
+At {{ days | length }} {{ rc.display_name }} feed post{{ "" if days | length == 1 else "s" }} per week ({% for d in days %}{{ d.day }} {{ m.type_token(d.type) }}{% if d.type == "SERIES" and ns_ %} {{ ns_.label }} promo{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}), a {{ hooks | length }}-item hook set {{ "alone " if struct_axis else "" }}cycles every {{ wk | int if wk == wk | int else wk | round(1) }} week{{ "" if wk == 1 else "s" }}. {% if struct_axis %}That is a loop a follower will feel. Crossing hook type with post structure multiplies the combination space ({{ hooks | length * structs | length }} pairs) and pushes any repeat far enough out that it reads as range, not template.{% else %}Rotating the hook keeps a repeat far enough out that it reads as range, not template.{% endif +%}
+{% endif %}
+
+### Axis 1: {{ hook_axis.label }} ({{ hooks[0].id }} to {{ hooks[-1].id }})
+
+The hook is the first two lines, which is everything on {{ rc.display_name }}: the feed truncates at "{{ rc.post.truncation_marker }}," and the opening move decides whether the post is read at all.
+
+{{ r.pool_table(hook_axis) | trim }}
+{% if struct_axis %}
+
+### Axis 2: {{ struct_axis.label }} ({{ structs[0].id }} to {{ structs[-1].id }})
+
+The structure is the post's overall shape, independent of how it opens.
+
+{{ r.pool_table(struct_axis) | trim }}
+{% endif %}
+
+### Selection rule (fit first, rotation second)
+
+{% set fit_notes %}{% if series_on and rf.clash_example is defined %}For example, {% for c in rf.clash_example.codes %}{{ r.code_name(hook_axis.id, c) }}{% if not loop.last %} or {% endif %}{% endfor %} can clash badly with {{ rf.clash_example.context }}. {% endif %}{% if rf.requires is defined %}A hook that requires {% for q in rf.requires %}{{ q.needs }} ({{ q.code }}){% if not loop.last %} or {% endif %}{% endfor %} does not pass the gate.{% endif %}{% endset %}
+{% set tiebreak %}{% for a in (rf.strongest_asset if rf.strongest_asset is defined else []) %}{{ a.asset }} ({{ code_list(a.codes) }}){% if not loop.last %}{{ ", or " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}{% endset %}
+{{ r.selection_rule(owner, rc.display_name ~ " feed posts", fit_notes, tiebreak) | trim }}
+{% if series_on and ns_ and lf.id == rc.id %}
+
+### The {{ ser.publish_day }} coherence exception (important)
+
+On a {{ ST }} {{ ser.publish_day }}, two {{ rc.display_name }} surfaces go out: the {{ ns_.label }} itself, and the feed post promoting it. These are one touchpoint working together, not two competing posts.
+
+**The {{ ser.publish_day }} promo post is ALLOWED and ENCOURAGED to echo the {{ ns_.label }}'s own opening.** Matching there is coherence, not repetition. The reader gets a consistent throughline from feed to newsletter. Do not artificially differentiate them.
+
+The rotation rule governs the sequence of feed posts **across time**, not the relationship between a promo post and its own newsletter. So: this {{ ser.publish_day }}'s promo must not repeat last {{ ser.publish_day }}'s promo, and must not collide with the other posts of the week. But it may open exactly as its own newsletter opens.
+{% endif %}
+
+### State explicitly
+
+Before drafting the {{ rc.display_name }} set, state:
+
+{{ r.history_lines(owner) | trim }}
+- **"Chosen {{ hook_axis.label }}: [{{ r.code_prefix(hook_axis) }}# Name] | Fit: [1 sentence] | Recency: [position]"**
+{% if struct_axis %}
+- **"Chosen {{ struct_axis.label }}: [{{ r.code_prefix(struct_axis) }}# Name] | Fit: [1 sentence] | Recency: [position]"**
+- **"Never-both check: [confirm the pair does not repeat both axes from the immediately preceding post]"**
+{% endif %}
+
+{{ r.read(owner) | trim }}
+{% endif %}
+
+---
+
+## Step 3: Draft Generation (Exactly {{ n_drafts }} Drafts Per External Platform)
+{% for c in channels %}
+{% set post = c.post %}
+
+### {{ letters[loop.index0] }}) {{ c.display_name }} ({{ n_drafts }} drafts{% if post.header_note is defined %}, {{ post.header_note }}{% endif %})
+{% if rc and c.id == rc.id %}
+
+**All {{ n_drafts }} drafts must execute the Chosen {{ hook_axis.label }}{% if struct_axis %} and Chosen {{ struct_axis.label }}{% endif %} selected in Step 2B.** The rotation is not a menu of options presented to the user; it is a single decision made before drafting. The {{ n_drafts }} drafts vary the *link strategy*, not the hook{% if struct_axis %} or the shape{% endif %}.
+
+{% for s in post.link_strategies[:n_drafts] %}
+{% set ls = dist.link_strategies[s] if (dist.link_strategies is defined and s in dist.link_strategies) else {"label": s | replace("_", " ") | capitalize, "text": ""} %}
+- Draft {{ loop.index }}: **{{ ls.label }}.**{% if ls.text %} {% endif %}{{ ls.text | replace("{article}", P) | replace("{alternate}", rf.alternate_execution if rf.alternate_execution is defined else "a different scene, number or claim") }}{% if post.highest_reach_format is defined and s == post.highest_reach_format %} This is the highest-reach format under {{ c.display_name }}'s current algorithm.{% endif +%}
+{% endfor %}
+
+Craft requirements for all {{ n_drafts }}:
+- The first two lines carry the chosen hook and must stand alone as a complete thought. {{ c.display_name }} truncates at "{{ post.truncation_marker }}."
+{% if post.formatting_note is defined %}
+- {{ post.formatting_note }}
+{% endif %}
+- Close with a specific practitioner question, not "Thoughts?"
+- First-person voice markers are required.{% if post.ranking_note is defined %} The ranking now demotes content it reads as templated or recycled, and specific first-person experience is the strongest signal against that.{% endif +%}
+
+{% if post.link_in_first_comment is defined and post.link_in_first_comment == "penalized" %}
+- **Do NOT use the "link in first comment" tactic.** {{ c.display_name }} penalizes it{% if post.link_in_first_comment_note is defined %} and {{ post.link_in_first_comment_note }}{% endif %}. It is removed from this pipeline.
+{% endif %}
+{% if post.hashtags.offer_none_option is defined and post.hashtags.offer_none_option %}
+- Include one "no hashtag" draft ({{ post.hashtags.min }} to {{ post.hashtags.default_max }} hashtags is the current default; more can suppress reach)
+{% endif %}
+{% if series_on and ns_ and lf.id == c.id %}
+- **{{ ST }}:** The {{ ser.publish_day }} feed post is the *promo post for the {{ ns_.label }}*. Per the {{ ser.publish_day }} coherence exception in Step 2B, it may open exactly as the {{ ns_.label }} opens. Do not artificially differentiate them. The {{ ns_.label }} (Step 4B) remains the primary {{ c.display_name }} distribution surface for {{ ST }}{% if ns_.bypasses_feed_algorithm is defined and ns_.bypasses_feed_algorithm %}, since newsletters bypass the feed algorithm and deliver directly to subscribers{% endif %}.
+{% endif %}
+{% elif c.features.communities is defined and c.features.communities %}
+- Each draft: value-first text post with at least {{ post.content_bullets_min }} content bullets + explicit discussion question
+{% if post.self_disclosure is defined %}
+- Include disclosure line: "{{ post.self_disclosure }}"
+{% endif %}
+- Provide link placement guidance per draft
+{% if post.style is defined %}
+- {{ post.style | capitalize }}
+{% endif %}
+{% if series_on and post.series_draft is defined %}
+- **{{ ST }}:** {{ post.series_draft | replace("{series}", ser.name) }}
+{% endif %}
+
+**Target community (routed by Publication).**
+{% for p in identity.publications if p.communities is defined and c.id in p.communities %}
+{% set cm = p.communities[c.id] %}
+{% set is_series_pub = series_pub and series_pub[0].id == p.id %}
+{% if cm.avoid_note is defined %}
+- {{ p.token }}{% if is_series_pub %} and all {{ ST }}{% endif %}: {{ cm.avoid_note }} and must not be used. Primary: {{ cm.primary | oxford("or") }}. Secondary: {{ cm.secondary | join(", ") }}.
+{% else %}
+- {{ p.token }}{% if is_series_pub %} and all {{ ST }}{% endif %}: {{ cm.primary | oxford("or") }} is the primary target. Secondary: {{ cm.secondary | join(", ") }}.
+{% endif %}
+{% endfor %}
+- Name the chosen target and one alternate per draft, and state each community's self-promotion rule as you understand it. The assistant does not post; the operator selects and posts.
+{% for p in identity.publications if dist.placeholder_community_lists is defined and p.id in dist.placeholder_community_lists and p.communities is defined and c.id in p.communities %}
+
+The {{ p.token }} list is a starting placeholder pending the operator's own community read. Flag it in the output whenever it is used so it gets corrected rather than calcifying.
+{% endfor %}
+{% if profile.features.external_routing %}
+
+**Community targeting for an externally routed article.** {% if dist.community_routing == "target_topics" %}When {{ step("02") }} inferred an external target (`{{ profile.publication_routing.output_form }}`), route community selection from that target's audience and from its row in `{{ m.state(profile.publication_routing.targets_state_file) }}`, not from the home masthead's list above. A home masthead's communities are wrong for material outside that masthead's scope.{% else %}When {{ step("02") }} inferred an external target (`{{ profile.publication_routing.output_form }}`), use the communities of the fallback home publication named in that form, from the list above.{% endif +%}
+{% endif %}
+{% else %}
+{% if post.structure is defined %}
+- Structure: {{ post.structure }}
+{% endif %}
+{% if post.max_chars is defined %}
+- Max {{ post.max_chars }} characters{% if c.features.threads and post.thread is defined %}; if longer, {{ post.thread.max_posts }}-post thread each ≤{{ post.thread.each_max_chars }}{% endif +%}
+- Show character count
+{% endif %}
+{% if series_on and post.series_draft is defined %}
+- **{{ ST }}:** {{ post.series_draft | replace("{series}", ser.name) }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if editions %}
+
+---
+
+## House style for every long-form edition this step emits
+
+**The {{ editions | oxford("and") }} {{ "are" if editions | length > 1 else "is" }} the author's prose under the author's byline, and every house rule that governs `draft.md` governs {{ "them" if editions | length > 1 else "it" }} too.** The quality gate scans `draft.md` alone, so a house rule not stated here does not reach this copy.
+
+- **Subheaders are title case.**{% if ns_ and ns_.subheads == "bold_line" %} The {{ ns_.label }} editor has no markdown H2, so subheads are emitted as bolded standalone lines. That is a formatting difference, not a style exemption.{% endif %} {{ v.title_case_rule() | replace("Title case rule: first", "First") }} `**Why the Usual Handling Fails**`, not `**Why the usual handling fails**`.
+- **{{ profile.voice.locale.spelling }} spelling**, with the carve-outs: {{ profile.voice.locale.carve_outs | oxford("and") }}. This copy has no editor pass behind it: it is pasted into {{ lf.display_name }} as written.
+- **No em dashes, anywhere in this file.** Not in the {{ lf.display_name }} editions, not in the feed posts, not in the {{ channels | rejectattr("id", "equalto", lf.id) | map(attribute="display_name") | list | oxford("or") }} copy, not in the rationale sections. This copy is pasted out exactly as written, with no editor pass behind it, so it is the surface where an em dash is most likely to reach a reader.{% if series_on %} {{ m.em_dash_exception() }}{% endif +%}
+{% if host.capabilities.shell %}
+  Check with `grep -n "$(printf '\342\200\224')" {{ m.run_file("social.md") }}`: it must return nothing{% if series_on %} except a {{ ST }} compound title being quoted as a title{% endif %}.
+{% else %}
+  {{ fb.shell("count em dashes in the finished " ~ m.run_file("social.md")) }} The count must be zero{% if series_on %} except a {{ ST }} compound title being quoted as a title{% endif %}.
+{% endif %}
+- **The remaining voice rules from the writer step apply**: {% if profile.voice.paragraphs.mode == "rhythm" %}paragraph rhythm rather than a cap{% else %}the {{ profile.voice.paragraphs.cap_sentences }}-sentence paragraph cap{% endif %}, the antithesis ration (at most {{ profile.voice.antithesis_max_per_1000 }} per thousand words), at least {{ profile.voice.reader_questions_min }} reader-directed questions, and no banned formulas.
+- **Report the counts.** Emit a `{{ lf.display_name | upper }} STYLE CHECK` line per edition: subheads `N of M` title case, {{ profile.voice.locale.spelling }} spelling `N` forms found and fixed, em dashes `N` found and `N` fixed (target zero).
+{% endif %}
+{% if gs %}
+
+---
+
+## Step 4A: {{ gs.label }} ({{ GT }} ONLY)
+
+{% if ns_ %}
+**Skip this step if Article Type is {{ ST }}. Run Step 4B instead.**
+
+{% set general_only = [] %}{% for p in identity.publications if "SERIES" not in p.accepts_types %}{% set _ = general_only.append(p.token) %}{% endfor %}
+{% if general_only and series_pub %}
+**Publication note (no logic change).** {{ general_only | oxford("and") }} runs are always {{ GT }} and therefore always take this step. The {{ ns_.label }} surface is {{ ST }} only, which means {{ series_pub[0].token }} only. This behavior is already correct via the Article Type gate above; the note exists so nobody "fixes" it later. Change no logic in 4A or 4B.
+
+{% endif %}
+{% endif %}
+Produce a condensed {{ gs.label }} ({{ span(gs.words) }} words).
+
+- Opens with the same first-sentence hook as the {{ P }} article
+- Presents the core argument and 1 to 2 key tensions
+- Ends with: "Read the full analysis on {{ P }}: {{ url_ph }}"
+- Written in a slightly more {{ lf.display_name }}-native voice
+- Does NOT reproduce the full {{ P }} article
+{% if profile.disclosure.mode == "fixed_line" %}
+- Carries the disclosure line in its syndicated form, `{{ identity.disclosure.short_form }}`, placed {{ identity.disclosure.position }}.
+{% else %}
+- Carries NO fixed disclosure line. The operator's disclosure setting (`{{ profile.disclosure.mode }}`) retires the fixed line on every surface this step writes.
+{% endif %}
+{% if gs.subheads == "markdown_h2" %}
+- Subheads, if used, are markdown H2s in title case.
+{% endif %}
+
+{% if deep_mode and dist.deep_dive_tensions is defined %}
+**{{ m.mode_label(deep_mode) }} mode:** Select {{ span(dist.deep_dive_tensions) }} tensions only for the {{ gs.label }}. Note in Step 8 output which tensions were selected and why.
+{% endif %}
+{% endif %}
+{% if ns_ %}
+
+---
+
+## Step 4B: {{ ns_.label }} ({{ ST }} ONLY)
+
+{% if gs %}
+**Skip this step if Article Type is {{ GT }}. Run Step 4A instead.**
+
+{% endif %}
+### What the {{ ns_.label }} IS (read this before drafting)
+
+The {{ ns_.label }} is **a standalone value unit that happens to point at the {{ P }} article.** It is not a condensed version of the article, and it is not a trailer for it.
+
+The distinction is the whole design:
+
+- **A trailer** teases the argument and withholds the payoff, so the subscriber gets nothing unless they click. That is a bad deal for someone who chose to subscribe, and it trains them to stop opening.
+- **A twin** reproduces the article at roughly full length, so there is no reason to click through at all.
+- **A standalone value unit** delivers ONE complete, usable takeaway that the subscriber can act on without ever opening {{ P }}, and then opens a door to the deeper treatment. It stands on its own. It is clearly a slice, not the whole pie.
+
+**Operational rule:** Select ONE idea from the {{ P }} article. Develop it fully, to resolution, including its practical application. Do not attempt to carry the article's full argument arc. The {{ P }} piece is where the other tensions, the additional examples, and the full analytical build live{% if share_on %}, and the {{ fl }} callout names exactly that{% endif %}.
+
+If you find yourself compressing three tensions into thin paragraphs, stop. That is the twin failure mode. Pick one and take it all the way down.
+
+### Target length
+
+**{{ ns_.words | range_words }} words.** {% if host.capabilities.shell %}Validate with `wc -w` on the body.{% else %}{{ fb.shell("count the body's words") }}{% endif %} Adjust if outside range.
+
+This range is set by two constraints. First, {{ lf.display_name }}'s own newsletter guidance clusters around {{ ns_.external_guidance_words | range_words }} words, with tighter recommendations at {{ ns_.external_guidance_tight_words | range_words }}; nothing credible recommends running a newsletter to full deep-dive length. Second, one complete takeaway developed to resolution simply does not need the article's length. If the draft is running long, the likely cause is that a second idea crept in. Cut it.
+
+Against a {{ profile.modes[series_mode].words | range_words }} word {{ ST }} {{ m.mode_label(series_mode) }}, this puts the newsletter at roughly a third of the {{ P }} article. The gap is the point.{% if share_on %} It is what makes the {{ fl }} callout an honest offer rather than a redundant one.{% endif +%}
+
+### Title options (produce BOTH; user selects)
+
+**Title Option A ({{ P }}-matched):** The full {{ P }} compound title, exactly as published on {{ P }}. Format: `{{ ser.title_prefix }}[Topic]{{ ser.separator }}[Subtitle]`. The series separator is retained because this is the only context where the em dash rule allows it ({{ P }} and {{ lf.display_name }} platform title convention).
+
+**Title Option B ({{ lf.display_name }}-optimized):** {{ span(ns_.title_option_b_chars) }} characters. No em dash. No series prefix. Written for inbox preview and notification badge impact. Curiosity-pulling rather than summarizing. Use one of these patterns or a justifiable variant:
+{% set ntp = dist.newsletter_title_patterns if dist.newsletter_title_patterns is defined else [] %}
+{% set dtp = domain.social_examples.newsletter_title_patterns if (domain.social_examples is defined and domain.social_examples.newsletter_title_patterns is defined) else [] %}
+{% for pat in ntp[:2] + dtp + ntp[2:] %}
+- "{{ pat }}"
+{% endfor %}
+
+Label the two options clearly:
+
+```
+Title Option A ({{ P }}-matched):
+[full compound title]
+
+Title Option B ({{ lf.display_name }}-optimized):
+[shorter alternative]
+```
+
+### Preview text optimization
+
+The first {{ ns_.preview_chars }} characters of the Newsletter body must function as a coherent push notification preview. Lead with a specific claim or named tension. Do not open with "In this week's edition" or any meta-framing; subscribers see this as a notification badge before they open the edition. The opening line should be independently arresting.
+
+### Structural beats
+
+1. **Hook** (1 to 2 short paragraphs). Different opening than the {{ P }} version is allowed and often preferred. Preview-text optimized per rule above.
+{% if profile.disclosure.mode == "fixed_line" %}
+2. **Disclosure line.** Carry the syndicated form, `{{ identity.disclosure.short_form }}`, placed {{ identity.disclosure.position }}.
+{% else %}
+2. **No fixed disclosure line.** The operator's disclosure setting (`{{ profile.disclosure.mode }}`) retires it. Do not insert one here either; it is the same cue as on the {{ P }} story.
+{% endif %}
+3. **Series orienting sentence** (same convention as the {{ P }} {{ ST }} writer step requires). Adapt phrasing if the {{ lf.display_name }} opening reorders relative to {{ P }}.
+4. **The single takeaway, developed to resolution.** Name the one idea, then take it all the way down: what it is, why the common handling of it fails, what it costs in practice. {% if ns_.subheads == "bold_line" %}Use bolded standalone title-case lines as subheaders (the {{ ns_.label }} editor has no markdown H2) that scan well in the {{ lf.display_name }} reader.{% else %}Use H2 subheaders that scan well in the {{ lf.display_name }} reader.{% endif %} {{ v.paragraph_rule() }} Do NOT carry the {{ P }} article's full argument arc. One idea, fully resolved, beats three ideas thinly sketched.
+5. **The practical "so what."** The subscriber must be able to close the newsletter and do something differently on Monday without ever opening {{ P }}. This is the beat that makes the edition a standalone value unit rather than a teaser. One application, made concrete.
+6. **Closing question for the comments.** This is the key craft difference from the {{ P }} edition. {% if lf.post.comment_weighting is defined and lf.post.comment_weighting %}{{ lf.display_name }} weights comment engagement heavily, so the closing{% else %}The closing{% endif %} must explicitly invite practitioner discussion. Specific question, not "Thoughts?" The question MUST be different from the {{ P }} "{{ closing_header }}" conversation hook so cross-platform readers see two distinct invitations to engage.
+{% if share_on %}
+7. **{{ fl | capitalize }} callout** near the end. Format:
+   ```
+   If you want the full version, including [{{ P }}-only value], here's the {{ fl }}: {{ fl_ph }}
+   ```
+   See "{{ P }}-only value identification" below for how to fill in the bracket automatically.
+{% else %}
+7. **Link callout** near the end. Format:
+   ```
+   If you want the full version, including [{{ P }}-only value], it's here: {{ url_ph }}
+   ```
+   See "{{ P }}-only value identification" below for how to fill in the bracket automatically.
+{% endif %}
+8. **Series tagline as final line** (same as {{ P }}, for brand consistency across surfaces): "{{ ser.tagline }}"
+
+### {{ P }}-only value identification (automatic)
+
+After drafting the {{ ns_.label }}, compare it to the FINAL {{ P }} article and identify what content was cut. Under the one-takeaway design the cut is substantial by construction, roughly two thirds of the {{ P }} article, which makes this callout an honest and compelling offer rather than a token one.
+
+The callout names the most compelling cut piece by category, not by paraphrase. Use this resolution order:
+
+1. **Named extra example or case study** present in {{ P }} but not in Newsletter: "an extra case study on [named entity]"
+2. **A full extra tension or counterargument** present in {{ P }} but not in Newsletter: "an extra tension on [topic]"
+3. **A deeper section on a specific mechanism** present in {{ P }} but not in Newsletter: "the full section on [mechanism]"
+4. **Additional practical applications** present in {{ P }} but not in Newsletter: "[N] additional practical applications"
+5. **A sidebar or caveat** present in {{ P }} but not in Newsletter: "the sidebar on [topic]"
+6. **Anchor density gap** ({{ P }} has {{ profile.modes[series_mode].anchors_min }}+ concrete anchors, Newsletter has fewer): "the full set of practitioner examples"
+
+Pick the FIRST applicable category in the resolution order. Render the bracket text in plain language matching the article's tone (no marketing voice, no "exclusive," no "bonus"). Do not invent content that isn't actually cut from {{ P }}.
+
+### Voice and style
+
+Same rules as the {{ P }} article. Practitioner-oriented, opinionated, first-person voice markers. No em dashes in body prose (Title Option A is the only exception). Conversational without being casual. Varied sentence rhythm. Apply standing content rules.
+
+### Image guidance
+
+{% if images_on %}Use the same hero image as the {{ P }} article ({{ r.lc(r.labels("04")) }} already selected by {{ step("04") }} of the pipeline).{% else %}Use the same hero image as the {{ P }} article.{% endif %} {{ lf.display_name }} newsletter cover crops differently than the {{ P }} feed; the {{ platform.media.feed_crop.safe_focal_zone }} focal point rule continues to apply. Generate a {{ ns_.cover | reject("equalto", "16:9") | list | oxford("or") }} variant only if the first published edition shows a meaningful crop loss.
+{% if ns_.manual_subscribe_line is defined and not ns_.manual_subscribe_line %}
+
+### Subscribe CTA
+
+Do NOT append a "subscribe to this newsletter" line. The {{ lf.display_name }} newsletter platform handles subscriber prompts automatically (push notification + email + profile prompts). A manual subscribe line reads as awkward.
+{% endif %}
+
+### Output labeling
+
+In Step 8, label the {{ ns_.label }} output clearly:
+
+```
+{{ ns_.label }} ({{ ST }})
+Title Option A ({{ P }}-matched): [full compound title]
+Title Option B ({{ lf.display_name }}-optimized): [short alternative]
+Selected Takeaway: [the ONE idea this edition develops to resolution]
+Practical "so what": [the one concrete application the subscriber can act on without opening {{ P }}]
+Word count: [N words, must be {{ ns_.words | range_words }}]
+{{ P }}-only value (used in {{ fl if share_on else "link" }} callout): [resolution category + filled bracket text]
+
+[Newsletter body, paste-ready]
+```
+{% endif %}
+
+---
+
+## Step 5: Score, Select Winners, Select Discovery Sets
+
+For EVERY draft, score 1 to 5 on each of these {{ dist.scoring_criteria }} criteria, with ONE sentence justification each:
+- Platform-native fit
+- Clarity of value without clicking
+- Click-through likelihood without spam signals
+- Risk (mute/ignore/removal)
+- Professional tone (non-clickbait)
+
+Pick EXACTLY ONE winner per platform. For each winner: (a) link strategy used, (b) whether to attach hero image, (c) alt text if image recommended.
+{% if editions %}
+
+**The {{ editions | oxford("and") }} {{ "are" if editions | length > 1 else "is" }} not scored as a draft set.** Each is a single deliverable.{% if ns_ %} The two title options are presented for user selection, not scored against each other.{% endif +%}
+{% endif %}
+
+---
+
+## Step 6: {{ P }}-Internal Promotion Plan
+{% if pf.publication_submission and dist.submission is defined %}
+{% set sub = dist.submission %}
+
+**Publication Submission (within {{ sub.within_hours }} hours):**
+- Identify {{ span(sub.targets) }} {% if cp_on %}{{ platform.terminology.curation_program }}-eligible {% endif %}publications matching this article's topic
+- 1-sentence submission pitch per publication
+{% for p in identity.publications %}
+{% set is_series_pub = series_pub and series_pub[0].id == p.id %}
+{% if is_series_pub %}
+- **{{ ST }}:** {{ p.name }} is the primary publication; confirm the article is submitted there first. Identify {{ span(sub.additional) }} additional {% if cp_on %}{{ platform.terminology.curation_program }}-eligible {% endif %}publications that accept series content in its scope ({{ p.scope }}).
+{% else %}
+- **{{ p.token }}:** {{ p.name }} is the primary publication; confirm the article is submitted there first. Identify {{ span(sub.additional) }} additional {% if cp_on %}{{ platform.terminology.curation_program }}-eligible {% endif %}publications that accept material in its scope ({{ p.scope }}). Do not pitch a publication whose scope belongs to another masthead.
+{% endif %}
+{% endfor %}
+{% if profile.features.external_routing %}
+- **External target (`{{ profile.publication_routing.output_form }}`):** submit to the target publication first; the fallback home publication named in the form is used only if the target declines.
+{% endif %}
+{% endif %}
+
+**Engagement Seeding{% if seed.within_hours is defined %} (within {{ seed.within_hours }} hours){% endif %}:** These are the operator's actions, not the assistant's. The assistant drafts and recommends; the operator comments, replies, and submits.
+- The operator identifies {% if seed.articles is defined %}{{ span(seed.articles) }} {% endif %}related high-engagement articles to comment on substantively (the assistant may draft candidate comments)
+- The operator responds to every comment{% if seed.respond_within_hours is defined %} within {{ seed.respond_within_hours }} hours{% endif +%}
+{% if series_on %}
+- **{{ ST }}:** Prior series installments are natural comment-seeding targets; a substantive comment on a previous installment that links to the new one is contextually appropriate (not spam)
+{% endif %}
+
+**Comment response quality standard:** A strong response adds a new insight, poses a follow-up question, or links to a related article naturally. Does not simply thank or restate. {{ profile.cadence.response_guidance | capitalize }}.
+
+{% if profile.cadence.publish_window %}
+**Timing:** Publish within {{ profile.cadence.publish_window }} ({{ profile.cadence.timezone }}), on the cadence days ({{ profile.cadence.publish_days | map(attribute="day") | list | oxford("and") }}). Avoid late evening and weekends.
+{% elif pd.publish_days is defined %}
+**Timing:** {{ pd.publish_days[0] }} to {{ pd.publish_days[-1] }} remains the strongest day window. For time of day, {{ pd.publish_time_note }}. Avoid late evening and weekends.
+{% else %}
+**Timing:** Treat any specific day or hour as a hypothesis to test against your own stats. Avoid late evening and weekends.
+{% endif %}
+
+---
+
+## Step 7: Publishing Sequence
+
+{% set venues = [P] + (channels | map(attribute="display_name") | list) %}
+**This sequence is the operator's execution plan.** The assistant never posts, schedules, submits, or publishes on {{ venues | oxford("or") }} under any permission mode. Every row below is a copy-paste instruction for the operator, not an action the assistant takes.
+
+| Day | Action | Platform/Venue | Notes |
+|---|---|---|---|
+{% for slot in profile.cadence.sequence %}
+{% for act in slot.actions %}
+{% set a = seq_map[act] if act in seq_map else {"kind": "other"} %}
+{% set ch = (channels | selectattr("id", "equalto", a.channel) | list) if a.channel is defined else [] %}
+{% if a.kind == "publish" %}
+| {{ slot.when }} (publish) | Publish {{ P }} article | {{ P }} | {% if profile.cadence.publish_window %}Within {{ profile.cadence.publish_window }} {{ profile.cadence.timezone }}{% elif pd.publish_days is defined %}Optimal: {{ pd.publish_days[0] }} to {{ pd.publish_days[-1] }}, {{ pd.publish_time_note }}{% endif %} |
+{% elif a.kind == "follower_email" and pf.email_to_followers %}
+| {{ slot.when }} (publish) | **Check "{{ platform.terminology.follower_email | lower }}"** at publish | {{ P }} | REQUIRED.{% if pd.follower_email_higher_rate is defined and pd.follower_email_higher_rate %} Member reads via follower email earn at a higher {{ partner }} rate. This is the cleanest way to make each follower more valuable.{% endif %}{% if pd.follower_email_one_shot_day0 is defined and pd.follower_email_one_shot_day0 %} It is available once, at publish.{% endif %} Do not skip the checkbox. |
+{% elif a.kind == "submission" and pf.publication_submission %}
+| {{ slot.when }} | Submit to publication(s) | {{ P }} | {% if series_pub %}{{ ST }}: {{ series_pub[0].name }} first{% else %}Primary publication first{% endif %} |
+{% elif a.kind == "channel_post" and ch %}
+| {{ slot.when }} | {{ ch[0].display_name }} post | {{ ch[0].display_name }} | {{ ch[0].post.sequence_note if ch[0].post.sequence_note is defined else "" }} |
+{% elif a.kind == "surface" and ch and ch[0].surfaces is defined and a.type in dist.surfaces and dist.surfaces[a.type] in ch[0].surfaces and (a.type != "SERIES" or series_on) %}
+{% set sf = ch[0].surfaces[dist.surfaces[a.type]] %}
+| {{ slot.when }} | {{ sf.label }} | {{ ch[0].display_name }} | **{{ m.type_token(a.type) }} ONLY**{% if sf.sequence_note is defined %}; {{ sf.sequence_note }}{% endif %} |
+{% elif a.kind == "seeding" %}
+| {{ slot.when }} | Comment seeding | {{ P }} | Substantive comments on related articles |
+{% elif a.kind == "monitor" %}
+| {{ slot.when }} | Monitor + respond | All | {% if seed.respond_within_hours is defined %}Within {{ seed.respond_within_hours }} hours on all platforms{% else %}On all platforms{% endif %} |
+{% elif a.kind == "other" %}
+| {{ slot.when }} | {{ act }} | | |
+{% endif %}
+{% endfor %}
+{% endfor %}
+
+---
+
+## Step 7B: Complete and Re-Emit the Rotation Log (Mandatory)
+
+{% if images_on %}
+{{ step("04") }} inserted this run's row with the {{ r.lc(r.labels("04")) }} axes filled and the {{ r.lc(r.labels(owner)) }} axes marked `PENDING`. {{ step(owner) }} completes it.
+{% endif %}
+{% if not rc %}
+
+No channel in this pipeline runs the {{ r.lc(r.labels(owner)) }} rotation: fill those axes with `N/A: channel not in distribution` in the row and in the block below.
+{% endif %}
+
+Re-emit the block in full, with all {{ profile.rotation.axes | length }} axes populated:
+
+{{ r.log_block(owner) | trim }}
+
+{{ r.complete_row(owner) | trim }}
+
+The block above is still emitted in the run output as a human-readable confirmation, but the file write is what makes it durable.
+
+{{ r.standalone_carry(owner) | trim }}
+
+---
+
+## Step 8: Output Format (Return in This Exact Order)
+
+{% if host.capabilities.file_write %}
+**Write this output to `{{ m.run_file("social.md") }}` with {{ m.tool("file_write", "your file write tool") }}, in addition to returning it in the run.** Items 1 through {{ items | length }} go in the file verbatim, including Section {{ final_n }}'s {{ channels | length }} winner blocks.
+{% else %}
+**Return this output in the run.** {{ fb.file_write(m.run_file("social.md")) }} Items 1 through {{ items | length }} go in the file verbatim, including Section {{ final_n }}'s {{ channels | length }} winner blocks.
+{% endif %}
+
+{% for it in items %}
+{% set n = loop.index %}
+{% if it == "inputs" %}
+{{ n }}. Extracted Inputs (Article Type confirmed; URL placeholder{% if tags_on %}; tags acknowledged{% endif %}; closing check results for the article's type)
+{% elif it == "norms" %}
+{{ n }}. Platform best-practice bullets{% if dist.norms_per_platform is defined %} ({{ span(dist.norms_per_platform) }} per platform){% endif +%}
+{% elif it == "discovery" %}
+{{ n }}. Discovery Sets by Platform (Set A and Set B for each{% if series_on and ser.hashtags %}; {{ ST }}: note on series hashtag{% endif %})
+{% elif it.startswith("drafts:") %}
+{% set c = (channels | selectattr("id", "equalto", it[7:]) | list)[0] %}
+{% if rc and c.id == rc.id %}
+{{ n }}. {{ c.display_name }} rotation declarations (History lines, Chosen {{ hook_axis.label }}{% if struct_axis %}, Chosen {{ struct_axis.label }}, Never-both check{% endif %}) + {{ c.display_name }} drafts ({{ n_drafts }}) + link strategy per draft
+{% elif c.features.communities is defined and c.features.communities %}
+{{ n }}. {{ c.display_name }} drafts ({{ n_drafts }}) + link guidance
+{% else %}
+{{ n }}. {{ c.display_name }} drafts ({{ n_drafts }}){% if c.post.max_chars is defined %} + char counts{% endif +%}
+{% endif %}
+{% elif it == "longform" %}
+{% if gs %}
+{{ n }}. **({{ GT }})** {{ gs.label }} ({{ span(gs.words) }} words{% if deep_mode %}; note which tensions selected for {{ m.mode_label(deep_mode) }}{% endif %})
+{% endif %}
+{% if ns_ %}
+   **({{ ST }})** {{ ns_.label }} ({{ ns_.words | range_words }} words; BOTH title options labeled A and B for user selection; Selected Takeaway named; practical "so what" named; word count shown; {{ P }}-only value used in {{ fl if share_on else "link" }} callout named explicitly)
+{% endif %}
+{% elif it == "scoring" %}
+{{ n }}. Scoring tables + Winners + winning discovery set per platform{% if editions %} (long-form editions are not scored){% endif +%}
+{% elif it == "promotion" %}
+{{ n }}. {{ P }}-Internal Promotion Plan
+{% elif it == "sequence" %}
+{{ n }}. Publishing Sequence table
+{% elif it == "final" %}
+{{ n }}. FINAL: Best Posts (Copy/Paste Ready Only)
+{% elif it == "rotation" %}
+{{ n }}. ROTATION LOG block (completed, all {{ profile.rotation.axes | length }} axes)
+{% endif %}
+{% endfor %}
+
+---
+
+## Section {{ final_n }} Formatting Rules (Mandatory)
+
+- Output EXACTLY {{ channels | length }} winner block{{ "s" if channels | length != 1 else "" }}: {{ channels | map(attribute="display_name") | join(", ") }}
+- Each block begins with platform label EXACTLY as written:
+
+```
+{% for c in channels %}
+PLATFORM: {{ c.display_name }}
+{% endfor %}
+```
+
+- Post text immediately after label line
+- Section {{ final_n }}: ONLY the {{ channels | length }} labeled block{{ "s" if channels | length != 1 else "" }}; no bullets, tables, or extra blank lines
+- No character counts in Section {{ final_n }}
+{% for c in channels %}
+{% if not c.features.hashtags %}
+- {{ c.display_name }} winner: {% if c.post.self_disclosure is defined %}disclosure line + {% endif %}discussion question + link guidance
+{% elif c.post.hashtags.min > 0 %}
+- {{ c.display_name }} winner: hashtags at end
+{% else %}
+- {{ c.display_name }} winner: hashtags OR none
+{% endif %}
+{% endfor %}
+{% if editions %}
+- The {{ editions | oxford("and") }} {{ "are" if editions | length > 1 else "is" }} NOT included in Section {{ final_n }}. {{ "They appear in their" if editions | length > 1 else "It appears in its" }} own labeled output block earlier in the response (per Step 8 item {{ items.index("longform") + 1 }}).
+{% endif %}
+- The ROTATION LOG block is NOT part of Section {{ final_n }}. It follows Section {{ final_n }} as its own final block (Step 8 item {{ items.index("rotation") + 1 }}).

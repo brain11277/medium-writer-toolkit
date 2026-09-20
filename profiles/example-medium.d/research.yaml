@@ -1,0 +1,12 @@
+# Production step 1 (research). Values from the source step.
+steps:
+  research:
+    # Modes that carry the deeper requirement wording ("name who holds each position",
+    # "one hook for the opening, one for the conclusion"). Other modes get the base wording.
+    deep_modes: [DEEP_DIVE]
+    # How many vantage-point framings the Author Credibility Angles section asks for.
+    credibility_angles: "2 to 3"
+    # DEEP DIVE handoff: how many of the article's questions and counterargument framings
+    # the Handoff Summary carries.
+    handoff_top_questions: "3 to 4"
+    handoff_counterarguments_min: 2

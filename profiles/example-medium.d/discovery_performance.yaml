@@ -1,0 +1,4 @@
+# Discovery step 3 (performance patterns): how many patterns the summary carries.
+steps:
+  discovery_performance:
+    patterns: [3, 7]

@@ -1,0 +1,85 @@
+{
+  "root": "..",
+  "paths": {
+    "state": "state/",
+    "output": "output/",
+    "discovery_output": "output/discovery/",
+    "backups": "state/archive/"
+  },
+  "files": {
+    "corpus_full": "corpus-full.md",
+    "corpus": "corpus.md",
+    "spent_evidence": "spent-evidence.md",
+    "published_index": "published-index.md",
+    "topic_queue": "topic-queue.md",
+    "aliases": "corpus-aliases.tsv"
+  },
+  "stoplist": "stoplist.txt",
+  "article_types": [
+    "GENERAL",
+    "SERIES"
+  ],
+  "publications": [
+    "YOUR_PUBLICATION",
+    "YOUR_SECOND_PUBLICATION"
+  ],
+  "external_form_prefix": "external:",
+  "article_id": {
+    "pattern": "[0-9a-f]{12}",
+    "url": "https://medium.com/p/{article_id}"
+  },
+  "published_index": {
+    "published_sections": [
+      "Your Weekly Series installments",
+      "All other published stories"
+    ],
+    "scheduled_section": "Scheduled, not yet published",
+    "date_column": "Date",
+    "id_column": "Article ID",
+    "unassigned": "UNASSIGNED"
+  },
+  "commitment": {
+    "file": "publish-checklist.md",
+    "draft_file": "draft.md",
+    "marker": "COMMITMENT",
+    "fields": {
+      "Slug": "slug",
+      "Article Type": "type",
+      "Publication": "pub",
+      "Lifecycle": "lifecycle",
+      "Target slot": "slot",
+      "Article ID": "id"
+    },
+    "min_fields": 4,
+    "scan_lines": 12,
+    "lifecycle": {
+      "drafted": "DRAFTED",
+      "scheduled": "SCHEDULED",
+      "published": "PUBLISHED"
+    },
+    "unassigned": "UNASSIGNED",
+    "no_id": "NONE"
+  },
+  "topic_queue": {
+    "statuses": [
+      "OPEN",
+      "COMMITTED",
+      "PUBLISHED",
+      "RETIRED",
+      "DROPPED"
+    ],
+    "open": "OPEN",
+    "expiry_days": 90
+  },
+  "corpus": {
+    "fields": [
+      "Title",
+      "Thesis",
+      "Positions",
+      "Retracts",
+      "Links",
+      "Spent"
+    ],
+    "thesis_max_words": 25
+  }
+}

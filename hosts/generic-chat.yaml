@@ -1,0 +1,24 @@
+id: generic-chat
+display_name: "Generic chat assistant (no tools)"
+description: >
+  The proof that the kit is tool-agnostic. Every capability is off, so every step renders
+  its manual fallback: the operator pastes inputs in and saves outputs by hand.
+capabilities:
+  web_search: false
+  web_fetch: false
+  web_search_domain_filter: false
+  archive_search: false
+  archive_read: false
+  archive_write: false
+  archive_trash: false
+  archive_pagination: false
+  authenticated_browser: false
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: false
+  file_write: false
+  state_edit_in_place: false
+  shell: false
+  code_execution: false
+  subagents: false
+  conversation_memory: false
+  long_context_tokens: 128000

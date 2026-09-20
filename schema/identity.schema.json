@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Identity",
+  "description": "Everything that names a real person or account. The real file, identity.local.yaml, is gitignored; the repo ships identity.example.yaml.",
+  "type": "object",
+  "required": ["author", "publications"],
+  "additionalProperties": false,
+  "properties": {
+    "author": {
+      "type": "object",
+      "required": ["name", "short_name"],
+      "properties": {
+        "name": {"type": "string"},
+        "short_name": {"type": "string"},
+        "handles": {"type": "object", "additionalProperties": {"type": "string"}},
+        "email": {"type": "string"},
+        "audience_line": {"type": "string"},
+        "context": {"type": "string"}
+      }
+    },
+    "publications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "token", "accepts_types"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "token": {"type": "string", "description": "Enum token used in state rows and output lines."},
+          "slug": {"type": "string"},
+          "scope": {"type": "string", "description": "Masthead scope, used to infer the home publication."},
+          "accepts_types": {"type": "array", "items": {"type": "string"}},
+          "voice_variance": {"type": "string"},
+          "communities": {"type": "object", "description": "Per social platform: primary and secondary communities."}
+        }
+      }
+    },
+    "series": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "type_token", "title_prefix", "separator", "tagline"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "abbreviation": {"type": "string"},
+          "type_token": {"type": "string"},
+          "title_prefix": {"type": "string"},
+          "separator": {"type": "string"},
+          "tagline": {"type": "string"},
+          "gated_to_publication": {"type": "string"},
+          "hashtags": {"type": "array", "items": {"type": "string"}},
+          "publish_day": {"type": "string"},
+          "successor_line": {"type": "string"},
+          "follow_line": {"type": "string"}
+        }
+      }
+    },
+    "disclosure": {
+      "type": "object",
+      "properties": {
+        "article_form": {"type": "string"},
+        "position": {"type": "string"},
+        "short_form": {"type": "string"}
+      }
+    },
+    "archive": {
+      "type": "object",
+      "properties": {
+        "folder_id": {"type": "string"},
+        "folder_name": {"type": "string"},
+        "path": {"type": "string"},
+        "owner_email": {"type": "string"},
+        "coverage_note": {"type": "string"}
+      }
+    },
+    "coined_terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["term"],
+        "properties": {"term": {"type": "string"}, "note": {"type": "string"}}
+      }
+    },
+    "follow_line": {"type": "string"},
+    "policies": {"type": "object", "additionalProperties": {"type": "string"}}
+  }
+}

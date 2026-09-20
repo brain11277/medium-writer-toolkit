@@ -1,0 +1,48 @@
+{#- State template: article-metrics.md (ADR-010: gated by discovery step 3).
+    Column names come from platform.terminology. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% if "3" not in profile.pipeline.discovery %}
+{{ sm.disabled("article-metrics.md", "the profile runs no discovery performance step") }}
+{% else %}
+{% set term = platform.get("terminology", {}) %}
+{% set unit = term.get("metrics_unit", "Impressions") %}
+{% set stats = term.get("stats_page", "the platform's stats page") %}
+{% set stale = profile.empirical.metrics_staleness_days.value %}
+{% set labels = profile.empirical.sample_size_labels %}
+# Article Metrics
+
+Per-article performance, captured by hand from {{ stats }}. One row per published article.
+
+Last updated: NEVER
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {{ sm.step("discovery", "3", cap=true) }}, to ground a verdict in how comparable articles performed. |
+| **Write** | Operator maintained, from {{ platform.display_name }}'s statistics. No step writes this file. |
+
+{{ sm.discipline("operator maintained", "The operator re-captures the whole table from " ~ stats ~ " and updates the `Last updated` line in the same edit. Rows are keyed on the article ID and match the published tables of `" ~ m.state("published-index.md") ~ "` one to one.") }}
+
+**Staleness.** {% if profile.metrics.staleness_basis == "last_publish" %}The table is stale when an article published after `Last updated` is missing from it, or when it is more than {{ stale }} days older than the most recent publish.{% else %}The table is stale when `Last updated` is more than {{ stale }} days old.{% endif %} A stale table is reported, never silently used.
+
+## Read this before using any number here
+
+- **{{ unit }}** are the times a story was shown to a reader. **Views** are opens. **Reads** are the platform's read-completion count.
+{% if term.get("metrics_view_rate") %}
+- **View rate**: {{ term.metrics_view_rate }}. **Read ratio** is Reads divided by Views.
+{% else %}
+- **View rate** is Views divided by {{ unit }}. **Read ratio** is Reads divided by Views.
+{% endif %}
+- A value the platform reports abbreviated (for example `1.2K`) is flagged `~` and is not exact. Never treat a `~` row as precise.
+- `-` means the platform reported no figure. A blank means not captured.
+- **Sample size decides what a pattern may be called:** {{ labels.meaningful }} or more articles is meaningful, {{ labels.preliminary }} or more is preliminary, fewer than {{ labels.anecdotal_below }} is anecdotal.
+
+## Full catalog
+
+| Date | Title | Pub | Type | Article ID | {{ unit }} | Views | Reads | View rate | Read ratio |{% if platform.features.get("paywall") %} Earnings |{% endif %} ~ |
+|---|---|---|---|---|---|---|---|---|---|{% if platform.features.get("paywall") %}---|{% endif %}---|
+
+`Pub` is `{{ m.pub_tokens("`, `") }}`. `Type` is `{{ m.type_tokens("`, `") }}`.
+{% endif %}

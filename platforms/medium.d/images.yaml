@@ -1,0 +1,15 @@
+# Production step 4 (images). Editor facts used for image placement.
+media:
+  editor_widths:
+    full: "Full-width"
+    standard: "Standard centered"
+terminology:
+  story_preview: "Story Preview"
+
+citations:
+  - claim: "The editor offers full-width and standard centered image widths; the feed thumbnail and story preview crop the cover"
+    keys: [media.editor_widths, terminology.story_preview]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

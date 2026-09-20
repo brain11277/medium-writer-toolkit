@@ -1,0 +1,25 @@
+# Host template. Copy to hosts/<id>.yaml. Declare only what the AI tool can actually do;
+# every capability set to false renders its manual fallback. Never put editorial content
+# here. conversation_memory must stay false: pipeline state lives in files.
+
+id: REPLACE_ME
+display_name: REPLACE_ME
+capabilities:
+  web_search: false
+  web_fetch: false
+  web_search_domain_filter: false
+  archive_search: false
+  archive_read: false
+  archive_write: false
+  archive_trash: false
+  archive_pagination: false
+  authenticated_browser: false
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: false
+  file_write: false
+  state_edit_in_place: false
+  shell: false
+  code_execution: false
+  subagents: false
+  conversation_memory: false
+  long_context_tokens: 128000

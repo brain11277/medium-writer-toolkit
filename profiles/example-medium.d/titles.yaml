@@ -1,0 +1,31 @@
+# Production step 3 (titles and SEO). Values from the source step.
+# Platform limits live in platforms/<id>.yaml fields; the series compound title overhead
+# is derived (derived.title_overhead).
+titles:
+  candidates:
+    # Series articles confirm the fixed prefix and optimize only the subtitle.
+    series_subtitles: 3
+    # How many finalists per category the selection rubric scores.
+    finalists: 2
+  keyphrase:
+    words: [2, 6]
+    secondary_terms: 3
+    long_tail_queries: 3
+  # Confidence scores on every candidate are out of this many points.
+  confidence_scale: 20
+  # The selection rubric scores each dimension on this range.
+  rubric_scale: [1, 5]
+  floors:
+    # No candidate below this Specificity score advances.
+    specificity_min: 4
+    # A Length discipline score this low disqualifies (it marks a length over the cap).
+    length_disqualified_score: 1
+  rubric:
+    - {dimension: "Clarity", measures: "Topic and angle immediately clear?"}
+    - {dimension: "Specificity", measures: "Avoids vague generalities? Concrete anchor present?"}
+    - {dimension: "Credibility", measures: "Feels like something a serious publication would run?"}
+    - {dimension: "Intent match", measures: "Matches what the target reader is looking for?"}
+    - {dimension: "Distinctiveness", measures: "Stands out from what's already written on this topic?"}
+    - {dimension: "Emotional resonance", measures: "Signals reading this will change how the reader feels about something they care about?"}
+    - {dimension: "Promise kept", measures: "Does the article actually deliver what this headline or subtitle implies?"}
+    - {dimension: "Length discipline", measures: "Does it render in full on a mobile feed card, with the anchor visible before any truncation point?"}

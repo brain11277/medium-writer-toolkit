@@ -1,0 +1,142 @@
+{#- Copy-paste invocation strings for every pipeline, gate and follow-up (build prompt,
+    runtime/INVOCATION). Every phrase here is also stated in the orchestrator that accepts
+    it; both render from the same config. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% set P = platform.display_name %}
+{% set series = identity.series[0] if (profile.features.series and identity.series) else none %}
+{% set g = profile.gates %}
+# Invocation Strings
+
+Paste these into your AI assistant exactly as written, replacing the bracketed parts. Every
+phrase here is one the rendered orchestrators accept. Override phrases are literal: only the
+exact phrase counts.
+
+Pipeline: `{{ profile.id }}`, rendered for `{{ host.id }}`.
+
+{% if profile.pipeline.production %}
+## Production: write one article
+
+Start a run (the orchestrator is `{{ profile.paths.pipeline }}production/00-orchestrator.md`):
+
+```
+Run the {{ P }} pipeline on: [your topic]
+```
+
+{% if series %}
+A {{ m.type_token("SERIES") }} installment:
+
+```
+Run the {{ P }} pipeline on: [your topic]
+Article Type: {{ m.type_token("SERIES") }}
+Series Position: [e.g., Part N of M]
+```
+
+{% endif %}
+{% if profile.features.topic_queue %}
+A topic already parked in the queue (`{{ m.state("topic-queue.md") }}`):
+
+```
+Run the {{ P }} pipeline on topic [N]
+```
+
+{% endif %}
+Optional inputs, one per line after the topic:
+
+```
+Article Mode: {{ m.mode_tokens(" or ") }}
+{% if profile.voice.reader_levels | length > 1 %}
+Reader Level: {{ profile.voice.reader_levels | join(" or ") }}
+{% endif %}
+{% if profile.voice.tone_modes | length > 1 %}
+Tone Mode: {{ profile.voice.tone_modes | join(" or ") }}
+{% endif %}
+Author context: [your relevant vantage point]
+Search anchor: [named entity from Discovery | SEARCH-EXEMPT]
+Prior articles: [title + one-line summary]
+Constraints: [anything to avoid, angle preference]
+Closing CTA: {{ profile.closing.cta_modes | join(" / ") }}
+```
+
+Resume a stopped run (the orchestrator reloads everything from disk):
+
+```
+Resume pipeline from Step [N] in {{ profile.paths.output }}YYYY-MM-DD-[slug]/
+```
+
+{% if series and g.topic_concreteness.enabled %}
+Re-run the {{ m.type_token("SERIES") }} topic check after revising the topic:
+
+```
+Resume pipeline from Step {{ g.topic_concreteness.resume_token }}
+```
+
+{% endif %}
+{% if g.archive_scan.enabled %}
+Continue past an archive-scan duplicate halt (only these phrases count):
+
+```
+{% for ph in g.archive_scan.override_phrases %}
+{{ ph }}
+{% endfor %}
+```
+
+{% endif %}
+{% if profile.features.open_decisions %}
+Defer an open decision that paused the run (adds one flag and continues):
+
+```
+{{ g.open_decisions.defer_phrase }}
+```
+
+{% endif %}
+{% if profile.features.published_index %}
+After you publish, record the article so the next run's coverage check can see it:
+
+```
+promote [final title] in the published index
+```
+
+{% endif %}
+{% endif %}
+{% if profile.pipeline.discovery %}
+## Discovery: is this topic worth writing?
+
+The orchestrator is `{{ profile.paths.pipeline }}discovery/00-orchestrator.md`.
+
+{% for key, mode in profile.discovery.modes.items() %}
+```
+{{ mode.invocation }}
+```
+
+{% endfor %}
+Resume a stopped discovery run:
+
+```
+Resume discovery from Step [N]
+```
+
+{% if profile.features.series %}
+Approve a series after a series flag ({% for mo in profile.discovery.series_approval_modes %}{{ profile.discovery.modes[mo | string].label }}{% if not loop.last %} or {% endif %}{% endfor %}):
+
+```
+{{ profile.discovery.series_approval_phrase }}
+```
+
+{% endif %}
+A WRITE verdict ends with a kickoff script: paste it as the start of a production run.
+
+{% endif %}
+{% if profile.pipeline.remediation %}
+## Remediation: fix and re-share a published article
+
+The pipeline is `{{ profile.paths.pipeline }}remediation/00-remediation.md`. Give it the article and where it lives:
+
+```
+Run remediation on: [canonical URL of the published article]
+Source: [path to the article's archive document or saved text, or paste it]
+Re-share reason: [optional]
+```
+
+Remediation proposes edits and a re-share package. It asks before writing anything to the archive.
+
+{% endif %}

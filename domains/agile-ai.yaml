@@ -1,0 +1,163 @@
+id: agile-ai
+display_name: "Agile, AI, and AI ethics"
+description: >
+  Agile practice and delivery, AI tooling in practitioners' hands, and AI ethics,
+  governance and responsible AI. Everything here is true of the subject area on any
+  platform. Author coinages are identity (identity.coined_terms), never listed here.
+niche_label: "AI / Agile / AI Ethics"
+
+terminology_rules:
+  - term: Agile
+    rule: "always capitalized"
+  - term: AI
+    rule: "expand on first reference as Artificial Intelligence (AI)"
+
+concreteness_anchors:
+  categories:
+    - id: ceremony
+      label: "Named ceremony"
+      values: [Sprint Planning, Daily Scrum, Sprint Review, Retrospective, Backlog Refinement, Standup, Daily Standup, Demo, Planning Poker]
+    - id: principle
+      label: "Named principle or value"
+      values: [Individuals and Interactions, Working Software, Customer Collaboration, Responding to Change]
+      pattern: '"Agile Principle N" (where N is 1 to 12)'
+      note: "extends to established named concepts such as Agile Mindset, not only numbered principles and verbatim Manifesto values"
+    - id: role
+      label: "Named role"
+      values: [Product Owner, Scrum Master, Engineering Manager, Agile Coach, AI Coach, Product Manager, Project Manager, Program Manager, Engineering Lead, Tech Lead]
+    - id: framework
+      label: "Named framework or methodology"
+      values: [Scrum, Kanban, XP, SAFe, LeSS, Nexus, Scrumban, BDD, TDD, DevOps, ATDD]
+    - id: technique
+      label: "Named technique or artifact"
+      values: [Story Points, Velocity, Impact Mapping, MoSCoW, INVEST, T-shirt Sizing, User Story, Definition of Done, Definition of Ready, Burn-down Chart, Burn-up Chart, Cumulative Flow Diagram, Acceptance Criteria, Acceptance Tests]
+  rephrase_examples:
+    - abstract: "The Feedback Loop Is the Product"
+      concrete_topics: ["Sprint Review", "Continuous Feedback"]
+  anchor_types_that_count:
+    - label: "Named real person with attribution"
+      example: '"[Full Name], a homeowner in [County]"'
+    - label: "Named organization"
+      example: "specific company, regulator, university, publication, court, agency"
+    - label: "Specific numerical claim with source"
+      example: '"267% surge in wholesale electricity costs," "10% of the county''s daily water supply"'
+    - label: "Named technique or framework"
+      example: "Scrum, Kanban, BDD, Impact Mapping, INVEST, MoSCoW"
+    - label: "Named real-world case"
+      example: "city, project, lawsuit, product, court ruling, specific event"
+    - label: "Named publication or study"
+      example: "Bloomberg, Reuters, Standish Group, Harvard Electricity Law Initiative"
+  does_not_count:
+    - 'Voice markers ("I''ve watched...", "I''d argue...", "In my experience...") create human voice but not reader-anchoring concreteness'
+    - 'Generalizations dressed as observations ("teams often find...", "many practitioners...", "leaders sometimes...")'
+
+citation_sources:
+  general_examples: ['"Bloomberg reported that..."', '"a Harvard Electricity Law Initiative analysis found..."', '"according to [Name], [claim]..."', '"as Reuters has noted..."']
+  series_examples: ['"As noted on scrum.org..."', '"Agile coach [Name] puts it this way..."', '"The Standish Group''s research found..."']
+  series_research_sources: [scrum.org, named Agile coaches, the Agile Manifesto, dev.to]
+
+tag_pools:
+  broad: [Technology, Business, Leadership, Productivity, Innovation, Strategy, Entrepreneurship, Design, Future Of Work]
+  niche_groups:
+    - id: ai_technology
+      label: "AI & Technology"
+      tags: [Artificial Intelligence, Machine Learning, AI, Software Engineering, Data Science, Tech, Deep Learning, Natural Language Processing]
+    - id: agile_product
+      label: "Agile & Product"
+      tags: [Agile, Software Development, Product Management, Management, Startup, Engineering, DevOps, Scrum]
+    - id: ethics_society
+      label: "Ethics & Society"
+      tags: [Ethics, AI Ethics, Society, Policy, Workplace, Culture, Diversity, Education, Politics, Psychology]
+  excluded: [Writing, Self Improvement, Life Lessons, Mindfulness, Motivation]
+  excluded_when:
+    - tags: [Productivity]
+      condition: "for Agile-adjacent content unless genuinely about personal productivity"
+    - tags: [Marketing]
+      condition: "unless the article is specifically about marketing"
+  boundary_tags:
+    - tag: Leadership
+      note: "strong for practice-focused publications; works for governance publications only on accountability-focused pieces"
+    - tag: Politics
+      note: "governance publications only, on regulation and enforcement pieces; carries feed-quality risk"
+    - tag: Diversity
+      note: "leans toward governance publications on bias and fairness pieces"
+    - tag: Design
+      note: "weak everywhere; treat as a dead slot unless the article is genuinely about design"
+  near_duplicates_example: '"Tech" and "Technology"'
+  series_community: [Agile, Scrum, Software Development, Engineering, DevOps]
+
+displacement_watchlist:
+  window_days: 90
+  groups:
+    - id: agile_lean
+      label: "Agile / Lean"
+      names: [Donald Reinertsen, Mike Cohn, Henrik Kniberg, David Marquet, Nicole Forsgren, Jeff Sutherland, Esther Derby, Mary Poppendieck]
+      query_examples: ["[topic] Reinertsen", "[topic] Cohn", "[topic] Marquet"]
+    - id: ai_ethics
+      label: "AI / AI Ethics"
+      names: [Mustafa Suleyman, Gary Marcus, Margaret Mitchell, Timnit Gebru, Emily Bender, Ethan Mollick, Cassie Kozyrkov]
+      query_examples: ["[topic] Gary Marcus", "[topic] Margaret Mitchell"]
+  query_template: "[topic] {name}"
+
+adjacencies:
+  cap_per_run: 4
+  starter_set:
+    - engineering management
+    - product management
+    - org design and change management
+    - DevOps and SRE culture
+    - AI governance and policy
+    - workplace technology adoption
+  justification_example: '"DevOps and SRE culture, because the proposed Agile-AI topic intersects with deployment frequency metrics that DevOps owns."'
+
+rotation_aperture:
+  primary: [Agile, AI, AI Ethics, Responsible AI]
+  plus_adjacencies: 1
+  tilt_rules:
+    - when: "the topic or scope is squarely AI ethics, responsible AI, or governance"
+      weight_toward: [AI Ethics, Responsible AI, AI governance and policy]
+    - when: "the topic is squarely Agile or tooling"
+      weight_toward: [Agile, AI tooling, the Agile-AI intersection]
+  scope_examples: ["AI ethics this week", "Agile adjacencies only"]
+
+search_anchor_exemplars:
+  people: [Robert C. Martin, Edgar Schein, Melvin Conway, Kimberlé Crenshaw]
+  organizations: [FAANG, Uber, Google, Anthropic]
+  artifacts: [Definition of Done, Cumulative Flow Diagram, Story Points, Kanban, Conway's Law, Niko-Niko Calendar, BDD]
+  roles: [Product Owner, Scrum Master, Agile Coach, Senior Engineer]
+  comparisons: [Scrum.org vs Scrum Alliance, Project Manager vs Product Manager, Adoption vs Transformation]
+  institutions: [SAFe, Scrum Alliance, PMI, EU AI Act]
+  qualifying_example: '"Your prompt library is your definition of done" contains a qualifying anchor (Definition of Done).'
+  non_qualifying_example: '"Loop engineering is real" does not, because the term has no established search demand.'
+
+image_cliches:
+  - subdomain: AI
+    items: [glowing neural networks, humanoid robots at keyboards, binary code backgrounds, circuit board close-ups, glowing brain illustrations, hands shaking over a circuit board, robot vs. human imagery, floating data visualizations with neon glow]
+  - subdomain: Agile
+    items: [kanban boards, post-it note walls, sprint countdown clocks, team scrums, velocity charts, standups in front of whiteboards, 'generic "collaboration" imagery']
+  - subdomain: Ethics
+    items: [scales of justice, surveillance camera arrays, shadowy figures, 'abstract "watchdog" imagery', handcuffs, prison bars, red warning symbols overlaid on tech]
+
+saturation_layers:
+  surface_label: "LinkedIn thought-leader posts"
+  surface_layer_name: "LinkedIn-thought-leader-fluff layer"
+  surface_short: "LinkedIn-fluff layer"
+  depth_label: "deep practitioner analyses"
+  example: "A topic with 50 LinkedIn thought-leader posts and zero deep practitioner analyses is underserved at practitioner depth, not saturated."
+
+social_examples:
+  challenge_belief: "a widely held Agile or AI belief"
+  moment_scenes: "a standup, a planning session, a retro"
+  newsletter_title_patterns: ["Why [practice] keeps failing in the Age of AI", "[Topic] in the Age of AI"]
+
+examples:
+  metaphorical_headlines: ["Why Feedback Loops Matter", "The Truth About Agile", "When Process Becomes Theater"]
+  abstract_series_topics: ["The Feedback Loop Is the Product", "Sensemaking, Not Ticket Tidy-Up"]
+  series_title_topic: "Agile Principle 10"
+  series_title_subtitle: "Doing Less, Better"
+  subhead_examples: ["prioritize value: saying no to low-value work", "the power of doing less, better", "why teams over-engineer when deadlines loom"]
+
+corpus:
+  # Evidence aliases are operator history, not domain data: they live in
+  # state/<profile>/corpus-aliases.tsv (template in state/_template/).
+  stoplist_file: "domains/agile-ai.stoplist.txt"

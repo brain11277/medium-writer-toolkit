@@ -1,0 +1,483 @@
+# A worked example profile, with placeholder identity values. Every operator option
+# (x-decision in schema/profile.schema.json) carries one plausible choice so the rendered
+# pipeline is complete and readable; see docs/12-operator-decision-points.md for the
+# alternatives. Copy this file and change what does not suit you. The numbers in the
+# `empirical:` block are examples, not measurements: see docs/07-state-files.md,
+# "How to measure yours".
+
+id: example-medium
+display_name: "Example: analytical essays on Medium"
+description: >
+  Analytical practitioner essays on Agile, AI and AI ethics, published on Medium across two
+  home publications with a weekly educational series, distributed to four social channels,
+  archived to a document-store folder, run unattended by a desktop agent.
+platform: medium
+distribution_channels: [linkedin, bluesky, mastodon, reddit]
+domain: agile-ai
+host: desktop-agent-with-connectors
+identity_ref: identity.example.yaml
+
+audience:
+  description: "Informed practitioners, already knowledgeable, skeptical of generic takes"
+  needs_definitions: false
+
+paths:
+  pipeline: "pipeline/"
+  state: "state/"
+  output: "output/"
+  discovery_output: "output/discovery/"
+  tools: "tools/"
+
+pipeline:
+  production: ["01", "01b", "02", "03", "04", "05", "06", "07", "08"]
+  discovery: ["1", "2", "3", "4", "5", "6"]
+  remediation: ["00"]
+  step_lookup: single_listing
+  parallel_steps: ["03", "04", "05"]
+
+features:
+  unattended: true
+  provenance: true
+  published_index: true
+  corpus: true
+  spent_evidence: true
+  topic_queue: true
+  open_decisions: true
+  editorial_positions: true
+  external_routing: true
+  hard_exclusions: true
+  series: true
+
+article_types:
+  - id: GENERAL
+    label: "Analytical essay"
+    default_mode: STANDARD
+    title_format: simple
+    gates: [archive_scan]
+  - id: SERIES
+    label: "Educational series installment"
+    default_mode: DEEP_DIVE
+    title_format: compound
+    series_ref: weekly
+    gates: [topic_concreteness, archive_scan]
+
+modes:
+  STANDARD:
+    label: STANDARD
+    words: [1600, 1900]
+    read_minutes: "~7"
+    anchors_min: 5
+    research:
+      tensions: 3
+      counterarguments: 2
+      surprising_insights: "1"
+      emotional_hooks: 1
+      questions: [5, 7]
+      handoff_bullets: [3, 5]
+  DEEP_DIVE:
+    label: "DEEP DIVE"
+    words: [2400, 3200]
+    read_minutes: "~10 to 13"
+    anchors_min: 8
+    research:
+      tensions: 5
+      counterarguments: 3
+      surprising_insights: "2 to 3"
+      emotional_hooks: 2
+      questions: [7, 10]
+      handoff_bullets: [5, 7]
+
+structure:
+  sections:
+    GENERAL: {STANDARD: [3, 4], DEEP_DIVE: [5, 7]}
+    SERIES: {STANDARD: [3, 4], DEEP_DIVE: [4, 6]}
+  series_research_extras:
+    practical_patterns: 3
+    pitfalls: 2
+    real_world_examples: 1
+    citations: "2 to 3"
+    misconceptions: 1
+    deep_dive_multiplier: 2
+  title_placeholder: "[TITLE PENDING - SEE STEP 03]"
+
+voice:
+  register:
+    - "Thoughtful, analytical, confident"
+    - "Conversational without being casual"
+    - "Opinionated but grounded in evidence"
+    - "Practitioner-oriented rather than academic"
+  general_stance: "Argumentative and reframing-first"
+  series_stance:
+    - "Educational but not neutral: the author has a point of view on the right way to apply this"
+    - "Balance insight with practical guidance: readers expect both \"why this matters\" and \"how to do it\""
+    - "Practical sections are permitted and expected: step patterns, named techniques, and concrete examples are appropriate"
+    - "Slightly more formal than GENERAL: the series has a reference-quality feel without being academic"
+  reader_levels: [Beginner, Intermediate, Expert]
+  reader_level_default: Intermediate
+  tone_modes: [Default, Fun]
+  tone_mode_default: Default
+  first_person: required
+  voice_markers: ["I'd argue", "I've watched", "I think", "I've seen", "In my experience", "From what I've seen", "I have", "I've found", "I've noticed", "I'd say"]
+  voice_markers_min: {GENERAL: 2, SERIES: 1}
+  settled_rules: [no_em_dashes, title_case_subheads, locale_spelling]
+  settled_note: "These are settled and are not re-derived from measurement. A future measurement arguing the other way is a conversation to open, not a change to make."
+  paragraphs:
+    mode: rhythm
+    cap_sentences: 3
+    rhythm:
+      applies_to: [STANDARD, DEEP_DIVE]
+      long_min: 2
+      long_over_sentences: 4
+      one_sentence_min: 3
+      short_max_share: 0.80
+      short_at_most_sentences: 3
+  antithesis_max_per_1000: 1
+  antithesis_forms: ['"X is not A. It is B."', '"was never A"', '"not about A, it is about B"']
+  reader_questions_min: 3
+  opening:
+    anchor_within_paragraphs: 3
+    first_sentence: [observation, scene, question]
+  h2_max: {STANDARD: 4, DEEP_DIVE: null}
+  subheads:
+    style: claim
+  lists: {GENERAL: 0, SERIES: 2}
+  bold: "section headers (H2 subheadings)"
+  italics: "Sparingly for hedge phrases or subtle contrast. Avoid decorative usage."
+  banned_formulas:
+    - "Here is my argument"
+    - "Here is the ... (as a paragraph opener)"
+    - "the honest answer"
+    - "the honest thing"
+    - "the trade-off I will accept up front"
+    - "the counterargument I take seriously"
+    - "what would have to exist"
+    - "which is exactly my point"
+    - "read honestly"
+    - "that is the machine"
+    - "I am not going to pretend"
+    - "I am not going to wave at"
+  banned_near_variants: ["the trade-off I will concede early", "I should not pretend"]
+  punctuation:
+    em_dash_in_prose: forbidden
+    em_dash_substitutes_forbidden: ["en dash", "double hyphen", "spaced hyphen"]
+    em_dash_exceptions: [compound_series_title, related_reading_titles]
+  locale:
+    spelling: US
+    rules: ["-ize not -ise", "-or not -our", "-er not -re", "single l before a suffix (labeled, modeling, canceled)"]
+    words: [defense, offense, judgment, acknowledgment, artifact, skeptical, program, "license (noun and verb)", monetize]
+    carve_outs: ["a direct quotation keeps its source's spelling verbatim", "proper nouns are never touched"]
+    check_files: [research.md, archive-scan.md, draft.md, titles.md, images.md, tags.md, social.md, archive-doc.md, publish-checklist.md, audit.md]
+  audit_lists:
+    throat_clearing: ["It's worth noting", "It's important to consider", "It should be said", "In today's world", "In recent years", '"More than ever" / "Now more than ever"', "The fact of the matter is", "At the end of the day"]
+    ai_flavor: ["delve, delves, delving", "leverage, leveraging, leveraged", "navigate, navigating", "harness, harnesses, harnessed", "unlock, unlocks, unlocking", robust, comprehensive, holistic, "foster, fostering", "embark, embarks, embarking", tapestry, "realm, realms", "journey (when used metaphorically, not as a literal trip)", 'landscape (when used as "the X landscape")', "ensure, ensures (only when count exceeds 3)"]
+    transitions: [Furthermore, Moreover, Additionally, In conclusion, In summary, To sum up, "Overall (as opener)", "Indeed (as opener)"]
+    hedges: [often, generally, typically, usually, frequently, somewhat, perhaps, maybe, possibly, "arguably (when not paired with first-person voice)"]
+
+content_bans:
+  - id: tutorials_and_howtos
+    applies_to: [GENERAL]
+  - id: listicles
+    applies_to: [GENERAL, SERIES]
+  - id: definition_openers
+    applies_to: [GENERAL, SERIES]
+  - id: summary_without_reframe
+    applies_to: [GENERAL]
+  - id: facts_outside_research_step
+    applies_to: [GENERAL, SERIES]
+  - id: fabricated_citations
+    applies_to: [GENERAL, SERIES]
+  - id: fixed_section_names
+    applies_to: [GENERAL]
+    note: 'for example "Final Thoughts"; the series keeps its closing header'
+  - id: promotional_cta
+    applies_to: [GENERAL, SERIES]
+
+disclosure:
+  mode: situational
+
+gates:
+  topic_concreteness:
+    enabled: true
+    applies_to: [SERIES]
+    on_fail: auto_default
+    override_phrase: "override topic concreteness gate"
+    on_override: "enforce DEEP DIVE-tier concrete anchor density (8+) in the body even in STANDARD mode"
+    resume_token: topic-check
+  archive_scan:
+    enabled: true
+    on_fail: halt
+    override_phrases: ["proceed past archive gate", "override archive gate"]
+    on_override: "reclassify the match as different-slant and force contrast treatment"
+  quality:
+    enabled: true
+    report_block: "QG RESULT"
+  audit:
+    enabled: true
+    advisory_only: true
+  open_decisions:
+    enabled: true
+    on_threshold: halt
+    defer_phrase: "defer #N"
+
+handoffs:
+  research_to_archive_scan:
+    required_fields:
+      - {need: Topic, label: "Topic", source: "Pipeline Inputs (echoed at the top of research.md)"}
+      - {need: Angle, label: "Headline-Worthy Insight"}
+      - {need: Thesis, label: "Core thesis candidate"}
+      - {need: Key claims, label: "Top 3 tensions (STANDARD) or All major tensions (DEEP DIVE)"}
+      - {need: Hook, label: "Primary emotional hook for the opening"}
+    on_missing: prompt_and_halt
+
+budgets:
+  archive_scan:
+    archive_searches: 4
+    web_searches: 4
+    reads: 10
+    candidates: [8, 15]
+    entries_per_list: 5
+  discovery:
+    archive_gap:
+      archive_calls: {metadata: 1, searches: [2, 4], pagination: 2}
+      web_searches: {corpus_confirmation: [1, 2], publication_path_pass: [1, 2], zero_coverage_confirmations: 2}
+      reads: {full_reads: [6, 12]}
+    market_mode1:
+      web_searches: {saturation: [4, 6], displacement: [1, 2], adjacency: [4, 8]}
+      web_fetches: {fetches: 5}
+    market_mode2:
+      web_searches: {rotation_domains: [8, 12], rotation_adjacency: [2, 3], displacement: [1, 2], adjacency: [4, 8]}
+      web_fetches: {fetches: 8}
+
+rotation:
+  axes:
+    - id: image_style
+      label: "Style"
+      pool_ref: pools.image_styles
+      owner_step: "04"
+      column: Style
+    - id: image_palette
+      label: "Palette"
+      pool_ref: pools.image_palettes
+      owner_step: "04"
+      column: Palette
+    - id: social_hook
+      label: "LinkedIn Hook Type"
+      pool_ref: pools.social_hooks
+      owner_step: "06"
+      column: "LI Hook"
+    - id: social_structure
+      label: "LinkedIn Post Structure"
+      pool_ref: pools.social_structures
+      owner_step: "06"
+      column: "LI Structure"
+  reader_step: "04"
+  selection: least_recently_used
+  repeat_rule: "consecutive articles may share one axis per owner step, never both"
+  fit_override: allowed_with_stated_reason
+  state_file: rotation-log.md
+  read_window_rows: 12
+  row_date: run_date
+  columns: [Date, Slug, Pub, Type, Style, Palette, "LI Hook", "LI Structure", Notes]
+
+pools:
+  image_styles:
+    - {id: S1, name: "Photorealistic Conceptual", character: "Realistic render of a metaphorical scene. Emotionally immediate, strong thumbnail pull.", best_for: "Arguments with a clear human stakes dimension"}
+    - {id: S2, name: "Cinematic Atmospheric", character: "Dramatic lighting, mood-forward, depth and shadow. High emotional weight.", best_for: "High-stakes tensions, ethics, inflection points"}
+    - {id: S3, name: "Bold Typographic", character: "Text as the dominant visual element over strong color fields.", best_for: "Short, powerful headlines; argument-driven pieces"}
+    - {id: S4, name: "Symbolic Minimalist", character: "Single powerful object or icon against a clean field. Clarity at thumbnail size.", best_for: "Conceptual articles where one image carries the whole argument"}
+    - {id: S5, name: "Abstract Geometric", character: "Shapes, tension lines, color relationships conveying conceptual mood.", best_for: "Systems thinking, structural arguments, process topics"}
+    - {id: S6, name: "Editorial Illustration", character: "Flat or semi-flat illustrated scene, magazine editorial register.", best_for: "Practitioner-oriented content, Agile topics"}
+    - {id: S7, name: "Data Visualization Art", character: "Networks, flows, or charts rendered as aesthetic objects.", best_for: "Tech and systems topics where data relationships are central"}
+    - {id: S8, name: "Collage / Mixed Media", character: "Layered textures, graphic elements, found-image aesthetic.", best_for: "Topics requiring high distinctiveness in the feed"}
+  image_palettes:
+    - {id: P1, name: "Editorial Cobalt", colors: ["Deep cobalt blue", "warm cream", "brass amber accent"], overlay: "Warm cream", overlay_fallback: "Brass amber", contrast: "Subtle dark shadow", best_for: "Governance, AI ethics, structural arguments"}
+    - {id: P2, name: "Burnished Clay", colors: ["Terracotta", "oxblood", "soft sand"], overlay: "Soft sand", overlay_fallback: "Oxblood", contrast: "Thin dark outline", best_for: "Practitioner pieces, organizational behavior, Agile critique"}
+    - {id: P3, name: "Deep Forest", colors: ["Forest green", "sage", "off-white"], overlay: "Off-white", overlay_fallback: "Deep forest green", contrast: "Subtle dark shadow", best_for: "Systems thinking, long-arc analysis, considered pieces"}
+    - {id: P4, name: "Electric Citron", colors: ["Chartreuse", "charcoal", "warm white"], overlay: "Charcoal", overlay_fallback: "Warm white", contrast: "Thin outline", best_for: "Provocative arguments, contrarian takes, attention-grabbing essays"}
+    - {id: P5, name: "Crimson Editorial", colors: ["Deep crimson", "charcoal", "bone"], overlay: "Bone", overlay_fallback: "Deep crimson", contrast: "Subtle dark shadow", best_for: "High-stakes ethics, critique, urgent-tone arguments"}
+    - {id: P6, name: "Plum Twilight", colors: ["Aubergine", "dusty rose", "ink black"], overlay: "Dusty rose", overlay_fallback: "Warm cream", contrast: "Soft drop shadow", best_for: "Cultural criticism, philosophical pieces, distinctive register"}
+    - {id: P7, name: "Slate and Ember", colors: ["Slate blue", "charcoal", "single ember orange"], overlay: "Warm white", overlay_fallback: "Ember orange", contrast: "Subtle dark shadow", best_for: "Tech criticism, infrastructure topics, restrained register"}
+    - {id: P8, name: "Ink Monochrome with Accent", colors: ["Near-black", "warm white", "one saturated accent (named per article)"], overlay: "Saturated accent (when accent is on dark field) OR warm white (when accent is dominant)", overlay_fallback: "The opposite of primary", contrast: "Subtle dark shadow or thin outline", best_for: "Strong-thesis essays where composition carries the weight", accent_must_be_named: true}
+  social_hooks:
+    - {id: H1, name: "Challenge", move: "Name a widely held Agile or AI belief and say plainly that it is wrong"}
+    - {id: H2, name: "Specific Moment", move: "Open inside a real scene (a standup, a planning session, a retro) at the point something broke"}
+    - {id: H3, name: "Surprising Data", move: "Lead with a counterintuitive number or finding drawn from the article's Step 01 research"}
+    - {id: H4, name: "Curiosity Gap", move: "Hint at the finding without revealing it, so the \"see more\" click does the work"}
+    - {id: H5, name: "Confession", move: "Admit something you got wrong, or a failure you watched and did not stop"}
+    - {id: H6, name: "Sharp Question", move: "Pose the exact question a practitioner is quietly asking but not saying out loud"}
+  social_structures:
+    - {id: T1, name: "Short Declarative", shape: "Three or four tight lines. One sharp claim. In and out."}
+    - {id: T2, name: "Mini-Story", shape: "A short narrative arc: scene, turn, point. Slower and more personal."}
+    - {id: T3, name: "Analytical Build", shape: "A claim, then two or three lines of reasoning that develop it. Essayistic."}
+    - {id: T4, name: "Contrast", shape: "Set up the common view at some length, then pivot hard to the counter-position"}
+    - {id: T5, name: "List-in-Prose", shape: "Name a pattern, then two or three quick instances woven as natural language. Never bullets."}
+
+cadence:
+  publish_days:
+    - {day: Monday, type: GENERAL}
+    - {day: Wednesday, type: GENERAL}
+    - {day: Friday, type: SERIES}
+  publish_window: null
+  timezone: "America/New_York"
+  sequence:
+    - {when: "Day 0", actions: [publish, send email to followers, submit to publication, LinkedIn post, LinkedIn newsletter (series), Bluesky]}
+    - {when: "Day 1", actions: [Mastodon, LinkedIn native article (general)]}
+    - {when: "Day 1 to 2", actions: [comment seeding]}
+    - {when: "Day 2 to 3", actions: [Reddit]}
+    - {when: "Day 3+", actions: ["monitor and respond to comments within 24 hours"]}
+  response_guidance: "2 to 3 sentence responses outperform brief acknowledgments"
+
+publication_routing:
+  external_targets_enabled: true
+  defaults: {GENERAL: external, SERIES: home}
+  fallback: inferred_home
+  targets_state_file: publication-targets.md
+  output_form: "external:<slug> (fallback <home-pub>)"
+  never_stop_to_ask: true
+
+cross_links:
+  mode: live_urls
+  cite_extend_max: 4
+  total_max: 7
+  total_max_note: "a judgment call, not a measurement: roughly one link per 265 words"
+  cut_order: [ACKNOWLEDGE, EXTEND, CONTRAST]
+  related_reading: [2, 3]
+  related_reading_header: "Related Reading"
+
+closing:
+  general: [reframing close, conversation hook, follow line]
+  series: "1 to 2 follow-or-subscribe sentences naming next week's topic"
+  series_header: "Final Thoughts"
+  cta_modes: [FOLLOW, RELATED_LINK, NEWSLETTER]
+  cta_mode_default: FOLLOW
+
+titles:
+  candidates: {headlines: 5, subtitles: 3, seo_titles: 4, seo_descriptions: 4}
+  pass_required: 3
+  swap_trigger: null
+  runner_up_candidates: true
+  unbanded: auditor_judgment
+  # Series band text uses tokens the titles step fills from the derived title overhead:
+  # {budget_total} = series prefix and separator plus {budget}; {hard_cap} = the platform cap.
+  length_bands:
+    GENERAL:
+      - {range: "55 to 70 characters, anchor in first 40", score: 5}
+      - {range: "71 to 80 characters, anchor in first 40", score: 4}
+      - {range: "71 to 80 characters, anchor past character 40", score: 3}
+      - {range: "Over 80 (disqualified)", score: 1}
+    SERIES:
+      - {range: "{budget_total} or under, Topic plus Subtitle at {budget} or under", score: 5}
+      - {range: "{budget_total_plus_one} to {hard_cap}, anchor visible early", score: 4}
+      - {range: "{budget_total_plus_one} to {hard_cap}, anchor late", score: 3}
+      - {range: "Over {hard_cap} (disqualified)", score: 1}
+
+images:
+  hero_default: true
+  inline_test: {criteria: 3, required: 2}
+  overlay_words: [4, 7]
+  overlay_color_source: palette_or_neutral
+  prompt_steps: 8
+
+tags:
+  shortlist: [10, 12]
+  routing:
+    primary: [broad, ai_technology, agile_product]
+    secondary: [broad, ai_technology, ethics_society]
+  cross_bucket_requires_reason: true
+
+distribution:
+  community_routing: target_topics
+  drafts_per_platform: 3
+  scoring_criteria: 5
+  surfaces: {GENERAL: native_article, SERIES: newsletter}
+  output_budget:
+    losing_drafts: "opening line plus score"
+
+audit:
+  dedupe_overlaps: true
+  post_audit_edits: stamp_only
+  fix_list_max: 5
+  fix_list_severities: [HIGH, MEDIUM]
+  a7_targets_per_1000:
+    - {publication: primary, type: GENERAL, min: 2}
+    - {publication: secondary, type: GENERAL, min: 1}
+    - {publication: primary, type: SERIES, min: 1}
+  improvement_state_file: improvement-plan.md
+
+archive:
+  kind: connector_folder
+  platform: google-drive
+  replace_predecessor: prompt
+  on_existing: replace
+
+discovery:
+  modes:
+    "1": {label: "Mode 1", invocation: "Run discovery, Mode 1: [topic]", candidates: 1, angles_max: 5}
+    "2": {label: "Mode 2", invocation: "Run discovery, Mode 2: [optional scope]", candidates: 3, angles_max: 10, long_list: [6, 10]}
+  series_approval_modes: [2]
+  series_approval_phrase: "Approve series on: [candidate name]. Re-run Step 5 in series mode."
+  performance_parallel: true
+  verdict:
+    pivot_crosslink_min: 3
+    no_match: pivot
+    max_score: 15
+  cross_link_set: [3, 6]
+  series_signal_min: 3
+  series_criteria: {sub_topics_min: 5, installments: [5, 8]}
+  log_state_file: discovery-log.md
+  log_read: "header plus the last five run entries"
+  saturation_gap_threshold: 3
+
+metrics:
+  staleness_basis: last_updated
+  state_file: article-metrics.md
+
+empirical:
+  social_working_material_share:
+    value: [0.85, 0.88]
+    status: asserted
+    note: "share of the distribution step's output that is working material rather than paste-ready copy"
+  as_of: "2026-09-19"
+  view_rate_claims:
+    metaphorical_vs_anchored_a:
+      value: {metaphorical: [0.01, 0.02], anchored: [0.20, null]}
+      status: asserted
+      note: "retired as a live figure (ADR-006); kept for the record"
+    metaphorical_vs_anchored_b:
+      value: {abstract: [0.01, 0.03], anchored: [0.06, 0.12]}
+      status: asserted
+      note: "retired upstream as ASSERTED"
+  read_ratio:
+    value: {diagnostic_below: 0.30, dataset_mean: 0.30}
+    status: asserted
+    note: "from the operator's archive data; sample size not recorded, so it is a diagnostic only, never a trigger"
+  stylometry:
+    value:
+      em_dashes_per_1000: {earners: 8.6, recent: 0.0}
+      antithesis_per_1000: {earners: 0.03, recent: 2.6}
+      reader_questions_per_1000: {earners: 3.0, recent: 0.9}
+      negations_per_1000: {earners: 1.2, recent: 9.2}
+      short_paragraph_share: {earners: 0.31, recent: 0.99}
+    status: measured
+    sample_size: 15
+    source_file: "performance review (operator state)"
+    note: "seven stories from the earning period, eight recent; per 1,000 words"
+  audit_thresholds:
+    value:
+      sentence_length_stddev: {pass: 7, fail_below: 5}
+      hedges_per_1000: 5
+      specificity_per_1000: 2
+      pull_quotes_min: 2
+      section_end_share: 0.50
+      subhead_share: 0.50
+    status: asserted
+    note: "zero deductions in thirteen runs for A1, A2, A3, A5, A6; re-baselining is proposed in the improvement plan, not invented here"
+  open_decisions_threshold:
+    value: 3
+    status: measured
+    note: "the flag count at which flagging demonstrably stopped working"
+  metrics_staleness_days: {value: 60, status: rule}
+  occupancy_window_days: {value: 30, status: rule}
+  hard_exclusions_review_days: {value: 90, status: rule}
+  queue_expiry_days: {value: 90, status: rule}
+  sample_size_labels: {meaningful: 20, preliminary: 10, anecdotal_below: 10}

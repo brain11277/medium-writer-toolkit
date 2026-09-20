@@ -1,0 +1,30 @@
+id: assistant-with-connectors
+display_name: "Assistant with document-store and web connectors"
+description: >
+  A chat assistant with a document-store connector and web search, as the build prompt
+  specifies. No local shell. The archive store's trash call is not assumed.
+capabilities:
+  web_search: true
+  web_fetch: true
+  web_search_domain_filter: false
+  archive_search: true
+  archive_read: true
+  archive_write: true
+  archive_trash: false
+  archive_pagination: true
+  authenticated_browser: false
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: true
+  file_write: true
+  state_edit_in_place: true
+  shell: false
+  code_execution: false
+  subagents: false
+  conversation_memory: false
+  long_context_tokens: 200000
+tool_names:
+  archive_search: "your document-store search tool"
+  archive_read: "your document-store read tool"
+  archive_write: "your document-store create tool"
+  web_search: "your web search tool"
+  web_fetch: "your web fetch tool"

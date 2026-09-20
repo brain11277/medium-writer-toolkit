@@ -1,0 +1,36 @@
+id: desktop-agent-with-connectors
+display_name: "Desktop agent with files, shell, connectors and browser"
+description: >
+  Mirrors the setup the source pipeline was built on (ADR-016): a desktop agent working in
+  a local project folder with a shell and Python, a document-store connector including
+  trash, web search with a domain filter, an authenticated browser, and subagents for
+  parallel steps.
+capabilities:
+  web_search: true
+  web_fetch: true
+  web_search_domain_filter: true
+  archive_search: true
+  archive_read: true
+  archive_write: true
+  archive_trash: true
+  archive_pagination: true
+  authenticated_browser: true
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: true
+  file_write: true
+  state_edit_in_place: true
+  shell: true
+  code_execution: true
+  subagents: true
+  conversation_memory: false
+  long_context_tokens: 200000
+tool_names:
+  archive_search: "the document-store connector's search tool"
+  archive_read: "the document-store connector's read tool"
+  archive_write: "the document-store connector's create tool"
+  archive_trash: "the document-store connector's trash tool"
+  web_search: "web search"
+  authenticated_browser: "the browser, signed in as the operator"
+notes:
+  - "Run the archive document step under a permission mode that asks before each tool call, because it can trash files."
+  - "Desktop project instructions, if the host has them, are read before any step file. Keep them consistent with the rendered pipeline."

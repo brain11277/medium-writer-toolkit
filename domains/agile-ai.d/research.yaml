@@ -1,0 +1,12 @@
+# Production step 1 (research): subject-area wording and worked examples.
+steps:
+  research:
+    # Where series research draws named examples and citations from.
+    literature_label: "Agile literature"
+    community_label: "Agile and Scrum community"
+    # One example of a provenance-tagged Key Observations bullet.
+    provenance_example: "Agentic Engineering Body of Practices v1.0 shipped 2025-11-11 [VERIFIED: institute press release, dated page read this run]"
+    # Example author-credibility framings (framing sentences, not a credentials list).
+    credibility_examples:
+      - "Someone who has watched three enterprise Agile transformations stall for the same reason..."
+      - "Someone advising organizations on AI adoption who keeps seeing the same governance failure..."

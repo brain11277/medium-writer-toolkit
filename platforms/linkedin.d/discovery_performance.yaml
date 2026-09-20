@@ -1,0 +1,11 @@
+# Discovery step 3 (performance patterns): engagement columns an operator may track per post.
+terminology:
+  stats_columns: "Reactions/Comments/Reposts"
+
+citations:
+  - claim: "Post analytics report reactions, comments and reposts"
+    keys: [terminology.stats_columns]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

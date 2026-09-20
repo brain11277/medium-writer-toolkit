@@ -1,0 +1,66 @@
+{#- Step File Lookup Protocol and Pre-Run File Inventory.
+    Call: {% include "partials/step-lookup.md.j2" %} with `pipeline_name` set
+    ("production" or "discovery"). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% set steps = derived.inventory[pipeline_name] | rejectattr("num", "equalto", "") | list %}
+{% set folder = profile.paths.pipeline ~ pipeline_name ~ "/" %}
+## Step File Lookup Protocol
+
+Each step is defined in its own file in `{{ folder }}`. This pipeline was rendered as a set, so the folder holds exactly one file per step, with these names:
+
+{% for s in steps %}
+- Step {{ s.num }}, {{ s.title }}: `{{ s.file }}`
+{% endfor %}
+
+{% if profile.pipeline.step_lookup == "single_listing" %}
+Resolve **all** step files in a single listing at run start and reuse that result for the whole run:
+{% if host.capabilities.shell or host.capabilities.file_read %}
+
+```
+ls {{ folder }}
+```
+{% else %}
+
+This host cannot read files. At run start, ask the operator to confirm that all the files above are to hand. When each step begins, ask for that step's file by name and wait for it to be pasted before executing it.
+{% endif %}
+
+Do not look files up again step by step. If two files for the same step ever appear, stop and report the conflict rather than guessing: it means a file was added without removing its predecessor.
+{% else %}
+Before each step, confirm its file is present in `{{ folder }}` and read it fresh. If two files for the same step appear, stop and report the conflict rather than guessing.
+{% endif %}
+
+Then, for each step: **read** the file and **execute** its instructions using the Pipeline Inputs and any prior step outputs.
+
+**If a step's file is missing, stop immediately.** Do not proceed. Do not attempt to reconstruct the step from memory or training. Output this error block and wait:
+
+```
+{{ m.rule() }}
+⚠ PIPELINE STOPPED: Step [N], [STEP NAME]
+{{ m.rule() }}
+Missing file: [file name]
+The step file was not found in {{ folder }}.
+
+To continue:
+1. Add the step file to {{ folder }}
+   (re-render the pipeline with build.py if it was deleted)
+2. Then resume with: "Resume pipeline from Step [N]"
+   All prior step outputs are reloaded from disk.
+{{ m.rule() }}
+```
+
+---
+
+## Pre-Run File Inventory
+
+**Before executing Step {{ steps[0].num }}**, output a pre-run file inventory confirming all step files are present:
+
+```
+{{ m.rule() }}
+PRE-RUN FILE INVENTORY
+{{ m.rule() }}
+{% for s in steps %}
+Step {{ "%-3s"|format(s.num) }}{{ "%-20s"|format(s.title ~ ":") }}{{ "%-26s"|format(s.file) }}→ [present | ⚠ MISSING]
+{% endfor %}
+{{ m.thin_rule() }}
+```

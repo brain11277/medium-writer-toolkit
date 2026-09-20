@@ -1,0 +1,14 @@
+# Production step 1b (archive scan): subject-area search terms and classification examples.
+steps:
+  archive_scan:
+    # Distinctive content nouns that make good archive query terms.
+    term_examples: ["Product Owner", "AI Coach", "data center", "metrics", "governance"]
+    # Terms too generic to query on: they return most of the archive.
+    generic_terms: ["AI", "agile", "ethics"]
+    # Duplicate-slant threshold, worked both ways.
+    not_duplicate_example: 'Two articles arguing "AI is changing accountability in roles X and Y" with different roles'
+    duplicate_example: 'Two articles arguing "the AI Coach role is the Scrum Master accountability trap again"'
+    # Different-slant example: same topic, clearly different angle.
+    different_slant_example: 'a prior article on AI governance from a "principles" angle when the new piece takes the "backlog mechanism" angle'
+    # Anchor phrase examples for the Cite-or-Extend list.
+    anchor_phrase_examples: ["I have made this case before", "as I argued in the Product Owner piece", "this echoes a pattern I have written about"]

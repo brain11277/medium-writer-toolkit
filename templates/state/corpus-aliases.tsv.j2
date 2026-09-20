@@ -1,0 +1,18 @@
+{#- State template: corpus-aliases.tsv (ADR-027: evidence aliases are operator history,
+    so the file ships as a header only). Gated by profile.features.corpus. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% if not profile.features.corpus %}
+# Not used by this pipeline: the profile turns features.corpus off, so no step or tool reads this file. It can be deleted.
+{% else %}
+# corpus-aliases.tsv: canonical evidence labels for {{ m.state("spent-evidence.md") }}.
+# Columns, TAB separated:  <canonical label>	<regex>	[<standing note>]
+#
+# The regex is matched case-insensitively against a record's whole Spent field in
+# {{ m.state("corpus-full.md") }}, so it catches the same evidence however it was worded.
+# A label that matches two or more records lands in the hard-exclusion section.
+# The optional third column is a standing note printed beside the label, for
+# something stronger than "spent", such as a source a later article retracts.
+#
+# Operator maintained. To fix a count in the generated file, add or widen a pattern
+# here and rebuild; never edit the generated file. Lines starting with # are ignored.
+{% endif %}

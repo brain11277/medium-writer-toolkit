@@ -1,0 +1,21 @@
+# Domain template. Copy to domains/<id>.yaml. A domain holds what is true of the subject
+# area on any platform. Your own coined terms go in identity, not here.
+
+id: REPLACE_ME
+display_name: REPLACE_ME
+niche_label: REPLACE_ME
+
+concreteness_anchors:
+  categories:                   # the topic concreteness gate renders one line per category
+    - id: REPLACE_ME
+      label: REPLACE_ME
+      values: []
+
+tag_pools: {}
+displacement_watchlist:
+  window_days: 90
+  groups: []                    # fill in the voices your readers already follow
+adjacencies:
+  cap_per_run: 4
+  starter_set: []
+image_cliches: []

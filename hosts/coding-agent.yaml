@@ -1,0 +1,25 @@
+id: coding-agent
+display_name: "Coding agent (files, shell, web)"
+description: >
+  A terminal coding agent working in a local folder: file read and write, shell, Python,
+  web search and fetch. No document-store connector, so the archive is expected to be a
+  local directory or pasted in.
+capabilities:
+  web_search: true
+  web_fetch: true
+  web_search_domain_filter: false
+  archive_search: false
+  archive_read: false
+  archive_write: false
+  archive_trash: false
+  archive_pagination: false
+  authenticated_browser: false
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: true
+  file_write: true
+  state_edit_in_place: true
+  shell: true
+  code_execution: true
+  subagents: false
+  conversation_memory: false
+  long_context_tokens: 200000

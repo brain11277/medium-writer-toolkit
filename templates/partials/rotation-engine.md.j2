@@ -1,0 +1,317 @@
+{#- Rotation engine (ADR-008). One registry, any number of axes, any number of owner steps.
+
+    Import with context:
+      {% import "partials/rotation-engine.md.j2" as r with context %}
+
+    Config: profile.rotation (axes, reader_step, repeat_rule, fit_override, state_file,
+    read_window_rows, row_date, columns) and the pools each axis names by pool_ref.
+
+    Contract:
+    - the reader step does the single read of the last read_window_rows Log rows, for every
+      owner, and carries the other owners' history forward;
+    - each owner selects least-recently-used per axis, fit gate first, never repeating all of
+      its axes from the previous row, with an equal-recency tiebreak;
+    - the reader step inserts the run's row with every later owner's axes PENDING;
+    - each later owner completes the row in place; the last owner recomputes the Reference
+      pool `Last used` columns from the Log rows;
+    - a non-reader owner run standalone reads the log itself.
+
+    Macros take `owner`, the step id as listed in profile.pipeline.production. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+
+{#- "Step 4" for step id "04", from the derived inventory. -#}
+{%- macro step_label(step_id) -%}
+{%- set s = derived.inventory.production | selectattr("id", "equalto", step_id) | list -%}
+Step {{ s[0].num if s else step_id }}
+{%- endmacro %}
+
+{#- Lowercase a label for mid-sentence use, leaving words with inner capitals ("LinkedIn"). -#}
+{%- macro lc(text) -%}
+{%- for w in text.split(" ") %}{{ w | lower if w[1:] == w[1:] | lower else w }}{% if not loop.last %} {% endif %}{% endfor -%}
+{%- endmacro %}
+
+{%- macro log_file() -%}
+{{ m.state(profile.rotation.state_file) }}
+{%- endmacro %}
+
+{#- The step that performs the single read: the configured reader when it is in this
+    pipeline, otherwise the owner asking. -#}
+{%- macro reader_for(owner) -%}
+{{ profile.rotation.reader_step if profile.rotation.reader_step in profile.pipeline.production else owner }}
+{%- endmacro %}
+
+{#- Axis labels for one owner, or for every owner but one, joined in prose. -#}
+{%- macro labels(owner, conj="and") -%}
+{{ profile.rotation.axes | selectattr("owner_step", "equalto", owner) | map(attribute="label") | list | oxford(conj) }}
+{%- endmacro %}
+
+{%- macro other_labels(owner, conj="and") -%}
+{{ profile.rotation.axes | rejectattr("owner_step", "equalto", owner) | map(attribute="label") | list | oxford(conj) }}
+{%- endmacro %}
+
+{%- macro all_labels() -%}
+{{ profile.rotation.axes | map(attribute="label") | list | oxford("and") }}
+{%- endmacro %}
+
+{%- macro columns_of(owner) -%}
+{%- for a in profile.rotation.axes if a.owner_step == owner %}`{{ a.column }}`{% if not loop.last %} and {% endif %}{% endfor -%}
+{%- endmacro %}
+
+{%- macro axis_count(owner) -%}
+{{ profile.rotation.axes | selectattr("owner_step", "equalto", owner) | list | length }}
+{%- endmacro %}
+
+{#- Owners after `owner`, in pipeline order, that are enabled. -#}
+{%- macro later_owner_sentences(owner) -%}
+{%- set owners = profile.rotation.axes | map(attribute="owner_step") | unique | list -%}
+{%- for o in owners if o != owner and o in profile.pipeline.production %} {{ step_label(o) }} edits that same row in place to complete the {{ lc(labels(o)) }} axes.{% endfor -%}
+{%- endmacro %}
+
+{#- The owner that writes the Reference-pool `Last used` columns: the last enabled owner. -#}
+{%- macro last_owner() -%}
+{%- set owners = profile.rotation.axes | map(attribute="owner_step") | unique | select("in", profile.pipeline.production) | list -%}
+{{ owners | max if owners else profile.rotation.reader_step }}
+{%- endmacro %}
+
+{#- Code prefix of an axis pool ("S" for S1..S8). -#}
+{%- macro code_prefix(axis) -%}
+{%- set ns = namespace(pool=profile) -%}
+{%- for part in axis.pool_ref.split(".") %}{% set ns.pool = ns.pool[part] %}{% endfor -%}
+{{ ns.pool[0].id | trim("0123456789") }}
+{%- endmacro %}
+
+{#- "S3 Bold Typographic" for one code in one axis pool. -#}
+{%- macro code_name(axis_id, code) -%}
+{%- set a = (profile.rotation.axes | selectattr("id", "equalto", axis_id) | list)[0] -%}
+{%- set ns = namespace(pool=profile) -%}
+{%- for part in a.pool_ref.split(".") %}{% set ns.pool = ns.pool[part] %}{% endfor -%}
+{%- for e in ns.pool if e.id == code %}{{ e.id }} {{ e.name }}{% endfor -%}
+{%- endmacro %}
+
+{#- An axis pool as a markdown table. Columns are the pool entries' text fields. -#}
+{%- macro pool_table(axis) -%}
+{%- set ns = namespace(pool=profile) -%}
+{%- for part in axis.pool_ref.split(".") %}{% set ns.pool = ns.pool[part] %}{% endfor -%}
+{%- set heads_by_key = {"id": "Code", "name": axis.label, "character": "Character", "best_for": "Best for", "colors": "Three Colors", "overlay": "Overlay (primary)", "overlay_fallback": "Overlay (fallback)", "contrast": "Contrast Treatment", "move": "The move", "shape": "The shape"} -%}
+{%- set cols = [] -%}
+{%- set heads = [] -%}
+{%- for k, v in ns.pool[0].items() if v is string or (v is sequence and v is not mapping) -%}
+{%- set _ = cols.append(k) -%}
+{%- set _ = heads.append(heads_by_key[k] if k in heads_by_key else (k | replace("_", " ") | capitalize)) -%}
+{%- endfor -%}
+{{ ns.pool | md_table(cols, heads) }}
+{%- endmacro %}
+
+{#- The Log row schema, from profile.rotation.columns. -#}
+{%- macro row_schema() -%}
+| {{ profile.rotation.columns | join(" | ") }} |
+{%- endmacro %}
+
+{#- What goes in the Date column (B17). -#}
+{%- macro date_cell() -%}
+{%- if profile.rotation.row_date == "publish_date" -%}
+<scheduled publish date YYYY-MM-DD, or UNASSIGNED>
+{%- else -%}
+<run date YYYY-MM-DD>
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro date_rule() -%}
+{%- if profile.rotation.row_date == "publish_date" -%}
+**The Date column carries the scheduled publish date.** When no publish slot is set yet, write `UNASSIGNED`; an `UNASSIGNED` row sorts last, and for recency it still counts as a use, never as an open slot. Fill in the date when the slot is known.
+{%- else -%}
+**The Date column carries the run date**, the date the run wrote the row. When the publish slot is known, record it in Notes (for example `slot: YYYY-MM-DD`).
+{%- endif -%}
+{%- endmacro %}
+
+{#- The row an owner inserts: its own axes filled, every other owner's axes PENDING. -#}
+{%- macro row_format(owner, notes="<note>") -%}
+|{% for col in profile.rotation.columns %} {% set ax = profile.rotation.axes | selectattr("column", "equalto", col) | list %}
+{%- if ax -%}
+{%- if ax[0].owner_step == owner -%}{{ code_prefix(ax[0]) }}# <{{ ax[0].label }} Name>{%- else -%}PENDING{%- endif -%}
+{%- elif col == "Date" -%}{{ date_cell() }}
+{%- elif col == "Slug" -%}<kebab-case slug>
+{%- elif col == "Pub" -%}<{{ m.pub_tokens() }}>
+{%- elif col == "Type" -%}<{{ m.type_tokens() }}>
+{%- elif col == "Notes" -%}{{ notes }}
+{%- else -%}<{{ col }}>
+{%- endif %} |{% endfor %}
+{%- endmacro %}
+
+{#- ------------------------------------------------------------------------------
+    Read: the reader step's single read, or a later owner's consume-or-read-standalone.
+    ------------------------------------------------------------------------------ -#}
+{%- macro read(owner) -%}
+{%- set log = log_file() -%}
+{%- set n = profile.rotation.read_window_rows -%}
+{%- set reader = reader_for(owner) -%}
+{%- set own = profile.rotation.axes | selectattr("owner_step", "equalto", owner) | list -%}
+{%- set others = profile.rotation.axes | rejectattr("owner_step", "equalto", owner) | list -%}
+{%- if reader == owner -%}
+Before selecting {{ lc(labels(owner)) }}, read `{{ log }}`. **Read the `## Log` table's most recent {{ n }} rows, the `## Reference pools` section, and the warning boxes. You do not need the whole file**, which grows with every run and is mostly historical rows and superseded guidance; the never-both rule looks at immediate neighbors and the recency rule at the oldest live code per axis, and {{ n }} rows covers both with margin. If any of the {{ n }} carries `?` or `UNKNOWN` in an axis, widen the window until you have {{ n }} rows with that axis populated.
+
+{% if host.capabilities.file_read %}
+Read it with {{ m.tool("file_read", "your file read tool") }}. If the file does not exist yet, every axis is fully open; say so.
+{% else %}
+{{ fb.file_read(log, "read the rotation history") }} Ask for the `## Log` table's most recent {{ n }} rows and the `## Reference pools` section only.
+{% endif %}
+
+**Recompute recency from the Log rows, never from a prose paragraph.** Where a paragraph and a row disagree, the row wins; prose paragraphs in that file go stale and rows do not. That file is the source of truth for all {{ profile.rotation.axes | length }} rotation axes ({{ lc(all_labels()) }}). Do not search past conversations, and do not reconstruct rotation state from memory.
+{% if others %}
+
+{{ step_label(owner) }} performs this single read on behalf of every step that owns a rotation axis and consumes the {{ lc(labels(owner)) }} axes.{% for o in others | map(attribute="owner_step") | unique if o in profile.pipeline.production %} {{ step_label(o) }} consumes the {{ lc(labels(o)) }} axes from {{ step_label(owner) }}'s carried-forward results and does not re-read, UNLESS {{ step_label(o) }} is running standalone, in which case it reads `{{ log }}` itself.{% endfor +%}
+{% endif %}
+
+**How to read recency.** {% if profile.rotation.row_date == "publish_date" %}Recency is measured by publish date{% else %}Recency is measured by row order and the Date column, newest at the top{% endif %}, across all publications ({{ m.pub_names() }}). The log is deliberately not partitioned by publication; the `Pub` column exists for later analysis, not for scoping the rotation constraint. Rows marked `?` or `UNKNOWN` mean unknown, not unused: do not treat them as open slots.
+
+Build {{ own | length }} recency list{{ "s" if own | length != 1 else "" }} from the results:
+{% for a in own %}
+- **{{ a.label }} recency:** which {{ code_prefix(a) }} codes have been used in the last several articles
+{% endfor %}
+{% if others %}
+
+Also carry forward, unconsumed, the {{ lc(other_labels(owner)) }} codes found in the same results.{% for o in others | map(attribute="owner_step") | unique if o in profile.pipeline.production %} {{ step_label(o) }} will use them.{% endfor +%}
+{% endif %}
+
+If no history is found for one or more axes, treat that axis as fully open.
+
+State explicitly:
+{% for a in own %}
+- **"{{ a.label }} History: [list any recently used {{ code_prefix(a) }} codes found, or 'No history found']"**
+{% endfor %}
+{% if others %}
+- **"{{ other_labels(owner) }} History (carried to {% for o in others | map(attribute="owner_step") | unique if o in profile.pipeline.production %}{{ step_label(o) }}{% if not loop.last %}, {% endif %}{% endfor %}): [codes found, or 'No history found']"**
+{% endif %}
+{%- else -%}
+Do NOT re-read the rotation log inside a full pipeline run. {{ step_label(reader) }} already read `{{ log }}` and carried the {{ columns_of(owner) }} column{{ "s" if axis_count(owner) | int > 1 else "" }} forward. Consume those results. If {{ step_label(owner) }} is being run standalone outside a full pipeline run, then and only then read `{{ log }}` yourself: the `## Log` table's most recent {{ n }} rows, taking the {{ columns_of(owner) }} column{{ "s" if axis_count(owner) | int > 1 else "" }}, newest first, and applying the same reading rules ({% if profile.rotation.row_date == "publish_date" %}recency by publish date{% else %}recency by row order, newest at the top{% endif %}, all publications, `?` and `UNKNOWN` mean unknown, not unused).
+
+{% if host.capabilities.file_read %}
+On a standalone run, read it with {{ m.tool("file_read", "your file read tool") }}.
+{% else %}
+On a standalone run: {{ fb.file_read(log, "read the rotation history") }}
+{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{#- History and choice declarations for an owner that consumes carried-forward history. -#}
+{%- macro history_lines(owner) -%}
+{%- set reader = reader_for(owner) -%}
+{% for a in profile.rotation.axes if a.owner_step == owner %}
+- **"{{ a.label }} History: [codes {% if reader != owner %}carried from {{ step_label(reader) }}'s read of `{{ log_file() }}`{% else %}found{% endif %}, most recent first, or 'No history found']"**
+{% endfor %}
+{%- endmacro %}
+
+{#- ------------------------------------------------------------------------------
+    Selection: fit gate first, least recently used per axis, never-both, tiebreak.
+    `fit_notes` and `tiebreak` are optional step-specific examples.
+    ------------------------------------------------------------------------------ -#}
+{%- macro selection_rule(owner, unit="articles", fit_notes="", tiebreak="") -%}
+{%- set k = axis_count(owner) | int -%}
+Do NOT rotate blindly. A mismatched choice is worse than a repeated one. The least-recently-used rule applies independently to each axis ({{ lc(labels(owner)) }}).
+
+The rule, in order:
+
+1. **Fit gate.** From the full pool, identify which options genuinely fit this article's subject, tone and evidence, separately for each axis.{% if fit_notes %} {{ fit_notes }}{% endif +%}
+2. **Recency tiebreaker.** Among the options that pass the fit gate, choose the least recently used. {% if profile.rotation.fit_override == "allowed_with_stated_reason" %}Passing over a less recently used option on fit grounds is allowed only with the reason stated.{% else %}Never pass over the least recently used option; if it fails the fit gate, say so and use it anyway.{% endif +%}
+{% if k > 1 %}
+3. **Never-{{ "both" if k == 2 else "all" }} rule.** Two consecutive {{ unit }} may share a {{ lc(labels(owner, "or")) }}, but never {{ "both" if k == 2 else "all " ~ k }} (the registry rule: {{ profile.rotation.repeat_rule }}). If the least-recently-used fitting {{ "pair" if k == 2 else "set" }} would repeat {{ "both axes" if k == 2 else "every axis" }} from the immediately preceding row, move to the next least recently used on whichever axis has more fitting alternatives.
+{% else %}
+3. **Repeat rule.** {{ profile.rotation.repeat_rule | capitalize }}. With one axis, avoid repeating the immediately preceding row's code unless no other option passes the fit gate.
+{% endif %}
+4. **Equal-recency tiebreak.** If two options are equally fitting and equally least recently used, default to the one that plays to the article's strongest asset{% if tiebreak %}: {{ tiebreak }}{% endif %}.
+{%- endmacro %}
+
+{#- ------------------------------------------------------------------------------
+    Write: the reader inserts the row; later owners complete it in place.
+    ------------------------------------------------------------------------------ -#}
+{%- macro insert_row(owner, notes="<note>") -%}
+{%- set log = log_file() -%}
+{%- set later = profile.rotation.axes | rejectattr("owner_step", "equalto", owner) | selectattr("owner_step", "in", profile.pipeline.production) | list -%}
+{%- set absent = profile.rotation.axes | rejectattr("owner_step", "equalto", owner) | rejectattr("owner_step", "in", profile.pipeline.production) | list -%}
+This project runs {{ profile.rotation.axes | length }} independent rotation axes: {{ lc(all_labels()) }}. All of them live in `{{ log }}`, which is read at the start of this step and written at the end of it (here).
+
+{{ step_label(owner) }} inserts the row DIRECTLY into the Log table in `{{ log }}`, newest at the top, with the {{ lc(labels(owner)) }} axes filled{% if later %} and the {{ lc(later | map(attribute="label") | list | oxford("and")) }} axes left as `PENDING`{% endif %}.{{ later_owner_sentences(owner) }}{% if absent %} The {{ lc(absent | map(attribute="label") | list | oxford("and")) }} axes belong to a step that is not in this pipeline: write `N/A` in those columns.{% endif +%}
+
+{% if host.capabilities.state_edit_in_place %}
+This is a direct edit of the file with {{ m.tool("file_write", "your file edit tool") }}, not a block handed back to the operator to paste.
+{% elif host.capabilities.file_write %}
+This host cannot edit a file in place. Rewrite `{{ log }}` in full with the new row inserted as the first row of the Log table and every other line unchanged, then re-read the file and confirm the prior rows are intact.
+{% else %}
+{{ fb.unavailable("FILE WRITE") }} Output the new row as one fenced block headed `INSERT AS FIRST ROW OF ## Log IN {{ log }}`, so the operator can add it by hand. Say in the output that the row is not yet durable.
+{% endif %}
+
+**Canonical row schema:**
+
+```
+{{ row_schema() }}
+```
+
+**Row format to insert:**
+
+```
+{{ row_format(owner, notes) }}
+```
+
+{{ date_rule() }}
+{% if later %}
+
+**Do NOT update the Reference-pool `Last used` columns here.** {{ step_label(last_owner()) }} does that, once, after every axis for this row is known. Updating them when only some axes are decided leaves the tables stale at the moment a run selects, so the next run reads a table that does not yet know about the row above it.
+{% else %}
+
+**Update the Reference-pool `Last used` columns here**, after the insert. Recompute each code's last-used date **from the Log rows**, not from the previous table values, and write the result back.
+{% endif %}
+
+There is no "Current standings" section in `{{ log }}`. Do not create one and do not write to one.
+
+Never delete or rewrite prior rows; insert only. If the insert does not happen, the run is defective.
+{%- endmacro %}
+
+{%- macro complete_row(owner) -%}
+{%- set log = log_file() -%}
+{%- set reader = reader_for(owner) -%}
+{%- set k = profile.rotation.axes | length -%}
+`{{ log }}` is the durable rotation record. {% if reader != owner %}{{ step_label(reader) }} has already inserted this run's row with the {{ lc(labels(owner)) }} axes marked `PENDING`; {{ step_label(owner) }} edits that same row in place to fill {{ columns_of(owner) }}.{% else %}{{ step_label(owner) }} inserts this run's row itself (see above) and fills {{ columns_of(owner) }}.{% endif +%}
+
+{% if host.capabilities.state_edit_in_place %}
+Edit the file directly with {{ m.tool("file_write", "your file edit tool") }}. This is not a paste block handed back to the operator.
+{% elif host.capabilities.file_write %}
+This host cannot edit a file in place. Rewrite `{{ log }}` in full with only this run's row and the `Last used` values changed, then re-read the file and confirm every other row is intact.
+{% else %}
+{{ fb.state_edit(log, "this run's row (identified by its Date and Slug) with the " ~ columns_of(owner) ~ " values filled, and each recomputed `Last used` value") }} Say in the output that the rotation state is not yet durable.
+{% endif %}
+
+If the write does not happen, rotation state is lost and the next run will be guessing.
+{% if last_owner() == owner %}
+
+**{{ step_label(owner) }} also owns the Reference-pool `Last used` columns, and updates all {{ k }} of them here, after the edit above.** Recompute each code's last-used date **from the Log rows**, not from the previous table values, and write the result back. This is the only place in the pipeline those tables are written.
+
+**Why here and not at {{ step_label(reader) }}.** Updating the pool tables when only some axes are decided leaves them stale at the moment a run selects rather than the moment a row is complete, and the next run reads a table that does not yet know about the row above it. Writing once, at the end, when every axis is known, is the narrow fix.
+
+**Never write a "Last used" value you did not just derive from a row.** If a computed value disagrees with what the table currently says, the computed value is correct and the disagreement is worth a line in the run output, because it means something wrote the table without deriving it.
+{% endif %}
+
+The row schema in `{{ log }}` is:
+
+```
+{{ row_schema() }}
+```
+{%- endmacro %}
+
+{#- The human-readable confirmation block, every axis. -#}
+{%- macro log_block(owner) -%}
+```
+ROTATION LOG
+Article: [FINAL headline or series title]
+Article Type: [{{ m.type_tokens() }}]
+{% for a in profile.rotation.axes %}
+Chosen {{ a.label }}: [{{ code_prefix(a) }}# Name{% if a.owner_step != owner %}, carried from {{ step_label(a.owner_step) }}{% endif %}]
+{% endfor %}
+```
+{%- endmacro %}
+
+{#- Standalone run of a later owner: where the other owners' axes come from. -#}
+{%- macro standalone_carry(owner) -%}
+{%- set others = profile.rotation.axes | rejectattr("owner_step", "equalto", owner) | list -%}
+**If {{ step_label(owner) }} is run standalone** (no {% for o in others | map(attribute="owner_step") | unique %}{{ step_label(o) }}{% if not loop.last %} or {% endif %}{% endfor %} in the same run), still emit the full block. {% for o in others | map(attribute="owner_step") | unique %}{% set s = derived.inventory.production | selectattr("id", "equalto", o) | list %}If {{ step_label(o) }} already ran for this article, carry the {{ lc(labels(o)) }} axes from {% if s %}`{{ m.run_file(s[0].artifact) }}`{% else %}that step's run file{% endif %} if it exists, otherwise from the most recent `{{ log_file() }}` row for this article. If it did not run, mark them `N/A: not run`. {% endfor %}
+{%- endmacro %}

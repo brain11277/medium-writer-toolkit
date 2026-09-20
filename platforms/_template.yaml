@@ -1,0 +1,19 @@
+# Platform template. Copy to platforms/<id>.yaml. A platform file holds only what is true
+# for anyone using the service. Every numeric limit and behavioural claim needs a
+# citations entry. Values from your own analytics go in your profile's empirical block.
+
+id: REPLACE_ME
+kind: publishing                # publishing | social | archive
+display_name: REPLACE_ME
+
+features: {}                    # flags templates branch on; never branch on the id
+fields: {}                      # publishing: headline, subtitle, seo_title, email_subject...
+terminology: {}                 # the platform's own words for its concepts
+
+citations:
+  - claim: REPLACE_ME
+    keys: []
+    source: REPLACE_ME          # a first-party URL, or operator-observed
+    verified_on: "YYYY-MM-DD"
+    confidence: medium          # high requires a first-party source
+    status: needs-verification

@@ -1,0 +1,27 @@
+# Operator identity: never tracked
+identity.local.yaml
+denylist.local.txt
+
+# Build output (keep the directory)
+dist/*
+!dist/.gitkeep
+
+# Frozen copy of the original pipeline: contains real identity values
+source/
+
+# Per-operator state (templates stay tracked)
+state/*/
+!state/_template/
+
+# Python
+__pycache__/
+*.pyc
+.venv*/
+.pytest_cache/
+
+# Local agent config
+CLAUDE.md
+.claude/
+
+# OS
+.DS_Store

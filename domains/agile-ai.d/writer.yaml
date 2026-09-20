@@ -1,0 +1,19 @@
+# Production step 2 (writer): subject-area examples.
+steps:
+  writer:
+    # Appended to concreteness_anchors.does_not_count in the writer's list.
+    does_not_count_more:
+      - 'Generic group references ("Big Tech," "the industry," "experienced engineers")'
+    # The general follow line: a specific thread versus a generic ask.
+    follow_line_examples:
+      good: "I'm working through how each Agile role changes when the AI writes the first draft; follow if you want the next one"
+      bad: "Follow for more on AI and Agile"
+    # Series installments.
+    series_subhead_example:
+      good: "Prioritize Value: Saying No to Low-Value Work"
+      bad: "Prioritization"
+    series_technique_examples: [YAGNI, KISS, MVP]
+    series_closing_example: "The Power of Doing Less, Better"
+    series_conversation_hook_example: "How have you applied the principle of simplicity on your team, and what challenges or successes have you encountered in 'doing less' to achieve more?"
+    # Framework names whose capitalization follows the field.
+    framework_capitalization_examples: [Scrum, Kanban, SAFe]

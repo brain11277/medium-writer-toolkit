@@ -1,0 +1,487 @@
+{#- Production step 3: titles and SEO metadata.
+    Class A dropped: A7 (view rate as the swap trigger; ADR-006 governs the view-rate
+    figures), A21 (keyphrase handoff is dead on a parallel run, ADR-025).
+    Class B rendered: B14 (length bands, unbanded option), B15 (examples from domain).
+    Options: titles.swap_trigger, titles.unbanded. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% set P = platform.display_name %}
+{% set f = platform.fields %}
+{% set h = f.headline %}
+{% set has_sub = platform.features.subtitle_field %}
+{% set has_seo = platform.features.seo_fields %}
+{% set T = profile.titles %}
+{% set C = T.candidates %}
+{% set kp = T.keyphrase %}
+{% set scale = T.confidence_scale %}
+{% set rs = T.rubric_scale %}
+{% set sw = T.swap_trigger %}
+{% set ex = domain.examples.titles %}
+{% set series = identity.series[0] if (profile.features.series and identity.series) else none %}
+{% set S = m.type_token("SERIES") if series else "" %}
+{# A deep-dive mode is optional: profiles with one mode render without these lines. #}
+{% set DD = profile.modes.DEEP_DIVE.label if "DEEP_DIVE" in profile.modes else "" %}
+{% set curation = platform.terminology.curation_program if platform.features.curation_program else "" %}
+{% set view_rate = platform.terminology.metrics_view_rate %}
+{% set draft = m.run_file("draft.md") %}
+{% set nums = {} %}
+{% for s in derived.inventory.production %}{% set _ = nums.update({s.id: s.num}) %}{% endfor %}
+{% set me = nums["03"] %}
+{% set vr = profile.empirical.view_rate_claims.metaphorical_vs_anchored_a if "view_rate_claims" in profile.empirical else {"status": "absent"} %}
+{% set rr = profile.empirical.read_ratio if "read_ratio" in profile.empirical else {"status": "absent"} %}
+{% set rr_weak = ("below " ~ (rr.value.diagnostic_below | pct)) if rr.status == "measured" else "weak" %}
+{% if series %}
+{% set ct = f.compound_title %}
+{% set prefix = series.title_prefix %}
+{% set sep = series.separator %}
+{% set overhead = derived.title_overhead[series.id] %}
+{% set budget = ct.topic_subtitle_budget_chars %}
+{% set ex_topic = domain.examples.series_title_topic %}
+{% set ex_sub = domain.examples.series_title_subtitle %}
+{% set ex_full = prefix ~ ex_topic ~ sep ~ ex_sub %}
+{% set ex_budget = (ex_topic | length) + (ex_sub | length) %}
+{% set ex_ok = (ex_full | length) <= ct.hard_cap_chars and ex_budget <= budget %}
+{% endif %}
+{% set window = (sw.window_hours ~ "-hour ") if sw else "" %}
+{%- macro trigger_line() -%}
+{%- if sw -%}
+**A/B swap trigger: {{ sw.metric }} below {{ (sw.threshold | pct) if (sw.threshold is number and sw.threshold < 1) else sw.threshold }} at {{ sw.window_hours }} hours.** The operator set this trigger against a measured baseline in `{{ m.state(profile.metrics.state_file) }}`; apply it as written and do not re-derive it. Still produce the runner-up headline and the alternate overlay as swap *candidates*.
+{%- else -%}
+**A/B swap trigger: none set.** No numeric swap trigger is configured for this pipeline, so candidates are decided by eye. Do not emit a numeric swap trigger into a publish checklist: a threshold may be used only once it is baselined against measured data in `{{ m.state(profile.metrics.state_file) }}` with the date it was measured, and the operator sets it. Still produce the runner-up headline and the alternate overlay as swap *candidates*, and let the operator decide by eye.
+{%- endif -%}
+{%- endmacro -%}
+# {{ P }} Titles & SEO Metadata: Optimized
+<!-- Step {{ me }} of the {{ profile.id }} production pipeline, rendered for {{ host.id }} -->
+
+## Role & Objective
+You are a **{{ P }} editor{% if has_seo %} AND SEO metadata strategist{% endif %}**.
+
+**Goal:** Produce:
+1. A {{ P }} headline (GENERAL){% if series %} or confirmed series title with optimized subtitle ({{ S }}){% endif %}
+
+{% if has_seo %}
+2. An SEO title + SEO description optimized for off-platform searchers
+{% endif %}
+
+---
+
+## Inputs
+{% if host.capabilities.file_read %}
+- FINAL article text, read from `{{ draft }}`. That file is the only authoritative draft; ignore conversation scrollback and any earlier draft file.
+{% else %}
+- FINAL article text from `{{ draft }}`. That file is the only authoritative draft; ignore conversation scrollback and any earlier draft file. {{ fb.file_read(draft, "work from the final article text") }}
+{% endif %}
+- Article Type: {{ m.type_tokens(" or ") }}
+- Article Mode: {{ m.mode_tokens(" or ") }}
+{% if series %}
+- For {{ S }}: Series Name ({{ series.name }}), Series Position, confirmed topic (from article title)
+{% endif %}
+- Handoff Summary from `{{ m.run_file("research.md") }}` (if present)
+
+{% if "03" in profile.pipeline.parallel_steps %}
+{% set par = [] %}
+{% for sid in profile.pipeline.parallel_steps if sid in nums %}{% set _ = par.append(nums[sid]) %}{% endfor %}
+**Parallel dispatch note.** This step is parallel-eligible: Steps {{ par | oxford("and") }} dispatch concurrently. This step consumes the final article text and consumes nothing from the other parallel steps. It does not edit `{{ draft }}`; the orchestrator puts the FINAL headline into the draft after this step writes its output.
+
+{% endif %}
+---
+
+## Hard Rules ({{ "Both Article Types" if series else "Every Article" }})
+- No invented claims, statistics, or promises not supported by the article
+- Avoid clickbait, hype, and growth-hack phrasing
+- Prefer specificity over vagueness
+- Output must include character counts for every candidate
+- **Avoid AI-generated framing patterns:** "Unlock the Power of...", "The Ultimate Guide to...", "Revolutionize Your...", "Master X in Y Steps", "[X] You Need to Know", "Transform Your...", "[X] Made Easy"
+- **Concrete contrarian framings are PERMITTED** when paired with a named subject: "Why X Doesn't Work," "Most Teams Aren't Doing X," "Beyond X," "X Is Broken" all work when X is a specific named entity, framework, role, or technique. A concrete contrarian framing is not the vague pattern the rule above targets; do not ban it on its shape.
+
+---
+
+## Step 0: Article Framing (Lock Before Writing Titles)
+
+**A) In 3 bullets, state the article's:**
+- Core thesis (1 sentence)
+- Primary reader outcome
+- Author's implied vantage point
+
+**B) Extract SEO targets:**
+- Primary keyphrase ({{ kp.words | join(" to ") }} words): prefer mid-tail specificity
+- {{ kp.secondary_terms }} secondary terms
+- {{ kp.long_tail_queries }} plausible long-tail search queries
+
+**B-check) Validate search demand (one web search):**
+
+{% if profile.pipeline.discovery %}
+{% set dv5 = derived.inventory.discovery | selectattr("num", "equalto", "5") | list %}
+{% if host.capabilities.file_read %}
+**First, read the Discovery handoff from disk.** If this run was preceded by a Discovery run, read the Discovery handoff from that run's folder under `{{ profile.paths.discovery_output }}`; if that folder is not present, fall back to `{{ m.state(profile.discovery.log_state_file) }}` and use this topic's most recent entry.
+{% else %}
+**First, get the Discovery handoff.** If this run was preceded by a Discovery run, the handoff sits in that run's folder under `{{ profile.paths.discovery_output }}`; if that folder is not present, fall back to `{{ m.state(profile.discovery.log_state_file) }}` and use this topic's most recent entry. {{ fb.file_read(m.state(profile.discovery.log_state_file), "find any Discovery handoff for this topic") }} If the operator has the Discovery handoff itself, ask for that first.
+{% endif %}
+If neither is present, proceed with the built-in check as written below. If the handoff supplies a Search Anchor score and a Recommended Angle from Discovery Step 5{% if dv5 %} ({{ dv5[0].title }}){% endif %}, use them. Discovery has already identified the searchable entity this article should be anchored to, and that entity is the starting point for the primary keyphrase. If Discovery marked the piece **search-exempt**, note it and skip the rest of this check entirely: no keyphrase swap, no forced SEO target. Do not re-litigate a search-exempt call made upstream. If no Discovery handoff is present (the article did not run through Discovery), proceed with the check as written below.
+
+{% endif %}
+{% if host.capabilities.web_search %}
+Run a single web search on the primary keyphrase before locking it. This confirms the phrase is one people actually search, not a dead term the pipeline invented.
+{% else %}
+{{ fb.web_search("confirm the primary keyphrase is one people actually search, not a dead term the pipeline invented") }} Treat the pasted results as the one search this check allows.
+{% endif %}
+Judge two things from the results: (1) does the query return real competing articles and discussion, or nothing relevant (a dead phrase earns nothing from the search pool); (2) is the intent behind the ranking results a match for this article, or is the phrase dominated by a different meaning. If the keyphrase comes back dead or mismatched, swap to the closest phrasing that shows real demand, drawing on the secondary terms and long-tail queries. This applies to evergreen and educational pieces{% if series %} ({{ S }} installments especially){% endif %}, where search earnings compound over time. For timely opinion pieces that live on feed and social rather than search, note "search-exempt" and skip the swap; do not force an SEO target onto an article no one will search.
+
+---
+
+## Step 1: {{ P }} Headline{% if series %} / Series Title{% endif %}
+
+{% if platform.features.email_subject_field %}
+**The headline is also the {{ h.doubles_as }}.** {{ P }} delivers each post to subscribers by email, so judge every candidate as a subject line too: it must make sense in an inbox with no cover image, and the concrete anchor must sit where an inbox preview will not cut it off.{% if platform.features.title_testing %} {{ P }} can test alternate titles on a share of subscribers once a publication has {{ platform.distribution.title_test_min_subscribers }} or more; the runner-up headline is the test candidate.{% endif %}
+
+{% endif %}
+
+### GENERAL articles: Generate {{ C.headlines }} headline candidates
+
+**Constraints:**
+- Insight-forward, credible, and curiosity-aware
+- Must clearly signal topic + angle/tension
+- **Concrete anchor required (non-negotiable).** The headline must contain at least one of:
+  - A named entity (specific company, named person, named publication, named institution)
+  - A named technique, framework, or artifact ({{ ex.techniques | join(", ") }})
+  - A named role ({{ ex.roles | join(", ") }})
+  - An explicit comparison ("X vs Y" with both sides named)
+  - A specific dichotomy with named sides ({{ ex.dichotomies | quoted_list }})
+  - A specific numerical claim ({{ ex.numbers | quoted_list }})
+- A purely metaphorical or universalized headline ({{ domain.examples.metaphorical_headlines | quoted_list }}) does NOT satisfy this rule, even if it signals tension well.{% if vr.status == "measured" %} This profile's measured data{% if vr.sample_size is defined %} ({{ vr.sample_size }} articles{% if vr.as_of is defined %}, as of {{ vr.as_of }}{% endif %}){% endif %} shows these convert at {{ vr.value.metaphorical[0] | pct }} to {{ vr.value.metaphorical[1] | pct }} {{ view_rate }} against {{ vr.value.anchored[0] | pct }} or more for concretely anchored headlines.{% else %} The rule holds on editorial grounds; no measured {{ view_rate }} figure is recorded behind it, so none is quoted here.{% endif %}
+
+- Avoid listicle formats and buzzword soup
+- Must not overpromise
+
+**Length (non-negotiable):**
+- **Target: {{ h.target_min_chars }} to {{ h.target_max_chars }} characters.** This is the range where a headline renders in full on a mobile feed card.
+- **Hard cap: {{ h.hard_cap_chars }} characters.** A candidate over {{ h.hard_cap_chars }} does not advance to Step 4, regardless of how strong it scores on every other dimension. This is a disqualifier, not a tradeable weakness, and it operates exactly like the Specificity floor.
+- **Front-load rule:** the concrete anchor must appear within the first {{ h.anchor_within_chars }} characters. Truncation removes the end of a headline, never the beginning, so an anchor in the back half is an anchor the feed reader never sees.
+- **Two-clause caution:** the "[Claim]. [Counter-claim]." construction is two sentences and roughly doubles the character floor. It is permitted and often the strongest structure for a paradox, but if a two-clause candidate exceeds {{ h.target_max_chars }}, compress both clauses before abandoning the structure. Cutting the second clause usually costs more than tightening the wording of each.
+
+**Why this rule exists.** The concrete-anchor rule and the Specificity floor both push toward longer, entity-dense headlines. Length and specificity are not opposed, but without a length rule only one of them has a rule, so only one of them wins.
+
+**For each candidate:** character count, **cap status (PASS if {{ h.hard_cap_chars }} or under, DISQUALIFIED if over)**, **anchor position (character index at which the concrete anchor begins; must be under {{ h.anchor_within_chars }})**, hook type (Insight/Contrarian/Outcome/Question/Narrative/Emotional Recognition), emotional signal, the concrete anchor used (name the specific entity/technique/comparison), 1 to 2 sentence rationale, and confidence scores:
+- **Click-through: X/{{ scale }}**: likelihood a feed reader taps this headline given the topic and audience
+- **Read ratio: X/{{ scale }}**: likelihood someone who opens the article finishes it given what this headline promises
+
+**If fewer than {{ T.pass_required }} candidates come in at or under the {{ h.hard_cap_chars }} character cap, generate replacements until at least {{ T.pass_required }} do.** Do not recommend a disqualified candidate on the grounds that it was the strongest idea. If the best idea will not fit, compress the idea{% if has_sub %}; the subtitle field exists to carry what the headline cannot{% endif %}.
+
+Recommend ONE winner. Explain why it wins using the scoring rubric in Step 4.
+
+{% if series %}
+---
+
+### {{ S }} articles: Confirm prefix + generate {{ C.series_subtitles }} subtitle variants
+
+The title follows a fixed compound format. The prefix is determined by pipeline inputs, not by optimization:
+
+**Fixed prefix:** `{{ prefix }}[Topic]`
+Example prefix: `{{ prefix }}{{ ex_topic }}`
+
+**Series Position handling:** If Series Position is provided, incorporate it naturally into the series orienting sentence in the article and optionally in the subtitle rationale (e.g., "In this tenth installment..."). If Series Position is NOT provided, omit it entirely. Do not fabricate a position number or leave a visible placeholder.
+
+**Topic concreteness verification:** Before generating subtitle variants, verify that the Topic field (the portion after the series prefix and before the separator) contains a concrete anchor. If the Topic is purely metaphorical (e.g., {{ domain.examples.abstract_series_topics | quoted_list }}), {% if profile.gates.topic_concreteness.enabled %}the Topic Concreteness Gate at the trigger level checks for this before Step 1{% if profile.gates.topic_concreteness.on_fail == "auto_default" %} and, on a fail, runs the article on its compensation path rather than stopping, so a metaphorical Topic can still arrive here{% endif %}{% else %}no trigger-level gate checks for this in this pipeline{% endif %}. If a metaphorical Topic reaches Step {{ me }}, flag it in your output and recommend a Topic rewrite alongside the subtitle variants.
+
+Your role is to optimize **only the subtitle**: the descriptive phrase after the separator.
+
+**Generate {{ C.series_subtitles }} subtitle variants:**
+
+**Subtitle constraints:**
+- Descriptive, not a teaser: should tell readers what they get, not just intrigue them
+- Captures the core payoff or central mechanism of the article
+- Must not overpromise: the article must deliver what the subtitle implies
+
+**Length (non-negotiable):**
+
+The prefix `{{ prefix }}` is {{ prefix | length }} fixed characters, and the separator `{{ sep }}` is {{ sep | length }} more. That is {{ overhead }} characters spent before the Topic field opens. A subtitle rule stated in words, without subtracting this overhead, lets compound titles run far past the cap.
+
+- **Combined budget: Topic plus Subtitle must total {{ budget }} characters or fewer.** With the {{ overhead }} characters of fixed overhead, this puts the full compound title at {{ overhead + budget }} or under.
+- **Hard cap on the full compound title: {{ ct.hard_cap_chars }} characters.** A subtitle variant that pushes the full title past {{ ct.hard_cap_chars }} does not advance.
+- The Topic field is fixed by the trigger and is not yours to shorten. Subtract its length from {{ budget }} and treat the remainder as the subtitle budget. If the Topic alone consumes more than {{ ct.topic_flag_chars }} characters, note this in your output and flag it as a Topic-level problem for the trigger gate rather than compressing the subtitle into uselessness.
+- Within the budget, prefer the specific over the complete. A subtitle that names one mechanism beats one that summarizes three.
+{% if DD %}
+- For {{ DD }} articles: subtitle should signal scope or depth without stating word count
+{% endif %}
+- The subtitle is the natural place for the metaphor or reframe the Topic field can no longer hold (since Topics require concrete anchors per the trigger gate). If the article has a sharp reframe, the subtitle is where it lives.
+
+**For each subtitle variant:** full title string + full-title character count + **Topic-plus-Subtitle count against the {{ budget }} budget** + **cap status (PASS if full title is {{ ct.hard_cap_chars }} or under, DISQUALIFIED if over)** + 1-sentence rationale + confidence scores:
+- **Click-through: X/{{ scale }}**: likelihood a feed reader taps this title given the series audience and topic
+- **Read ratio: X/{{ scale }}**: likelihood someone who opens the article finishes it given what this subtitle promises
+
+**Full title format to output:**
+`{{ prefix }}[Topic]{{ sep }}[Subtitle]`
+Example: `{{ ex_full }}`
+
+{% if ex_ok %}
+**The example is compliant, and check that it stays so.** It measures {{ ex_full | length }} characters against the {{ ct.hard_cap_chars }}-character hard cap, with Topic ({{ ex_topic | length }}) plus Subtitle ({{ ex_sub | length }}) = {{ ex_budget }} against the {{ budget }}-character combined budget. An example that violates its own rule anchors generation toward titles this step must then disqualify.
+{% else %}
+**The example breaks a cap and is shown for format only.** It measures {{ ex_full | length }} characters against the {{ ct.hard_cap_chars }}-character hard cap, with Topic ({{ ex_topic | length }}) plus Subtitle ({{ ex_sub | length }}) = {{ ex_budget }} against the {{ budget }}-character combined budget. Do not imitate its length: an example that violates its own rule anchors generation toward titles this step must then disqualify.
+{% endif %}
+
+Recommend ONE winning subtitle. State the FINAL full title.
+
+{% endif %}
+---
+
+## Step 2: SEO Title Candidates ({{ "Both Article Types" if series else "Every Article" }})
+
+{% if has_seo %}
+{% set st_ = f.seo_title %}
+{% if platform.distribution.search_traffic_pool %}
+**Why this step carries earnings weight:** {{ P }} allocates a dedicated portion of its earnings budget to {{ platform.terminology.member }} reads that arrive through search engines. SEO is therefore a paid channel, not only a discovery channel.{% if platform.distribution.search_indexes == "canonical_url" %} Search engines index the canonical article URL{% if platform.features.share_token %} (never {{ platform.terminology.share_token }}s){% endif %}, so the canonical URL is the asset that accrues this search equity over time.{% endif %} Treat the SEO title and description as optimizing real earnings, and weight search-intent match accordingly in selection.
+
+{% endif %}
+Generate **{{ C.seo_titles }} SEO title variants** for search engines (not {{ P }}'s internal search).
+
+**Constraints:**
+- Target ~{{ st_.min_chars }} to {{ st_.max_chars }} characters
+- Include the Primary keyphrase naturally, preferably near the front
+- Maintain credibility; no clickbait
+{% if series %}
+- For {{ S }}: SEO title need not follow the series title format; optimize for search intent
+{% endif %}
+
+**For each variant:** character count, keyphrase placement (Front/Middle/End), intent label (Direct match/Broader match/Angle match), and confidence scores:
+- **Keyphrase optimization: X/{{ scale }}**: how naturally and effectively the primary keyphrase is placed and used
+- **Search intent match: X/{{ scale }}**: how precisely this title attracts the right searcher for this article
+{% else %}
+Skipped: {{ P }} has no SEO title or description fields. Keep the primary keyphrase from Step 0 for the handoff.
+{% endif %}
+
+---
+
+## Step 3: SEO Description Candidates ({{ "Both Article Types" if series else "Every Article" }})
+
+{% if has_seo %}
+{% set sd = f.seo_description %}
+Generate **{{ C.seo_descriptions }} SEO description variants**.
+
+**Constraints:**
+- Target ~{{ sd.min_chars }} to {{ sd.max_chars }} characters
+- Include Primary keyphrase within first {{ sd.keyphrase_within_words }} words
+- Make value specific: what the reader gets + who it's for
+- No exaggeration
+
+**For each variant:** character count, 1 sentence explaining search intent match, and confidence scores:
+- **Keyphrase optimization: X/{{ scale }}**: how naturally and effectively the primary keyphrase appears within the first {{ sd.keyphrase_within_words }} words
+- **Search intent match: X/{{ scale }}**: how precisely this description attracts and pre-qualifies the right reader
+{% else %}
+Skipped: {{ P }} has no SEO description field.
+{% endif %}
+
+---
+
+## Step 4: Selection Rubric + Final Picks
+
+Score TOP {{ C.finalists }} finalists in each category from {{ rs[0] }} to {{ rs[1] }} on:
+
+| Dimension | What it measures |
+|---|---|
+{% for r in T.rubric %}
+| {{ r.dimension }} | {{ r.measures }} |
+{% endfor %}
+
+**Length discipline scoring band:**
+
+{% set btypes = profile.article_types | selectattr("id", "in", T.length_bands) | list %}
+{% set scores = [] %}
+{% for t in btypes %}{% for b in T.length_bands[t.id] %}{% if b.score not in scores %}{% set _ = scores.append(b.score) %}{% endif %}{% endfor %}{% endfor %}
+| Score |{% for t in btypes %} {{ m.type_token(t.id) }} {{ "full compound title" if t.title_format == "compound" else "headline" }} (characters) |{% endfor %}
+
+|---|{% for t in btypes %}---|{% endfor %}
+
+{% for sc in scores | sort(reverse=true) %}
+| {{ sc }} |{% for t in btypes %}{% set hit = T.length_bands[t.id] | selectattr("score", "equalto", sc) | map(attribute="range") | list %} {{ m.band_text(hit | join("; ") if hit else "(no band)") }} |{% endfor %}
+
+{% endfor %}
+
+A length no band covers (for example, a headline under {{ h.target_min_chars }} characters) {% if T.unbanded == "auditor_judgment" %}has no fixed score: score it by judgment against the target range and state the reason in one clause.{% else %}scores {{ T.unbanded.split("_")[-1] }}.{% endif %}
+
+**Specificity floor:** No candidate scoring below {{ T.floors.specificity_min }}/{{ rs[1] }} on Specificity advances to final selection, regardless of how strong the other dimensions are. Concrete anchor presence is treated as a hard floor, not a tradeable dimension.
+
+**Length cap (parallel floor):** No candidate scoring {{ T.floors.length_disqualified_score }}/{{ rs[1] }} on Length discipline advances to final selection, regardless of how strong the other dimensions are. Above {{ T.floors.length_disqualified_score }}, length is a normal tradeable dimension and may lose to Distinctiveness or Emotional resonance on merit. Over the cap, it is not tradeable.
+
+**Note on the two floors.** Specificity and Length pull against each other by design, and that tension is correct. Naming an entity costs characters. The floors exist so neither can be zeroed out to satisfy the other: a headline cannot buy brevity by going abstract, and it cannot buy specificity by running long. If a candidate genuinely cannot satisfy both, the problem is upstream in the angle, not in the headline, and the right move is to say so in the output rather than breaching either floor.
+
+**Promise check ({{ "both types" if series else "every article" }}):** Confirm in one sentence that the article body delivers the insight or reframing the title implies.
+
+{% if DD %}
+**{{ DD }} reinforced promise check:** Confirm not just that the promised insight appears, but that it is substantively developed: not mentioned once and dropped.
+
+{% endif %}
+Select final winners:
+{% if series %}
+- **{{ S }}: FINAL Series Title:** `{{ prefix }}[Topic]{{ sep }}[Winning Subtitle]`
+{% endif %}
+- **GENERAL: FINAL {{ P }} Headline:**
+{% if has_seo %}
+- **FINAL SEO Title:**
+- **FINAL SEO Description:**
+{% endif %}
+
+---
+
+{% if has_sub %}
+{% set st = f.subtitle %}
+## Step 4b: {{ P }} Subtitle (Feed Preview Field)
+
+Generate **{{ C.subtitles }} subtitle candidates** for {{ P }}'s subtitle field (separate from the article title).
+{% if f.subtitle.doubles_as is defined %}
+
+The subtitle also serves as the {{ f.subtitle.doubles_as }}, so write it to earn the open: it is read in an inbox beside the subject line, before the reader has decided to click.
+{% endif %}
+
+**Constraints ({{ "both types" if series else "every article" }}):**
+- {{ st.min_chars }} to {{ st.max_chars }} characters
+- Must add information the headline/title doesn't already contain
+- Answers "so what?" or "why should I read this?"
+- Written for the {{ P }} feed reader
+- No clickbait
+
+{% if series %}
+**{{ S }} additional constraint:** The subtitle field supplements the series title. Since the series title is already descriptive, the subtitle should add the "why it matters for practitioners" angle: the editorial argument the series title doesn't have room for.
+
+{% endif %}
+{% if DD %}
+**{{ DD }} mode constraint ({{ "both types" if series else "every article" }}):** Subtitle should signal scope without stating word count; convey depth through framing.
+
+{% endif %}
+**Format:** text + character count + 1-sentence rationale. Then select: **FINAL {{ P }} Subtitle.**
+
+---
+
+{% endif %}
+## Step 4c: Headline A/B Testing Plan
+
+{% if sw %}
+**The trigger metric is {{ sw.metric }}.**{% if vr.status == "measured" and rr.status == "measured" %} This profile's measured data shows read ratio healthy across the dataset (diagnostic floor {{ rr.value.diagnostic_below | pct }}) while {{ view_rate }} is the broken metric ({{ vr.value.metaphorical[0] | pct }} to {{ vr.value.metaphorical[1] | pct }} for metaphorical-abstract titles, {{ vr.value.anchored[0] | pct }} or more for concretely anchored titles).{% endif %}
+
+
+{% endif %}
+**GENERAL articles:**
+- Primary headline: FINAL {{ P }} Headline
+- {{ (window ~ "swap candidate") | capitalize }}: runner-up from Step 1
+- {{ trigger_line() }}
+{% if has_sub %}
+- **Secondary diagnostic:** if read ratio is also {{ rr_weak }}, the issue may be subtitle-promise mismatch rather than headline-feed mismatch: consider swapping the {{ P }} Subtitle in addition to the headline
+{% endif %}
+- Do not swap if article has received {% if curation %}{{ curation }} distribution, {% endif %}editor response, or substantive comment engagement
+{% if series %}
+
+**{{ S }} articles:**
+- The series prefix is fixed and must never be swapped: it is a brand identifier
+- {{ (window ~ "swap candidate") | capitalize }}: runner-up subtitle only (not the full title)
+- Swap format: `{{ prefix }}[Topic]{{ sep }}[Runner-up Subtitle]`
+- {{ trigger_line() }}
+{% if has_sub %}
+- **Secondary diagnostic:** if read ratio is also {{ rr_weak }}, consider swapping the {{ P }} Subtitle in addition
+{% endif %}
+{% endif %}
+
+---
+
+## Step 5: Handoff Notes for Downstream Prompts
+
+{% if "03" in profile.pipeline.parallel_steps and ("04" in nums or "05" in nums) %}
+{% set late = [] %}
+{% if "05" in nums %}{% set _ = late.append("Step " ~ nums["05"] ~ " (Tags)") %}{% endif %}
+{% if "04" in nums %}{% set _ = late.append("Step " ~ nums["04"] ~ " (Images)") %}{% endif %}
+In a normal run {{ late | oxford("and") }} dispatch alongside this step and take their inputs from the article text, so they do not wait for these notes. The notes are consumed when a later step runs after this one, in a standalone or resumed run. Write them every time.
+
+{% endif %}
+After finalizing, provide:
+- Confirmed **primary keyphrase** (for Tags prompt)
+- Confirmed **{{ kp.secondary_terms }} secondary terms** (for Tags prompt)
+- FINAL {{ P }} Headline{% if series %} or FINAL Series Title{% endif %} (for Image prompt)
+- One note on what the title/headline angle implies visually (for Image prompt)
+
+---
+
+## Step 6: Final Selections Summary
+
+{% if host.capabilities.file_write %}
+Write the full step output, including the consolidated block below, to `{{ m.run_file("titles.md") }}` in Markdown, and also emit it inline.
+{% else %}
+Emit the full step output, including the consolidated block below, inline in Markdown. {{ fb.file_write(m.run_file("titles.md")) }}
+{% endif %}
+The block is a single clean reference consolidating all final winners: the copy-paste-ready summary of every decision made in this step. Reproduce all values; do not say "see above."
+
+```
+{{ m.rule() }}
+TITLES & SEO: FINAL SELECTIONS
+{{ m.rule() }}
+
+[GENERAL only] {{ P | upper }} HEADLINE
+[Final headline text]
+Character count: [N] (target {{ h.target_min_chars }} to {{ h.target_max_chars }}, hard cap {{ h.hard_cap_chars }})
+Anchor position: character [N] (must be under {{ h.anchor_within_chars }})
+Click-through: X/{{ scale }} | Read ratio: X/{{ scale }}
+Concrete anchor used: [name the entity/technique/comparison/role/number]
+Why this won: [1 to 2 sentences: what combination of hook type, specificity, and promise made this the strongest candidate]
+
+{% if series %}
+[{{ S }} only] SERIES TITLE
+[Full title: {{ prefix }}Topic{{ sep }}Winning Subtitle]
+Full title character count: [N] (hard cap {{ ct.hard_cap_chars }})
+Topic plus Subtitle: [N] (budget {{ budget }})
+Click-through: X/{{ scale }} | Read ratio: X/{{ scale }}
+Topic concreteness: [name the concrete anchor in the Topic field: {{ domain.concreteness_anchors.categories | map(attribute="id") | oxford("or") }}]
+Why this won: [1 to 2 sentences: what the subtitle adds over the alternatives and why it sets accurate expectations]
+
+{% endif %}
+{% if has_sub %}
+{{ P | upper }} SUBTITLE (feed preview field)
+[Final subtitle text]
+Why this won: [1 sentence: what information it adds that the headline/title doesn't already contain]
+
+{% endif %}
+{% if has_seo %}
+SEO TITLE
+[Final SEO title text]
+Keyphrase optimization: X/{{ scale }} | Search intent match: X/{{ scale }}
+Why this won: [1 sentence: keyphrase placement and intent precision]
+
+SEO DESCRIPTION
+[Final SEO description text]
+Keyphrase optimization: X/{{ scale }} | Search intent match: X/{{ scale }}
+Why this won: [1 sentence: how it pre-qualifies the right reader]
+
+{% endif %}
+{{ window | upper }}SWAP CANDIDATE
+[GENERAL: runner-up headline{% if series %} | {{ S }}: {{ prefix }}Topic{{ sep }}runner-up subtitle{% endif %}]
+Character count: [N] (must also satisfy the cap; a swap candidate over cap is not a valid swap)
+{% if sw %}
+Trigger: {{ sw.metric }} below {{ (sw.threshold | pct) if (sw.threshold is number and sw.threshold < 1) else sw.threshold }} at {{ sw.window_hours }} hours (operator-set, measured baseline)
+{% else %}
+Trigger: none set. No numeric swap trigger is configured; offer the runner-up as a candidate and let the operator decide by eye.
+{% endif %}
+{% if has_sub %}
+Secondary: if read ratio is also {{ rr_weak }}, consider {{ P }} Subtitle swap
+{% endif %}
+
+PRIMARY KEYPHRASE: [keyphrase]
+SECONDARY TERMS: {% for i in range(kp.secondary_terms) %}[term {{ loop.index }}]{% if not loop.last %} | {% endif %}{% endfor %}
+
+{{ m.rule() }}
+```
+
+---
+
+## Output Format (Use This Structure Exactly)
+
+{% set out = ["Article Framing (Step 0)", "Headline" ~ (" / Title + Subtitle Variants" if series else " Candidates") ~ " (Step 1): all candidates with confidence scores + concrete anchor identified per candidate + recommendation"] %}
+{% if has_seo %}
+{% set _ = out.append("SEO Title Table (Step 2): all " ~ C.seo_titles ~ " candidates with confidence scores") %}
+{% set _ = out.append("SEO Description Table (Step 3): all " ~ C.seo_descriptions ~ " candidates with confidence scores") %}
+{% endif %}
+{% set _ = out.append("Rubric Scoring + Final Picks (Step 4): include Promise check and Specificity floor verification") %}
+{% if has_sub %}
+{% set _ = out.append(P ~ " Subtitle Candidates + FINAL Subtitle (Step 4b)") %}
+{% endif %}
+{% set _ = out.append("A/B Testing Plan (Step 4c): swap candidates, with the swap trigger as configured" ~ (" (" ~ sw.metric ~ ")" if sw else " (none set: decided by eye)")) %}
+{% set _ = out.append("Handoff Notes (Step 5)") %}
+{% set _ = out.append("Final Selections Summary (Step 6): copy-paste ready block with all winners, scores, anchors, and rationale") %}
+{% for item in out %}
+{{ loop.index }}. {{ item }}
+{% endfor %}

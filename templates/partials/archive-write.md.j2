@@ -1,0 +1,250 @@
+{#- Archive write: find, create, verify, then handle any predecessor (ADR-017, ADR-019, B27).
+    Shared by production step 08 and the remediation pipeline. Import with context:
+
+      {% import "partials/archive-write.md.j2" as aw with context %}
+
+    Macros (each renders a self-contained instruction):
+      aw.is_store()               "yes" when the profile archives to a store (connector folder or local directory)
+      aw.where()                  the destination, named from identity.archive
+      aw.url(form)                a platform URL form with readable placeholders
+      aw.query(expr)              the store's parent filter joined to a query expression
+      aw.header_rule()            the run slug and article ID header lines, and why they exist
+      aw.permission_note()        the ask-before-each-call requirement for a store that can trash
+      aw.find_existing()          search for an existing document for this article
+      aw.naming()                 the new document's title under archive.on_existing
+      aw.cases()                  no existing, one existing, several existing
+      aw.order()                  create, verify, predecessor; and the scope fence
+      aw.create()                 the create call, with its fallback
+      aw.verify()                 {% call aw.verify() %}...checks...{% endcall %}
+      aw.predecessor()            archive.replace_predecessor, gated on trash
+      aw.predecessor_values()     permitted values of the confirmation block's Predecessor: line
+      aw.transform(scope, keep)   the archive copy's format transform, from archive.format
+      aw.create_failure(resume)   what to do when the create call fails
+    Every store-dependent macro assumes aw.is_store() is "yes"; callers branch on it. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+
+{%- macro is_store() -%}
+{{ "yes" if (profile.archive.kind in ["connector_folder", "local_directory"] and archive) else "" }}
+{%- endmacro %}
+
+{%- macro connector() -%}
+{{ "yes" if profile.archive.kind == "connector_folder" else "" }}
+{%- endmacro %}
+
+{%- macro where() -%}
+{%- if connector() -%}
+the archive folder {{ identity.archive.folder_name }} (`{{ identity.archive.folder_id }}`) in {{ archive.display_name }}
+{%- else -%}
+the archive directory `{{ identity.archive.path }}`
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro url(form) -%}
+{{ form | replace("{article_id}", "<article-id>") | replace("{publication_slug}", "<publication-slug>") | replace("{slug}", "<story-slug>") | replace("{handle}", "<handle>") }}
+{%- endmacro %}
+
+{%- macro query(expr) -%}
+{{ archive.query.parent_filter | replace("{folder_id}", identity.archive.folder_id) | replace("{path}", identity.archive.path) }}{% if expr %} and {{ expr }}{% endif %}
+{%- endmacro %}
+
+{%- macro title_q(term) -%}
+{{ archive.query.title_search | replace("{term}", term) }}
+{%- endmacro %}
+
+{%- macro text_q(term) -%}
+{{ archive.query.fulltext_search | replace("{term}", term) }}
+{%- endmacro %}
+
+{%- macro can_trash() -%}
+{{ "yes" if (connector() and archive.features.trash) else "" }}
+{%- endmacro %}
+
+{#- ------------------------------------------------------------------ -#}
+
+{%- macro header_rule() -%}
+**The document header identifies the article, so later matches are never title-only.** Directly under the H1, the document carries two lines: `Run slug: <slug>` (the run folder's slug) and `Article ID: <id>` ({{ platform.urls.article_id_format }}, from the canonical URL `{{ url(platform.urls.canonical) }}`), which reads `Article ID: NONE` until the article is published. Titles change on a retitle and two articles can share one, so any later step that needs to know whether a document belongs to this article matches on these two lines first.
+{%- endmacro %}
+
+{%- macro permission_note() -%}
+{%- if connector() -%}
+Creating the archive document is a write to {{ archive.display_name }}{% if can_trash() %}, and this step can move a file to the trash{% endif %}. {% if archive.connector is defined and archive.connector.permission_mode_for_trash == "manual" %}Run this step under a permission mode that asks before each tool call.{% else %}Run it under whatever permission mode asks the operator before a write.{% endif %}
+{%- else -%}
+Writing the archive file is a write outside the run folder. Run this step under a permission mode that asks before each file write.
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro find_existing() -%}
+{%- if connector() -%}
+{% if host.capabilities.archive_search %}
+Before creating the document, search {{ where() }} for an existing document for this article with {{ m.tool("archive_search", "the document-store search tool") }}. Scope every query with the parent filter:
+
+```
+{{ query("") }}
+```
+
+{% if archive.query.unsupported_forms %}
+{% for f in archive.query.unsupported_forms %}The `{{ f | replace("{folder_id}", identity.archive.folder_id) }}` form{% if not loop.last %} and the {% endif %}{% endfor %} is not supported by this store and returns no results. This syntax is correct; do not change it back.
+
+{% endif %}
+Match in this order, and run both before deciding:
+
+1. **Run slug or article ID.** `{{ query(text_q("Run slug: <slug>")) }}`, and once the article is published, `{{ query(text_q("Article ID: <id>")) }}`. A hit here is a **slug or ID match**: the same article by construction.
+2. **Title.** `{{ query(title_q("<final title>")) }}`, also matching the title with a ` (vN)` suffix{% for p in profile.archive.get("legacy_title_prefixes", []) %} or a `{{ p }}` prefix{% endfor %}{% if profile.archive.get("legacy_title_prefixes", []) %}, because older documents may carry those forms{% endif %}.{% if archive.query.prefer_title_over_fulltext_when_known %} Title search is more reliable than full-text search when the title is known.{% endif +%}
+
+{% if host.capabilities.archive_read %}
+A title hit is a candidate, not a confirmation. Read each candidate's header with {{ m.tool("archive_read", "the document-store read tool") }}: if its `Run slug:` or `Article ID:` line names this article, it is a **slug or ID match**; if it names a different article, it is a different article and this step never touches it; if it has no such lines (a document from before the header existed), it is a **title match only**.
+{% else %}
+{{ fb.unavailable("ARCHIVE READ") }} A title hit cannot be opened here to check its header. Ask the operator to open each candidate and paste its first ten lines; classify it as a **slug or ID match** only if a `Run slug:` or `Article ID:` line names this article, and otherwise as a **title match only**. If the operator does not answer, every title hit stays a **title match only**.
+{% endif %}
+
+{% if host.capabilities.archive_pagination %}
+{% if archive.query.page_size_note %}{{ archive.query.page_size_note[:1] | upper }}{{ archive.query.page_size_note[1:] }}. {% endif %}{% if archive.query.pagination_token %}Follow `{{ archive.query.pagination_token }}` until it is empty before concluding that nothing matched.{% endif +%}
+{% else %}
+{{ fb.archive_pagination() }}
+{% endif %}
+{% else %}
+{{ fb.unavailable("ARCHIVE SEARCH") }} Before creating the document, ask the operator whether {{ where() }} already holds a document for this article and, if it does, for each one its title, its identifier, and the `Run slug:` and `Article ID:` lines from its header if it has them. Classify each as a **slug or ID match** or a **title match only** by those lines. If the operator does not answer, proceed as if none exists and record `Existing-document search: NOT RUN (no archive search)` in the confirmation block.
+{% endif %}
+{%- else -%}
+{% if host.capabilities.file_read %}
+Before writing the file, list {{ where() }} and look for an existing file for this article. Match first on the header: a file whose `Run slug:` or `Article ID:` line names this article is a **slug or ID match**. Then match on the file name: the final title, or the title with a ` (vN)` suffix{% for p in profile.archive.get("legacy_title_prefixes", []) %} or a `{{ p }}` prefix{% endfor %}. A name match whose header names a different article is a different article; one with no header lines is a **title match only**.
+{% else %}
+{{ fb.file_read(identity.archive.path, "find an existing file for this article") }} Ask specifically for the list of file names in that directory and the header lines (`Run slug:`, `Article ID:`) of any file whose name matches the final title. Classify each as a **slug or ID match** or a **title match only** by those lines.
+{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro naming() -%}
+{%- if profile.archive.on_existing == "replace" -%}
+**One document per article. The archive document is the final product, not a version history.** The new document carries no version suffix. Titles in {{ where() }} are the article's title and nothing else, so the archive reads as a list of articles rather than a list of attempts. Nothing is lost by this: the run folder's local copy is always written and is the durable copy{% if can_trash() and archive.trash.recoverable_days %}, and {{ archive.display_name }}'s trash keeps a trashed file recoverable for {{ archive.trash.recoverable_days }} days{% endif %}.
+{%- else -%}
+**Each correction is a new, suffixed document.** The first document for an article carries the final title verbatim. When a document for this article already exists, title the new one `<final title> (vN)`, where N is one more than the highest suffix already present for this article (an unsuffixed original counts as v1). The suffixed documents together are the article's version history.
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro cases() -%}
+- **No existing document:** create it with the final title, verbatim. Done.
+- **An existing document for this article:** create the new document{% if not connector() %} with the next ` (vN)` suffix (a local file is never overwritten){% elif profile.archive.on_existing == "replace" %} with the same final title (no suffix){% else %} with the next ` (vN)` suffix{% endif %}, run **Post-Write Verification** on it, and only after it passes, handle the predecessor as **Predecessor Handling** below says.
+- **More than one existing document:** the same, once. Handle each predecessor individually after the one new document passes verification.
+{%- endmacro %}
+
+{%- macro order() -%}
+**Order matters and is not negotiable.** Create, verify, then handle the predecessor. Never touch a predecessor first. If verification fails, the old document is still there and the run has lost nothing: report the failure and leave both documents in place for manual review.
+
+**Scope fence.** Predecessor handling applies only to a document in {{ where() }} that this step has just replaced with a verified document for the same article. It is never used to resolve a title collision between two different articles, never used to tidy the archive generally, and never used on anything this step did not create a verified replacement for.
+{%- endmacro %}
+
+{%- macro create() -%}
+{%- if connector() -%}
+{% if host.capabilities.archive_write %}
+Create the document as a native {{ archive.display_name }} document inside {{ where() }} with {{ m.tool("archive_write", "the document-store create tool") }}. Its sections use the store's native headings ({{ archive.format.headings.h1 }} for each section label).{% if archive.limits.create_max_kb is defined %} Create calls fail above about {{ archive.limits.create_max_kb }}KB: if the payload is larger, do not attempt the create; keep the local copy and report the size.{% endif %}
+{% else %}
+{{ fb.archive_write("archive this article") }} Give the operator the exact title to use, name {{ where() }} as the destination, and ask them to paste back the new document's identifier so the rest of this section can run.
+{% endif %}
+{%- else -%}
+{% if host.capabilities.file_write %}
+Write the document as a markdown file in {{ where() }}, named for its title. If a file of that name already exists, never overwrite it: write the new file with a ` (vN)` suffix instead and treat the existing file as a predecessor.
+{% else %}
+{{ fb.file_write(identity.archive.path ~ "<final title>.md") }}
+{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro verify() -%}
+{%- if connector() -%}
+{% if host.capabilities.archive_read %}
+After the create succeeds, re-read the created document with {{ m.tool("archive_read", "the document-store read tool") }} and confirm every check below:
+{% else %}
+{{ fb.unavailable("ARCHIVE READ") }} The created document cannot be re-read here. Ask the operator to open it and answer pass or fail for each check below. Until the operator confirms every check, verification has not passed.
+{% endif %}
+{%- else -%}
+{% if host.capabilities.file_read %}
+After the write, re-read the file and confirm every check below:
+{% else %}
+{{ fb.unavailable("FILE READ") }} The written file cannot be re-read here. Ask the operator to open it and answer pass or fail for each check below. Until the operator confirms every check, verification has not passed.
+{% endif %}
+{%- endif %}
+
+{{ caller() | trim }}
+
+If any check fails, **report it** in the confirmation output, naming which check failed. Do not silently succeed. A failed verification does not delete or replace the created document; it stays, and the failure is reported for manual review.
+
+**Verification gates predecessor handling.** A predecessor is handled only after every check above passes on the new document. If any check fails, the predecessor stays where it is and the confirmation output says so explicitly, naming both document identifiers so the operator can compare them.
+{%- endmacro %}
+
+{%- macro predecessor() -%}
+{%- set rp = profile.archive.get("replace_predecessor") -%}
+{%- if can_trash() -%}
+{% if host.capabilities.archive_trash %}
+{% if rp == "prompt" %}
+**The operator decides each trash.** After the new document passes verification, ask once per predecessor, naming it by title, identifier, creation date and match type (**slug or ID match** or **title match only**): `Trash <title> (<id>)? Reply yes or no.` Only a reply of `yes` trashes that document; any other reply, or none, keeps it. **If no one is present to answer (an unattended run), do not wait:** keep every predecessor, report it as `RETAINED <id>, awaiting operator`, and add one line per predecessor to the `{{ m.needs() }}` section of `run-status.md`: `{{ m.needs() }}: archive predecessor <id> (<title>) retained for <slug>; trash it by hand or re-run this step attended.`
+{% elif rp == "auto_after_verify" %}
+**Trash automatically only on a slug or ID match.** After the new document passes verification, trash each predecessor whose header `Run slug:` or `Article ID:` line names this article. **Never trash on a title match alone:** a **title match only** predecessor is kept and reported as `RETAINED <id>, title match only; remove manually if it is this article`.
+{% else %}
+**Never trash.** Keep every predecessor and list each one in the confirmation output as `RETAINED <id>, remove manually`, so the operator can remove it by hand if they choose.
+{% endif %}
+
+{% if rp != "never" %}
+Trash with {{ m.tool("archive_trash", "the document-store trash tool") }}: trash, never permanent delete.{% if archive.trash.recoverable_days %} {{ archive.display_name }} keeps a trashed file recoverable for {{ archive.trash.recoverable_days }} days.{% endif %} Trashing is the one destructive call in this pipeline, and the scope fence above bounds it.
+{% endif %}
+{% else %}
+{{ fb.archive_trash() }}
+{% endif %}
+{%- else -%}
+This archive store has no trash, and this step never deletes anything. List each predecessor in the confirmation output as `RETAINED <path>, remove manually`, so the operator can remove it by hand if they choose.
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro predecessor_values() -%}
+{%- set rp = profile.archive.get("replace_predecessor") -%}
+{%- if can_trash() -%}
+{% if host.capabilities.archive_trash %}
+[none{% if rp != "never" %} | trashed <id>, after verification passed{% endif %} | RETAINED <id>, verification failed{% if rp == "prompt" %} | RETAINED <id>, operator declined | RETAINED <id>, awaiting operator{% elif rp == "auto_after_verify" %} | RETAINED <id>, title match only; remove manually if it is this article{% else %} | RETAINED <id>, remove manually{% endif %}]
+{%- else -%}
+[none | RETAINED <id>, verification failed | RETAINED <id>, remove manually]
+{%- endif %}
+{%- else -%}
+[none | RETAINED <path>, verification failed | RETAINED <path>, remove manually]
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro transform(scope, keep) -%}
+{%- set f = archive.format -%}
+{%- if f.single_newline == "soft_wrap" or f.pipe_tables == "unsupported" -%}
+**This transform runs after assembly and before the {{ archive.display_name }} create. It is mandatory.**
+
+There are two copies of the assembled document and they are not the same file:
+
+1. **The local copy.** The assembled markdown is written to the run folder **verbatim and unchanged**. That file is the source of truth and keeps its single-newline formatting and its pipe tables. Nothing in this section modifies it.
+2. **The archive copy.** A **separate, transformed** copy is what gets written to {{ archive.display_name }}. Apply the transforms below to that copy only.
+
+{% if f.transformed_copy_is_upload_payload_only %}
+**The archive copy is an upload payload, not a second local file.** Do not write a transformed copy into the run folder under any name: it is near-duplicate content that differs from the local copy only by inserted blank lines. If a transformed copy must exist on disk for a retry, write it to a scratch path outside the run folder and do not leave it there.
+
+{% endif %}
+{% if f.single_newline == "soft_wrap" %}
+**The newline transform.** Inside {{ scope }}, every hard line break becomes a paragraph break: insert a blank line between consecutive non-empty lines. {{ keep }} is **not** transformed: it is already paragraph-separated, and transforming it would double-space it.
+
+**Reason, stated so nobody "simplifies" it later:** a single newline is a soft wrap in markdown and the {{ archive.display_name }} conversion honors that, so labeled fields collapse into run-on paragraphs.
+
+{% endif %}
+{% if f.pipe_tables == "unsupported" %}
+**The archive copy carries no pipe tables.** In the archive copy only, convert every markdown pipe table before upload: {{ f.tables_become }}. A labeled list is one record per paragraph, `Label: value` pairs separated by ` | ` (for example `1. <tag> | <classification> | <rationale>`). Content inside a fence is passed through verbatim and is immune to the converter. **The local copy keeps its pipe tables unchanged.**
+
+**Why.** {% if f.single_newline == "soft_wrap" %}The newline transform inserts a blank line between a table's header row and its `|---|` delimiter row, and a pipe table requires those two adjacent. Once separated, the converter synthesizes an empty header, renders the orphaned delimiter as visible content, and demotes the real header into a body row, where its `**bold**` is no longer parsed and escapes to literal `\*\*`.{% else %}This store's converter does not render pipe tables.{% endif %} Rules that edit cell *content* cannot fix damage to table *structure*; labeled lists are the approach that has been run and verified. The narrower fix (excluding runs of `|`-leading lines from the newline transform) has not been run in production and is not adopted here.
+{% endif %}
+{%- else -%}
+**No transform.** {{ archive.display_name }} keeps line breaks and pipe tables as written, so the document written to the archive is the local copy, verbatim.
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro create_failure(resume) -%}
+**Failure fallback.** If the create call fails{% if connector() and archive.connector is defined %} (for example, an auth or consent error such as "{{ archive.connector.consent_error_string }}"){% endif %}: do not halt and do not lose the assembled content. Instead:
+
+1. Confirm the fully assembled document is present in the run folder (it is written unconditionally; write it now if the failure occurred before that write).
+2. Offer it to the operator: as a download where the host supports one, otherwise as one fenced block.
+3. Output a short notice that the archive create failed, the content is held locally, and the likely fix{% if connector() and archive.connector is defined %}: {{ archive.connector.stale_consent_signature }}{% elif connector() %}: reconnect the document-store connector{% else %}: check that {{ where() }} exists and is writable{% endif %}. Then re-run this step with "{{ resume }}".
+
+A failed create means there is no replacement, so no predecessor is touched and the existing document stands.
+{%- endmacro %}

@@ -1,0 +1,53 @@
+{#- State template: spent-evidence.md (ADR-010: gated by profile.features.corpus; generated).
+    Everything above the "## Hard exclusion" heading is preamble, which corpus_tools.py
+    preserves on every rebuild. The part from that heading down is exactly what the tool
+    generates for an empty corpus, so a fresh state folder passes `check`. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% set tool = profile.paths.get("tools", "tools/") ~ "corpus_tools.py" %}
+{% if not profile.features.corpus %}
+{{ sm.disabled("spent-evidence.md", "the profile turns `features.corpus` off") }}
+{% else %}
+# Spent Evidence
+
+**GENERATED FILE. Do not hand-edit anything below this preamble.** Derived from the Spent field of every record in `{{ m.state("corpus-full.md") }}`. To fix a count, add or widen a pattern in `{{ m.state("corpus-aliases.tsv") }}` and rebuild; never fix a count here.
+
+{% if host.capabilities.code_execution %}
+Rebuild with `python3 {{ tool }} build --write`; verify with `python3 {{ tool }} check`.
+{% else %}
+On this host there is no tool to rebuild it: after each new record, add each item of its Spent field under the right heading below with the record's ID, moving an item to the first section on its second use. Items that are subject matter rather than evidence (tool and framework names, bare dates) are left out.
+{% endif %}
+
+## Usage
+
+| Concern | Step |
+|---|---|
+{% if profile.features.spent_evidence %}
+| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }} greps it for each proposed source before the draft uses it.{% else %}The production run greps it for each proposed source before the draft uses it.{% endif %} |
+{% else %}
+| **Read** | No step consults it in this profile (`features.spent_evidence` is off); it is kept for the operator's reference. |
+{% endif %}
+| **Write** | Generated only, from `{{ m.state("corpus-full.md") }}`, with `{{ m.state("corpus-aliases.tsv") }}` grouping differently worded mentions of one source. |
+
+{{ sm.discipline("generated", "Everything from the first section heading down is regenerated and replaced as a whole. This preamble is preserved verbatim across rebuilds.") }}
+
+**Why this exists:** a hand-maintained list of used evidence is always incomplete, which is how the same figures get re-spent across articles. Counting is alias-driven because one source is worded differently every time.
+
+**Scope:** studies, surveys, named researchers and specific figures. Tool and framework names are subject matter, not evidence, and the stoplist excludes them.
+
+## Hard exclusion: spent two or more times (0 items)
+
+A third use reads as a tic. Do not re-spend these without an explicit override.
+
+
+## Spent once (0 items)
+
+**Do not read this section. Grep it** for a specific proposed source before using it:
+
+```
+grep -i '<proposed source>' {{ m.state("spent-evidence.md") }}
+```
+
+Available with a stated reason; a second use is the last one.
+
+{% endif %}

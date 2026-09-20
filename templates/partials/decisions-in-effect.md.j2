@@ -1,0 +1,12 @@
+{#- Decisions in effect (ADR-029). Generated from the schema's x-decision annotations and
+    this profile's values. Opens every rendered orchestrator. -#}
+## Decisions in Effect
+
+The operator made the choices below when configuring this pipeline. They are settled for this run: apply them as written and do not re-decide them. Each step that one of them governs states the chosen behavior again where it applies.
+
+| Decision | Setting | Meaning |
+|---|---|---|
+{% for d in derived.decisions %}
+{% set j = d.value | tojson %}
+| {{ d.summary }} | `{{ d.key }}`{% if j | length <= 60 %}: `{{ j }}`{% endif %} | {{ d.meaning if d.meaning else ("stated in full in the step it governs" if j | length > 60 else "as set") }} |
+{% endfor %}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Platform",
+  "description": "A publishing platform, social destination, or archive store. True for anyone who uses it: no operator data, no empirical thresholds. Every numeric limit and behavioural claim carries a citation.",
+  "type": "object",
+  "required": ["id", "kind", "display_name", "citations"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "kind": {"type": "string", "enum": ["publishing", "social", "archive"]},
+    "display_name": {"type": "string"},
+    "description": {"type": "string"},
+    "features": {
+      "type": "object",
+      "description": "Feature flags every downstream template branches on. Templates never branch on platform id.",
+      "additionalProperties": {"type": ["boolean", "integer"]}
+    },
+    "fields": {
+      "type": "object",
+      "description": "Metadata fields (headline, subtitle, seo_title, seo_description, email_subject, preheader...), each with limits.",
+      "additionalProperties": {"type": "object"}
+    },
+    "tags": {"type": "object"},
+    "body": {"type": "object"},
+    "media": {"type": "object"},
+    "urls": {"type": "object"},
+    "terminology": {
+      "type": "object",
+      "description": "The platform's own words for its concepts, used in rendered prose.",
+      "additionalProperties": {"type": "string"}
+    },
+    "distribution": {"type": "object"},
+    "post": {
+      "type": "object",
+      "description": "Social only: character limits, hashtag range, thread rules, link handling."
+    },
+    "surfaces": {
+      "type": "object",
+      "description": "Social only: long-form surfaces on the platform (native article, newsletter).",
+      "additionalProperties": {"type": "object"}
+    },
+    "query": {"type": "object", "description": "Archive only: search syntax and pagination."},
+    "format": {"type": "object", "description": "Archive only: how documents are converted on write."},
+    "trash": {"type": "object", "description": "Archive only: trash semantics, recovery window."},
+    "limits": {"type": "object"},
+    "connector": {"type": "object", "description": "Archive only: how the store's connector behaves (naming, outage tests, consent)."},
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["claim", "source", "verified_on", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "claim": {"type": "string"},
+          "keys": {"type": "array", "items": {"type": "string"}},
+          "source": {"type": "string"},
+          "verified_on": {"type": "string"},
+          "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+          "status": {"type": "string", "enum": ["verified", "needs-verification"]},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

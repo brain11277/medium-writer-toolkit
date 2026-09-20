@@ -1,0 +1,17 @@
+# Discovery step 4 (market and saturation): worked examples of well-specified
+# underserved angles, drawn from this subject area.
+steps:
+  discovery_market:
+    underserved_angle_examples:
+      - area: "AI in retrospectives"
+        category: Crowded
+        angle: "what AI does to the psychological safety dynamics of retros"
+        note: "which nobody is writing about beyond mentioning it as a worry"
+      - area: "AI ethics frameworks"
+        category: Heavy
+        angle: "how engineering velocity and ethics review cycle time create structural conflict"
+        note: "which is implicit in the discourse but never named"
+      - area: "Scrum Master role evolution"
+        category: Crowded
+        angle: "what happens when AI eats the meeting facilitation portion of the role"
+        note: "which surfaces in conference talks but not in published writing"

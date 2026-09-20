@@ -1,0 +1,51 @@
+{#- State template: publication-targets.md (ADR-010: gated by profile.features.external_routing). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% if not profile.features.external_routing %}
+{{ sm.disabled("publication-targets.md", "the profile turns `features.external_routing` off, so every article publishes to a home publication") }}
+{% else %}
+{% set routing = profile.publication_routing %}
+# Publication Targets
+
+External publications an article can be submitted to instead of a home publication, matched by topic. The routing rule is the operator's: {% for t, d in routing.defaults.items() %}`{{ m.type_token(t) }}` defaults to {{ "an external target" if d == "external" else "a home publication" }}{% if not loop.last %}; {% endif %}{% endfor %}.
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {% if "02" in profile.pipeline.production %}{{ sm.step("production", "02", cap=true) }} picks the target when it infers the publication. {% endif %}{% if "05" in profile.pipeline.production %}{{ sm.step("production", "05", cap=true) }} routes tags to it. {% endif %}{% if "06" in profile.pipeline.production %}{{ sm.step("production", "06", cap=true) }} routes community sharing by it. {% endif %}The production orchestrator records it in the COMMITMENT block and the Scheduled row. |
+| **Write** | Operator maintained. No step writes this file. |
+
+{{ sm.discipline("operator maintained", "Only the operator edits this file. A run that finds a target inactive, closed or wrong reports it in its output for the operator to fix here; it never edits the table itself.") }}
+
+## Routing table
+
+Match on the argument's center of gravity, not on the topic's surface vocabulary. Each row's `Notes` names its fallback home publication: one of `{{ identity.publications | map(attribute="token") | join("`, `") }}`.
+
+| Topic | Primary | Secondary | Notes |
+|---|---|---|---|
+
+## Rules
+
+- **Write the routing as `{{ routing.output_form }}`**, the same form the Scheduled table in `{{ m.state("published-index.md") }}` and the COMMITMENT block use.
+- **Re-verify a target as active and open before first submission**, and read its own submission guidelines once. Record the date in the table below.
+{% if profile.features.series %}
+{% for s in identity.get("series", []) %}
+- **`{{ s.type_token }}` never routes here.** It publishes to {% for p in identity.publications if p.id == s.get("gated_to_publication") %}`{{ p.token }}`{% else %}its home publication{% endfor %} by definition.
+{% endfor %}
+{% endif %}
+- **A target is a proposal, not a commitment.** The operator submits; an editor decides. The fallback is what the piece publishes under if the external editor declines, and the published-index row records whichever actually happened.
+{% if routing.fallback == "inferred_home" %}
+- **When no row fits**, infer the home publication from each publication's scope and say so, rather than forcing a match.
+{% else %}
+- **When no row fits**, publish to the configured fallback (`{{ routing.fallback }}`) and say so, rather than forcing a match.
+{% endif %}
+{% if routing.get("never_stop_to_ask") %}
+- **Never stop the run to ask** which target to use. Record the choice and its reason; the operator can change it before submitting.
+{% endif %}
+
+## Submission status
+
+| Publication | Submitted before | Outcome | Last verified |
+|---|---|---|---|
+{% endif %}

@@ -1,0 +1,7 @@
+# Discovery step 2 (archive gap scan): thresholds and list sizes the step text renders.
+discovery:
+  near_gap_min: 2
+steps:
+  discovery_archive:
+    triage_candidates: [6, 15]
+    gap_map_max: {near: 5, wide: 5, saturated: 3}

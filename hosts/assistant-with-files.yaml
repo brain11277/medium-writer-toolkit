@@ -1,0 +1,27 @@
+id: assistant-with-files
+display_name: "Assistant with file read and write"
+description: >
+  A chat assistant that can read and write files in a project folder, with no connectors
+  and no web access. Archive and web steps render their manual fallbacks.
+capabilities:
+  web_search: false
+  web_fetch: false
+  web_search_domain_filter: false
+  archive_search: false
+  archive_read: false
+  archive_write: false
+  archive_trash: false
+  archive_pagination: false
+  authenticated_browser: false
+  image_generation: {available: false, prompt_dialect: null}
+  file_read: true
+  file_write: true
+  state_edit_in_place: true
+  shell: false
+  code_execution: false
+  subagents: false
+  conversation_memory: false
+  long_context_tokens: 200000
+tool_names:
+  file_read: "your file read tool"
+  file_write: "your file write tool"

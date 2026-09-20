@@ -1,0 +1,61 @@
+# Production step 6 (distribution). Values from the source step.
+distribution:
+  # The channel whose feed posts run the hook and structure rotation, and the rotation
+  # axes (rotation.axes[].id) it uses.
+  rotation_channel: linkedin
+  hook_axis: social_hook
+  structure_axis: social_structure
+  # Worked examples for the rotation selection rule (codes from pools.social_*).
+  rotation_fit:
+    clash_example: {codes: [H5, H1], context: "a measured, educational series installment"}
+    requires:
+      - {code: H3, needs: "a number the article does not have"}
+      - {code: H2, needs: "a scene the article does not contain"}
+    strongest_asset:
+      - {asset: "its data", codes: [H3, T3]}
+      - {asset: "its story", codes: [H2, T2]}
+      - {asset: "its argument", codes: [H1, H4, T4]}
+    alternate_execution: "different scene for H2, different number for H3, different belief named for H1"
+  # One entry per post.link_strategies value on the rotation channel. {article} is
+  # replaced with the publishing platform's name.
+  link_strategies:
+    zero_click:
+      label: "Zero-click native value, no link"
+      text: "Deliver the core insight fully in the post body; the link to {article} is omitted. The reader who wants more seeks out the profile."
+    link_in_body:
+      label: "Link in body, value-first"
+      text: "The link appears in the post body, and the post leads with enough native value that the reach penalty is offset by genuine dwell time and discussion. Use when driving {article} traffic matters more than maximum reach for that post."
+    no_link_alternate:
+      label: "No-link, alternate execution"
+      text: "Same hook type and same structure as the other drafts, but a different execution of them ({alternate}). This tests the execution, not the rotation choice."
+  # Step 1 platform norms.
+  norms_per_platform: [3, 5]
+  norms_recency_days: 90
+  # Newsletter Title Option B patterns that are not subject-specific
+  # (domain.social_examples.newsletter_title_patterns adds the subject-specific ones).
+  newsletter_title_patterns:
+    - "What [common belief] gets wrong about [topic]"
+    - "[Topic]: the part most teams skip"
+    - "The [topic] mistake nobody talks about"
+  # Publications (identity.publications[].id) whose community lists are provisional.
+  placeholder_community_lists: [secondary]
+  # Promotion plan.
+  submission: {within_hours: 24, targets: [2, 3], additional: [1, 2]}
+  seeding: {within_hours: 48, articles: [2, 3], respond_within_hours: 24}
+  deep_dive_tensions: [1, 2]
+  # How each cadence.sequence action renders. kind: publish | follower_email |
+  # submission | channel_post | surface | seeding | monitor. A channel action is dropped
+  # when its channel is not in distribution_channels; a surface action when the channel
+  # has no surface for that article type.
+  sequence_actions:
+    "publish": {kind: publish}
+    "send email to followers": {kind: follower_email}
+    "submit to publication": {kind: submission}
+    "LinkedIn post": {kind: channel_post, channel: linkedin}
+    "LinkedIn newsletter (series)": {kind: surface, channel: linkedin, type: SERIES}
+    "Bluesky": {kind: channel_post, channel: bluesky}
+    "Mastodon": {kind: channel_post, channel: mastodon}
+    "LinkedIn native article (general)": {kind: surface, channel: linkedin, type: GENERAL}
+    "comment seeding": {kind: seeding}
+    "Reddit": {kind: channel_post, channel: reddit}
+    "monitor and respond to comments within 24 hours": {kind: monitor}

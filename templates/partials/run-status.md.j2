@@ -1,0 +1,34 @@
+{#- run-status.md schema (source: production trigger, Run Output Location).
+    Rendered from derived.inventory so the step list can never drift from the pipeline. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+**`run-status.md` is the run's own record of itself, and it is written first.** Create it immediately after the Pre-Run File Inventory, before Step 1, and rewrite it at every step boundary. Without it an interrupted run leaves no trace of where it stopped, and the Resume Protocol has nothing to read.
+{% if host.capabilities.file_write %}
+{% else %}
+
+{{ fb.file_write(profile.paths.output ~ "<slug>/run-status.md") }} Re-emit the whole block at every step boundary; the latest one is the record.
+{% endif %}
+
+```
+RUN STATUS
+Folder:        <path to {{ profile.paths.output }}YYYY-MM-DD-slug/>
+Slug:          <slug>
+Started:       YYYY-MM-DD HH:MM
+Pipeline:      {{ profile.id }} rendered for {{ host.id }}
+Article Type:  {{ m.type_tokens() }}
+Article Mode:  {{ m.mode_tokens() }}
+
+{% for s in derived.inventory.production if s.num %}
+Step {{ "%-3s"|format(s.num) }}{{ "%-19s"|format(s.short) }}{{ "DONE      HH:MM" if loop.index <= 2 else ("IN_PROGRESS" if loop.index == 3 else "PENDING") }}
+{% endfor %}
+         state writes       PENDING
+         publish-checklist  PENDING
+
+{{ m.needs() }}
+[one line per default applied, gate auto-resolved, or question raised; "none" if none]
+
+DEGRADED
+[one line per tool failure, unreachable source, or skipped check, naming the substitute used; "none" if none]
+```
+
+Permitted step states are `PENDING`, `IN_PROGRESS`, `DONE`, `SKIPPED` and `FAILED`. Anything not `DONE` at the end of the run carries a reason on the same line. A run that ends with `run-status.md` absent or stale is a defect in the same sense that a missing rotation row is a defect.

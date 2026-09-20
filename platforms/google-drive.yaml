@@ -1,0 +1,99 @@
+id: google-drive
+kind: archive
+display_name: Google Drive
+description: Document store reached through a connector; the archive folder holds one Google Doc per published article.
+
+features:
+  search: true
+  full_text: true
+  create: true
+  in_place_edit: false
+  trash: true
+  permanent_delete: false
+
+query:
+  parent_filter: "parentId = '{folder_id}'"
+  unsupported_forms: ["'{folder_id}' in parents"]
+  title_search: "title contains '{term}'"
+  fulltext_search: "fullText contains '{term}'"
+  prefer_title_over_fulltext_when_known: true
+  exclude_content_snippets: true
+  page_size: null
+  page_size_note: "page size is ignored on keyword searches and caps near 5 results per page; follow nextPageToken or the sweep is silently truncated"
+  pagination_token: nextPageToken
+
+limits:
+  create_max_kb: 480
+  raw_paste_kb_heuristic: 100
+  pipeline_doc_kb: [6, 15]
+  title_truncates_at: "the first period or colon"
+
+format:
+  single_newline: soft_wrap
+  pipe_tables: unsupported
+  tables_become: "labeled lists; tables wider than three columns become a fixed-width fenced block"
+  headings: {h1: "Heading 1", h2: "Heading 2"}
+  transformed_copy_is_upload_payload_only: true
+
+trash:
+  recoverable_days: 30
+  order: [create, verify, trash]
+
+connector:
+  tool_names_vary: "tools appear under a readable prefix or an opaque server ID; a tool-list search that finds nothing is a naming artifact, not an outage"
+  outage_test: "only an actual error from a parent-filtered search counts as unavailable"
+  stale_consent_signature: "writes fail while reads succeed; fix with a full connector disconnect and reconnect, not a toggle"
+  consent_error_string: "No approval received"
+  creation_date_lag: "document creation dates can run several days earlier than publish dates"
+  permission_mode_for_trash: manual
+
+citations:
+  - claim: "Parent folder filter uses parentId = '<id>'; the '<id>' in parents form returns no results on this connector"
+    keys: [query.parent_filter, query.unsupported_forms]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+    note: "connector-specific; ADR-004"
+  - claim: "title contains is more reliable than fullText contains when the title is known"
+    keys: [query.prefer_title_over_fulltext_when_known]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Page size is ignored on keyword searches and caps near 5; follow nextPageToken"
+    keys: [query.page_size, query.page_size_note]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Create calls fail above about 480KB"
+    keys: [limits.create_max_kb]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Document titles truncate at the first period or colon"
+    keys: [limits.title_truncates_at]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Markdown conversion treats a single newline as a soft wrap and breaks pipe tables"
+    keys: [format.single_newline, format.pipe_tables]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Trashed files are recoverable for 30 days"
+    keys: [trash.recoverable_days]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Stale consent shows as writes failing while reads succeed; a full disconnect and reconnect fixes it"
+    keys: [connector.stale_consent_signature, connector.consent_error_string]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

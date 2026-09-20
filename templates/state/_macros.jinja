@@ -1,0 +1,26 @@
+{#- Helpers shared by the state templates. Import with context:
+      {% import "state/_macros.jinja" as sm with context %}
+    The file is named .jinja, not .j2, so kit/render.py's state glob (templates/state/*.j2)
+    does not render it as a state file. It holds no capability conditionals: each state
+    template keeps its own explicit capability branch with an else, where the lint sees it.
+    Every name here reads config; none carries a literal value. -#}
+
+{#- "production Step 4 (Images)", or "the remediation pipeline" for a pipeline whose only
+    step is its orchestrator; empty when the step is off. cap=true capitalizes the first
+    letter for use at the start of a sentence. -#}
+{%- macro step(pipe, sid, cap=false) -%}
+{%- for s in derived.inventory[pipe] if s.id == sid -%}
+{%- set label = (pipe ~ " Step " ~ s.num ~ " (" ~ s.title ~ ")") if s.num else ("the " ~ pipe ~ " pipeline") -%}
+{{ (label[:1] | upper) ~ label[1:] if cap else label }}
+{%- endfor -%}
+{%- endmacro %}
+
+{#- The one-line body of a state file whose feature is off (ADR-010). -#}
+{%- macro disabled(file, reason) -%}
+`{{ file }}` is not used by this pipeline: {{ reason }}, so no step reads or writes it. It can be deleted.
+{%- endmacro %}
+
+{#- The write-discipline line every state header carries. -#}
+{%- macro discipline(kind, detail) -%}
+**Write discipline: {{ kind }}.** {{ detail }}
+{%- endmacro %}

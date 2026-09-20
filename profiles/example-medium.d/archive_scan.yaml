@@ -1,0 +1,10 @@
+# Production step 1b (archive scan). Values from the source step. The per-surface caps
+# themselves are budgets.archive_scan (B6); these are the floors and sizes inside them.
+steps:
+  archive_scan:
+    # Minimum searches per surface (archive pass and publication-path web pass).
+    min_searches_per_surface: 2
+    # Distinctive content nouns per archive query.
+    search_terms: [2, 5]
+    # Length of a proposed cross-link anchor phrase, in words.
+    anchor_phrase_words: [3, 8]

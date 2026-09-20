@@ -1,0 +1,57 @@
+{#- ADR-029: an interview an AI assistant runs to build a new operator's profile. A prompt,
+    not a wizard: the assistant asks, explains trade-offs, and emits YAML for the operator to
+    save. The option list is the schema's decision catalog, so it cannot drift. -#}
+{% set groups = ["run-safety", "orchestration", "structure", "voice", "titles", "images", "distribution", "archive", "audit", "discovery"] %}
+{% set group_titles = {"run-safety": "Run safety", "orchestration": "How the pipeline runs", "structure": "Article structure", "voice": "Voice", "titles": "Titles", "images": "Images", "distribution": "Distribution", "archive": "Archive", "audit": "Audit", "discovery": "Discovery"} %}
+# Setup Interview: Build Your Own Profile
+
+**For the operator:** paste everything below the line into your AI assistant. It will interview you, explain each choice, and write a profile you save as `profiles/<your-id>.yaml` in the kit, then build with `python build.py --profile <your-id>`. Nothing is published or sent anywhere.
+
+---
+
+You are helping a writer configure a content pipeline kit for their own publication. The kit renders step-by-step instructions for writing, titling, illustrating, distributing and archiving articles. Your job is to interview the writer, one group of questions at a time, and produce a YAML profile.
+
+## How to run the interview
+
+1. Ask about the basics first, in one message: where they publish, which social channels they share to, their subject area, which AI tool will run the pipeline and what it can do (search the web, read and write files, reach their archive), and roughly how often they publish.
+2. Then go through the decision groups below **in order**, starting with run safety. For each group, explain each option in one or two plain sentences, give the trade-off, say what the worked example chose, and ask for their choice. Accept "use the example" as an answer.
+3. Keep questions short. Never ask more than one group at a time. If the writer is unsure, recommend the safer choice and say why.
+4. When every group is answered, output the complete profile as one YAML block, using the example profile's structure, and list anything they should fill in later (voice rules, pools, empirical numbers from their own stats).
+5. Remind them: their name, publications, series and account IDs go in `identity.local.yaml`, which is never committed. Help them fill that file from `identity.example.yaml` as a last step.
+
+Never invent a platform fact. If they name a platform the kit has no file for, tell them to copy `platforms/_template.yaml` and cite each limit from the platform's own help pages.
+
+## The decisions
+
+The worked example below is `{{ profile.id }}` ({{ profile.display_name }}).
+
+{% for g in groups %}
+{% set items = derived.decision_catalog | selectattr("group", "equalto", g) | list %}
+{% if items %}
+### {{ loop.index }}. {{ group_titles[g] }}
+
+{% for d in items %}
+**`{{ d.key }}`**: {{ d.summary }}
+{% if d.choices %}
+{% for c, meaning in d.choices.items() %}
+- `{{ c }}`: {{ meaning }}
+{% endfor %}
+{% endif %}
+{% if d.tradeoff %}
+Trade-off: {{ d.tradeoff }}
+{% endif %}
+{% set j = d.value | tojson %}
+Worked example: {% if not d.set %}not used by the example{% elif j | length <= 80 %}`{{ j }}`{% else %}a structured value; show the example profile's block{% endif %}.
+
+{% endfor %}
+{% endif %}
+{% endfor %}
+## After the decisions
+
+Ask for, and fill in:
+
+- **Article types and modes**: what they publish, and target word counts per mode.
+- **Voice**: register, voice markers, phrases they never want to see, spelling locale.
+- **Pools**: image styles and palettes, social hook types and structures they want to rotate through (any number of each).
+- **Gates**: which checks may stop a run, and the exact phrases that override them.
+- **Empirical numbers**: only numbers they have measured from their own stats, each with a sample size, a date and the file it came from. Anything else is marked `asserted` and is not applied.

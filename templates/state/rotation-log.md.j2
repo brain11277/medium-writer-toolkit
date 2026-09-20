@@ -1,0 +1,98 @@
+{#- State template: rotation-log.md (ADR-010: always rendered).
+    Columns, axes and pools come from profile.rotation and profile.pools. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% set rot = profile.rotation %}
+{% set owners = rot.axes | map(attribute="owner_step") | unique | list %}
+{% set axis_by_column = {} %}
+{% for a in rot.axes %}{% set _ = axis_by_column.update({a.column: a}) %}{% endfor %}
+# Rotation Log
+
+Durable record of the {{ rot.axes | length }} rotation axes. One table for every publication, newest at the top. The pools each axis draws from are listed at the end with the date each code was last used.
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {{ sm.step("production", rot.reader_step, cap=true) }} performs the single read covering all {{ rot.axes | length }} axes, over the last {{ rot.read_window_rows }} rows.{% for o in owners if o != rot.reader_step %} {{ sm.step("production", o, cap=true) }} consumes that carried-forward result and re-reads this file only when it runs standalone.{% endfor %}{% if profile.pipeline.remediation %} {{ sm.step("remediation", "00", cap=true) }} reads it directly.{% endif %} |
+| **Write** | {{ sm.step("production", owners[0], cap=true) }} appends the run's row with its own axes filled{% if owners | length > 1 %} and every later step's axes as `PENDING`{% endif %}.{% for o in owners[1:] %} {{ sm.step("production", o, cap=true) }} edits that same row in place to complete {% for a in rot.axes if a.owner_step == o %}`{{ a.column }}`{% if not loop.last %} and {% endif %}{% endfor %}.{% endfor %}{% if profile.pipeline.remediation %} {{ sm.step("remediation", "00", cap=true) }} appends a row with every axis it does not choose set to `N/A`.{% endif %} The end-of-run state writes confirm the row exists and is complete; they never write a second one. |
+
+{{ sm.discipline("append a row per run, then complete that row in place", "The current run's row is completed in place by the step that owns each axis. Prior rows are never rewritten or deleted. Every write is keyed on the run's date and slug: before appending, check whether that row already exists, and if it does, complete it instead, so a resumed run never duplicates a row.") }}
+
+{% if host.capabilities.state_edit_in_place %}
+Both the append and the in-place completion are direct edits to this file.
+{% else %}
+On this host the assistant cannot edit this file. The append arrives as an `APPEND TO` block and each in-place completion as an `EDIT IN` block naming the row; the operator applies both here by hand, in order.
+{% endif %}
+
+**A run that ends without its row complete is a defect.**
+
+## Columns
+
+| Column | Definition |
+|---|---|
+{% for col in rot.columns %}
+{% if col in axis_by_column %}
+{% set a = axis_by_column[col] %}
+{% set pool = profile.pools[a.pool_ref.split(".")[-1]] %}
+| `{{ col }}` | {{ a.label }} code and name, `{{ pool[0].id }}` to `{{ pool[-1].id }}`. Chosen by {{ sm.step("production", a.owner_step) }}.{% if a.owner_step != owners[0] %} `PENDING` until that step completes the row.{% endif %} `N/A` when the run did not produce this axis. |
+{% elif loop.first %}
+{% if rot.row_date == "publish_date" %}
+| `{{ col }}` | The scheduled publish date, `YYYY-MM-DD`, or `UNASSIGNED` until a slot is set. `UNASSIGNED` rows sort last. Never infer a date that has no evidence. |
+{% else %}
+| `{{ col }}` | The run date, `YYYY-MM-DD`: the date the run folder was created. When the publish slot is known, note it in the last column. |
+{% endif %}
+{% elif col == "Slug" %}
+| `{{ col }}` | Kebab-case short form of the article, matching the run folder `{{ profile.paths.output }}YYYY-MM-DD-<slug>/`. |
+{% elif col == "Pub" %}
+| `{{ col }}` | `{{ m.pub_tokens("`, `") }}`, or `UNKNOWN`. |
+{% elif col == "Type" %}
+| `{{ col }}` | `{{ m.type_tokens("`, `") }}`, or either with `(remediation)`. |
+{% elif loop.last %}
+| `{{ col }}` | Anything worth carrying: overlay text, word count, audit score, the named accent of a palette that has none fixed. |
+{% else %}
+| `{{ col }}` | Operator-defined column. |
+{% endif %}
+{% endfor %}
+
+A blank cell means no evidence exists, not that the value is unused. `UNKNOWN` means unrecovered, not unused: never treat it as evidence that a value is available.
+
+## Rotation rules
+
+**Selection:** {{ rot.selection | replace("_", " ") }}, over the last {{ rot.read_window_rows }} rows.
+
+**Repeat rule:** {{ rot.repeat_rule }}.
+
+**Consecutive means consecutive in this log's date order, across every publication.** The log is deliberately not partitioned. `Pub` exists for later analysis; it never scopes the recency rule.
+
+{% if rot.fit_override == "allowed_with_stated_reason" %}
+**Fit beats recency.** A code that does not fit the article is worse than a repeated one. A repeat chosen for fit states its reason in the last column.
+{% else %}
+**Recency is binding.** A repeat that breaks the repeat rule is not permitted, even for fit.
+{% endif %}
+
+---
+
+## Log
+
+| {{ rot.columns | join(" | ") }} |
+|{% for c in rot.columns %}---|{% endfor %}
+
+
+---
+
+## Reference pools
+
+`Last used` holds the date of the most recent row that used each code. It is updated in place by the step that fills that axis, in the same write as the row. Blank means never used in this log.
+{% for a in rot.axes %}
+{% set pool = profile.pools[a.pool_ref.split(".")[-1]] %}
+{% set has_colors = pool[0].colors is defined %}
+
+### {{ a.label }} ({{ pool[0].id }} to {{ pool[-1].id }}), owned by {{ sm.step("production", a.owner_step) }}
+
+| Code | Name |{% if has_colors %} Colors |{% endif %} Last used |
+|---|---|{% if has_colors %}---|{% endif %}---|
+{% for p in pool %}
+| {{ p.id }} | {{ p.name }} |{% if has_colors %} {{ p.colors | join(", ") }} |{% endif %} |
+{% endfor %}
+{% endfor %}

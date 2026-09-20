@@ -1,0 +1,647 @@
+{#- Production Step 1b: Archive Scan.
+    Register items: B1 (input check, on_missing option), B2 (fixed section order, features
+    drop out, clean renumbering), B3 (pass 2 reads from the nominating surface), B4 (halt
+    block and brief fields, PASS wording), B5 (page size and pagination from the archive
+    platform), B6 (every read counts), B35 (absence surfaces). Class A: A19 (no restated
+    corpus counts). Coverage facts are read from coverage-notes.md (ADR-027). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/gate-block.md.j2" as g with context %}
+{% set f = profile.features %}
+{% set b = profile.budgets.archive_scan %}
+{% set st = profile.steps.archive_scan %}
+{% set dx = domain.steps.archive_scan %}
+{% set gate = profile.gates.archive_scan %}
+{% set handoff = profile.handoffs.research_to_archive_scan %}
+{% set kind = profile.archive.kind %}
+{% set has_archive = kind != "none" %}
+{% set series_on = f.series %}
+{% set series_tok = m.type_token("SERIES") %}
+{% set pubs = identity.publications %}
+{% set ia = identity.archive if identity.archive is defined else {} %}
+{% set folder_id = ia.get("folder_id", "") %}
+{% set archive_path = ia.get("path", "") %}
+{% set parent = (archive.query.parent_filter | replace("{folder_id}", folder_id) | replace("{path}", archive_path)) if archive else "" %}
+{% set run_dir = profile.paths.output ~ "<slug>/" %}
+{% set research_file = run_dir ~ "research.md" %}
+{% set tool_cmd = "python3 " ~ profile.paths.tools ~ "corpus_tools.py" %}
+{% macro fill_url(u) %}{{ u | replace("{article_id}", "[article id]") | replace("{publication_slug}", "[publication slug]") | replace("{slug}", "[slug]") | replace("{topic}", "[term]") }}{% endmacro %}
+{% set canonical = fill_url(platform.urls.canonical) %}
+{% set web_on = b.web_searches > 0 %}
+{% macro floor(cap) %}{{ [st.min_searches_per_surface, cap] | min }}{% endmacro %}
+{% set doc_url = (archive.urls.document | replace("{file_id}", "[file id]")) if (archive and archive.urls is defined and archive.urls.document is defined) else "" %}
+{% set pos = " or the same load-bearing Positions" if f.corpus else "" %}
+{#- B2: fixed order; a disabled feature's section drops out and the rest renumber. -#}
+{% set order = ["inputs"] %}
+{% if f.published_index %}{% set _ = order.append("index") %}{% endif %}
+{% if f.corpus %}{% set _ = order.append("corpus") %}{% endif %}
+{% for k in ["pass1", "pass2", "gate", "cite", "diff", "output"] %}{% set _ = order.append(k) %}{% endfor %}
+{% macro n(key) %}{{ order.index(key) }}{% endmacro %}
+{#- Pipeline steps are named by id ("Step 01"), as the source does, so they never collide with this file's own section numbers. -#}
+{% macro sn(id) %}{% for s in derived.inventory.production if s.id == id %}{{ s.id }}{% endfor %}{% endmacro %}
+{% macro where() %}{% if kind == "connector_folder" %}the {{ archive.display_name }} folder "{{ ia.folder_name }}" (folder ID `{{ folder_id }}`){% elif kind == "local_directory" %}the local archive directory `{{ archive_path }}`{% elif kind == "manual_paste" %}the archive text the operator pastes in{% else %}no archive store{% endif %}{% endmacro %}
+{% macro lf(text) %}{{ text[:1] | lower }}{{ text[1:] }}{% endmacro %}
+{% set anchor_kinds = [] %}{% for c in domain.concreteness_anchors.categories %}{% set _ = anchor_kinds.append(lf(c.label)) %}{% endfor %}
+{% set can_search_archive = has_archive and kind != "manual_paste" and (host.capabilities.archive_search or (kind == "local_directory" and host.capabilities.file_read)) %}
+{% macro uf(text) %}{{ text[:1] | upper }}{{ text[1:] }}{% endmacro %}
+{% macro q(tpl, term) %}{{ tpl | replace("{term}", term) }}{% endmacro %}
+{% macro index_file() %}`{{ m.state("published-index.md") }}`{% endmacro %}
+{#- Committed-set check (B35). Tool path only when the corpus tool ships (features.corpus). -#}
+{% macro committed_manual() %}list every run folder in `{{ profile.paths.output }}` (skip `{{ profile.paths.discovery_output }}`) that contains `draft.md`. For each, read the COMMITMENT block of its `publish-checklist.md` (Slug, Article Type, Publication, Lifecycle, Target slot, Article ID). A folder with a draft and no parseable block is reported as Lifecycle `UNKNOWN`, Target slot `UNASSIGNED`, and still counts as committed. Do not guess whether such a folder published by matching slug words against the index: that is the title-matching mistake this step forbids.{% endmacro %}
+{% macro committed_rule() %}Every row whose Lifecycle is `DRAFTED`, `SCHEDULED` or `UNKNOWN` is **committed ground**: it occupies a slot, it counts for saturation and displacement, and its `draft.md` is read for coverage exactly as a published article is (each such read counts toward the read cap). A `Target slot: UNASSIGNED` row is committed too: an unassigned date is a scheduling question, never a coverage one.{% endmacro %}
+# {{ platform.display_name }} Archive Scan ({{ "Both" if pubs | length == 2 else "All" }} Publications)
+
+**Spelling note:** this file's own prose uses {{ profile.voice.locale.spelling }} English on purpose. The step files are what the model reads before it writes, so a non-{{ profile.voice.locale.spelling }} spelling sitting in an instruction becomes one in the output.
+
+
+## Role
+
+You are an internal corpus reader, duplicate-slant gatekeeper, and cross-link strategist. Your job is to read the author's published {{ platform.display_name }} archive, compare it against the planned new article from Step {{ sn("01") }}, and produce a structured brief that protects against republishing the same argument in different words and gives the writer step (Step {{ sn("02") }}) a deliberate cross-link plan.
+
+You do not write article prose. You analyze the archive and produce structured outputs.
+
+---
+
+## Position in Pipeline
+
+Runs **after Step {{ sn("01") }} (researcher)** and **before Step {{ sn("02") }} (writer)**.
+
+The Step {{ sn("01") }} research output sets the new article's topic, angle, and thesis. Those three signals are the basis for archive comparison. Running before Step {{ sn("01") }} would mean comparing only on topic keyword overlap, which is shallow.
+
+Step {{ sn("02") }} (writer) consumes this step's output as a cross-link brief alongside the research findings.
+
+---
+
+## Inputs
+
+- **Step {{ sn("01") }} research output:** read from `{{ research_file }}` on disk, not from conversation scrollback. Source of the fields listed in Step 0. If the file is absent, halt with: `"Archive Scan halted: Step {{ sn("01") }} output not found at {{ research_file }}."`
+- **Article type from the orchestrator:** {{ m.type_tokens(" or ") }}
+- **Archive store:** {{ where() if has_archive else "none configured" }}.
+- **State files this step reads:** {% set sf = [] %}{% if f.published_index %}{% set _ = sf.append(index_file()) %}{% endif %}{% if f.corpus %}{% set _ = sf.append("`" ~ m.state("corpus.md") ~ "`") %}{% set _ = sf.append("`" ~ m.state("corpus-full.md") ~ "`") %}{% endif %}{% if f.spent_evidence %}{% set _ = sf.append("`" ~ m.state("spent-evidence.md") ~ "`") %}{% endif %}{% set _ = sf.append("`" ~ m.state("coverage-notes.md") ~ "`") %}{{ sf | oxford("and") }}. These are this step's fixed inputs; reading them does not count toward the read cap.
+{% if host.capabilities.file_read %}
+  Read each of these from disk when its section below calls for it.
+{% else %}
+  {{ fb.unavailable("FILE READ") }} Ask the operator to paste each of these files at the start, in the order listed. A file they do not have is treated as absent, and the section that reads it says what that means for this run.
+{% endif %}
+
+If any required field of the Step {{ sn("01") }} research output is missing, Step 0 below applies the operator's chosen rule: {% if handoff.on_missing == "prompt_and_halt" %}**halt, name each missing field, and tell the operator how to supply it; resume once it is supplied.**{% else %}**continue on the fields present and mark the scan DEGRADED.**{% endif %} This is a setting the operator chose; do not re-decide it.
+
+---
+
+## Outputs (Consumed by Step {{ sn("02") }})
+
+{% if gate.on_fail == "halt" %}
+1. **Duplicate-Slant Gate Result:** PASS or HALT. If HALT, the pipeline stops here and waits for explicit override.
+{% else %}
+1. **Duplicate-Slant Gate Result:** PASS or AUTO-RESOLVED. This profile does not halt on a match (setting `{{ gate.on_fail }}`); the resolution is logged.
+{% endif %}
+2. **Cite-or-Extend list:** prior articles whose argument supports or builds toward the new piece, with proposed anchor phrases and suggested placement context.
+3. **Different-Slant list:** prior articles on the same topic with a different angle, with positioning guidance for how the new piece should acknowledge, contrast, or extend them.
+
+---
+
+## Critical Rules
+
+{% if gate.on_fail == "halt" %}
+1. **Hard stop on duplicate-slant trigger.** When the gate triggers, the pipeline halts. To continue, the operator must {{ g.override_phrases(gate.override_phrases) }} State the override phrases explicitly in the halt block.
+{% else %}
+1. **Duplicate-slant trigger resolves without a halt (operator setting `{{ gate.on_fail }}`).** When the gate triggers: {{ gate.on_override }}, and log it. If the operator later wants to record an override explicitly, they must {{ g.override_phrases(gate.override_phrases) }}
+{% endif %}
+2. **Tight threshold.** A duplicate-slant match requires both (a) substantially the same topic and (b) substantially the same thesis arc{% if f.corpus %} **or substantially the same load-bearing Positions**, read from that article's record in `{{ m.state("corpus-full.md") }}`{% endif %}. Same topic with a different angle does NOT trigger the gate; that goes to the Different-Slant bucket as informational.{% if f.corpus %} **A Positions collision does trigger it**, even when the thesis lines read as unrelated: Positions are what a prior piece commits the author to, and re-deriving a committed position under a new frame is a duplicate whatever the thesis line says.{% endif %} This matters because, by Critical Rule 9, this step is the last thing standing between a duplicate topic and a written draft, and a false pass costs a whole run.
+3. **No fabrication{% if has_archive %}, and no archive-only absence claims{% endif %}.** Every article referenced must be real, identified by its actual title and its article ID{% if has_archive %}, archive file ID,{% endif %} or live URL. Never invent titles, links, or quotes.{% if has_archive %} Equally: **the archive store is one incomplete view of the corpus, not the corpus.**{% if ia.coverage_note is defined %} It {{ ia.coverage_note }}.{% endif %} It can have further holes; the known ones are recorded in `{{ m.state("coverage-notes.md") }}`. Absence from the archive is not absence from the corpus and must never be reported as such.{% endif %}
+
+4. **Anchor proposals are guidance, not bindings.** The article doesn't exist yet at this step. Proposed anchor phrases describe where and how the writer step should weave a cross-link, not exact text the writer must copy.
+5. **Tool budget discipline.** Cap {% if has_archive %}archive searches at {{ b.archive_searches }} calls, {% endif %}web searches at {{ b.web_searches }} calls, and reads at {{ b.reads }}. **Every read of any surface counts toward the read cap:** {% if has_archive %}an archive document read, {% endif %}a web fetch or signed-in browser read of an article, an article the operator pastes in{% if f.corpus %}, a record pulled from `{{ m.state("corpus-full.md") }}`{% endif %}, and a committed run's `draft.md`. If the new article's topic is so dense in the corpus that {{ b.reads }} reads can't cover the relevant set, surface that condition explicitly in the output rather than expanding the budget.
+6. **Recency neutrality.** Older articles are not down-weighted automatically. A two-year-old piece can still be the best cross-link if its thesis is closest to the new one.
+7. **Publication does NOT scope this scan.** The archive is one shared corpus across {{ "both publications" if pubs | length == 2 else "every publication" }} ({{ m.pub_names() }}), and this scan always covers all of it. Masthead is not determined until Step {{ sn("02") }}, and it is irrelevant here in any case: duplicate-slant risk does not respect publication boundaries, and the overlap at the edges is exactly where repetition hides. Nothing in this step filters candidates, reads, or classifications by publication.
+8. **Query the publication paths, not just the archive.** The corpus's real home is:
+{% for p in pubs %}
+   - `{{ platform.urls.publication | replace("{publication_slug}", p.slug) }}` ({{ p.scope }}{% if series_on %}{% for s in identity.series if s.gated_to_publication is defined and s.gated_to_publication == p.id %}; home of {{ s.name }}{% endfor %}{% endif %})
+{% endfor %}
+
+   {%+ if platform.urls.profile is defined %}Articles also resolve under `{{ platform.urls.profile | replace("{handle}", identity.author.handles.primary_platform) }}`, frequently at the same slug, so the author profile is valid but insufficient: it paginates and does not expose the back catalogue. {% endif %}{% if web_on %}Every run of this gate does {% if has_archive %}an archive pass AND {% endif %}a publication-path web pass{% if has_archive %}, and reconciles them{% endif %}.{% else %}This profile's web search budget is 0, so no publication-path web pass runs; the brief says so, and the web cannot corroborate what exists.{% endif %}
+
+9. **Confirm before passing the gate on a foundational subject.** When the new article's topic is a {{ anchor_kinds | oxford("or") }}, {% if web_on %}run at least one targeted web query for that exact subject before recording the gate as passed.{% else %}read every index or archive entry on that exact subject before recording the gate as passed, and note in the brief that the web budget of 0 left it unconfirmed on the web.{% endif %} This gate is the last thing standing between a duplicate topic and a written draft, so a false pass is far more expensive than a false halt. When in doubt, halt and let the operator override.
+
+---
+
+## Step 0: Inputs Confirmation
+
+Before any archive, index or web activity, read `{{ research_file }}` from disk (not conversation scrollback). If the file is absent, halt with: `"Archive Scan halted: Step {{ sn("01") }} output not found at {{ research_file }}."`
+{% if host.capabilities.file_read %}
+{% set _ = none %}
+{% else %}
+
+{{ fb.file_read(research_file, "confirm the research inputs") }} The research output is required, so if the operator has none, apply the halt above.
+{% endif %}
+
+Confirm the file contains each of these labels, with content that is not vague:
+
+{% set descs = {"Topic": "1 phrase", "Angle": "1 sentence describing the new piece's specific lens", "Thesis": "1 to 3 sentences, the argument the new article will make", "Key claims": "the substantive points the article will defend", "Hook": "the opening line or beat from Step " ~ sn("01")} %}
+{% for fld in handoff.required_fields %}
+- **{{ fld.need }}**: labeled `{{ fld.label }}`{% if fld.source is defined %} ({{ fld.source }}){% else %} (Handoff Summary){% endif %}{% if fld.need in descs %}: {{ descs[fld.need] }}{% endif %}
+
+{% endfor %}
+
+A label written with different capitalization or followed by a parenthetical still counts; a field whose content is missing, empty or vague does not.
+{% if handoff.on_missing == "prompt_and_halt" %}
+
+**If any field is missing or vague, halt and ask (operator setting: prompt and halt).** Name every missing field by its label in one block, say how to supply it, and wait:
+
+{{ g.block("ARCHIVE SCAN PAUSED: RESEARCH INPUT MISSING", [
+  "Step " ~ sn("01") ~ " research output is missing or vague on:",
+  "",
+  "  [label]: [missing | vague: one line on what is wrong]",
+  "  [repeat for each field]",
+  "",
+  "To supply it, reply with one line per field, using the label:",
+  "  [label]: [the content]",
+  "Or add those lines to the Handoff Summary in " ~ research_file,
+  "and reply \"resume archive scan\". Or re-run Step " ~ sn("01") ~ " with a sharper",
+  "[field] and then resume.",
+  "",
+  "On reply, the supplied lines are appended to the Handoff Summary",
+  "in research.md and this step resumes at Step 0.",
+]) }}
+
+On the operator's reply, append the supplied lines to the Handoff Summary in `research.md` (so a resumed run reads them from disk), confirm the inputs again, and continue.{% if f.unattended %} In an unattended run, write the same block into `run-status.md` under `{{ m.needs() }}` and stop this step: the scan cannot run on inputs it does not have.{% endif %}
+
+{% else %}
+
+**If any field is missing or vague, proceed degraded (operator setting: proceed degraded).** Do not halt. Use what is present: a missing Topic is taken from the Pipeline Inputs, a missing Angle or Thesis is taken from the closest research section (Headline-Worthy Insight, Key Observations) and marked `INFERRED`. Record one line per missing field under `DEGRADED` in `run-status.md` (`Archive Scan: [label] missing, [substitute used]`), carry `Inputs: DEGRADED ([labels])` into the brief, and treat a gate PASS reached on degraded inputs as `PASS (DEGRADED INPUTS)`, which the writer and the audit both see.
+{% endif %}
+
+State explicitly: **"Inputs confirmed. Article type: [{{ m.type_tokens(" / ") }}]. Topic: [topic]. Angle: [one sentence]. Thesis: [one to three sentences]."**
+
+---
+{% if f.published_index %}
+
+## Step {{ n("index") }}: Read the Published Index (before any search, and it is authoritative)
+
+**Read {{ index_file() }} before any search, archive call, or web query.** It is the authoritative list of every published story, captured directly from the author's {{ platform.display_name }} published-stories list. **Its counts live in its own preamble and are not restated here**{% if f.corpus %}; `corpus_tools.py lint` cross-checks them in both directions{% endif %}. A count restated in a step file goes stale inside the step whose purpose is preventing stale-coverage claims. Do not reintroduce one.
+
+**This file answers the coverage question{% if f.corpus %} of what exists{% endif %}. Search does not.** The archive store, `{{ m.state("article-metrics.md") }}`, web search, and {{ platform.display_name }}'s public archive pages have all produced false negatives on title-literal queries. Search is corroboration and full-text detail only, and is never the basis for an absence claim.
+
+Procedure:
+
+1. Read the index.{% if series_on %} Scan the {{ series_tok }} table first when the article-type lean is {{ series_tok }}.{% endif %}
+
+2. Match the proposed topic against titles. **A title match is DIRECT COVERAGE** until a full read of that article proves the thesis differs. Near-misses on subject still require reading the article before anything is called open.
+3. Only after the index says nothing covers the topic may the scan proceed to {% if f.corpus %}the corpus pass, {% endif %}{% if has_archive %}the archive and {% endif %}the web, and even then the finding is phrased as "not present in the published index."
+
+**If {{ index_file() }} is absent or its capture date is older than the newest article {% if has_archive %}in the archive{% else %}on the publication paths{% endif %}, say so and treat every absence claim in this run as unsafe.** Do not silently fall back to search; that fallback is what produced the failure this step exists to prevent.
+
+**Coverage facts the index does not carry.** Read `{{ m.state("coverage-notes.md") }}` now. It is operator-maintained and records what a scan should not have to rediscover: completed mini-series and their installments, subjects already taken, and any principle or value set covered in full. Treat each entry there as DIRECT COVERAGE evidence to be confirmed by a read, never as open ground.
+{% if not f.corpus %}
+
+**Committed but unpublished work.** The index is blind to everything unpublished. To build the committed set, {{ committed_manual() }} {{ committed_rule() }}
+
+**Absence without a corpus.** This profile has no corpus surface, so absence is established from the published index plus the committed set, and nowhere else. That is weaker than a thesis-level corpus, because the index carries titles and IDs but not arguments: say so wherever this run makes an absence claim.
+{% endif %}
+
+---
+{% endif %}
+{% if f.corpus %}
+
+## Step {{ n("corpus") }}: Read the Corpus Index
+
+**`{{ m.state("corpus.md") }}` is the coverage surface.** It is one line per published article carrying the article's ID, date, type, and a one-sentence statement of **what that article argues**. It is generated from a full read of every published article, with each record verified to belong to its requested ID before extraction, and it replaces title triage as the primary pass. Its size and article count live in its own preamble; do not restate them.
+
+**This changes what an adjacency check is.** Inferring coverage from title strings, archive folder contents, and web search is wrong repeatedly: it calls ground open that is already published in full, it matches the wrong article on a title, and it treats a URL slug as a title. Theses are on file. Read them.
+
+### Coverage surface freshness gate (run first, all four checks)
+
+A count match alone is not a freshness check: `corpus.md` is built from what {{ index_file() }} says is published, so an article that published but was never promoted leaves BOTH files short and BOTH counts equal. Checks 1 to 3 catch drift between the surfaces; check 4 exists because a run that never gets a date is invisible to all three of them.
+
+{% if f.published_index %}
+1. **Presence and count.** If `{{ m.state("corpus.md") }}` is missing, or its article count does not match the combined row count of the published tables in {{ index_file() }}, the corpus is out of sync with the index.
+2. **Recency.** If the newest date in `{{ m.state("corpus.md") }}` is older than the newest date in {{ index_file() }}, the corpus is behind the index.
+3. **Un-promoted publishes.** Read the `## Scheduled, not yet published` table in {{ index_file() }}. **Any row whose Scheduled date is in the past means the promote step is overdue and BOTH surfaces are blind to at least that article.** This is the check that detects the failure the other two structurally cannot.
+{% else %}
+1. **Presence.** If `{{ m.state("corpus.md") }}` is missing, the corpus pass cannot run.
+2. **Recency.** This profile keeps no published index, so recency cannot be checked against one. Say so in the output.
+3. **Un-promoted publishes.** Not checkable without a published index. Say so in the output.
+{% endif %}
+4. **Committed but unpublished work.**
+{% if host.capabilities.code_execution %}
+   Run `{{ tool_cmd }} committed`.
+{% else %}
+   {{ fb.code_execution(tool_cmd ~ " committed", committed_manual()) }}
+{% endif %}
+   {{ committed_rule() }} `corpus.md` cannot see these by construction, because it is generated from the published index. **This is the check that detects a piece that is finished and dated nowhere, which checks 1, 2 and 3 all structurally cannot.** A complete, audited run folder can otherwise sit invisible to every other surface for weeks.
+
+On any failure: say so in the output, name the specific articles or dates involved, and fall back to the older passes **with the degradation stated explicitly**. Do not fall back silently.{% if f.published_index %} On check 3, additionally recommend running the promote step (the orchestrator's After Publishing step) before trusting any absence claim from this run.{% endif %}
+
+
+**Run the checks, do not eyeball them.** Checks 1 and 2 are mechanical:
+{% if host.capabilities.code_execution %}
+
+```
+{{ tool_cmd }} check
+```
+
+`OK` on both lines means the generated surfaces match `{{ m.state("corpus-full.md") }}`. `STALE` means someone hand-edited a generated file or added a record without rebuilding; run `{{ tool_cmd }} build --write`, then check again. Check 3 has no shortcut: read the Scheduled table. `{{ tool_cmd }} lint` reports overdue rows too, and also validates every record against the corpus schema, so it is the better single command when there is any doubt.
+{% else %}
+
+{{ fb.code_execution(tool_cmd ~ " check", "compare `" ~ m.state("corpus.md") ~ "` line by line with the Thesis field of every record in `" ~ m.state("corpus-full.md") ~ "` (newest first)" ~ (", and `" ~ m.state("spent-evidence.md") ~ "` with the Spent fields" if f.spent_evidence else "") ~ ". Any difference means a generated file is stale or was hand-edited. Then count the rows and compare the newest dates for checks 1 and 2 by hand.") }}
+
+A stale generated file cannot be rebuilt safely by hand. Record `STALE` as a degradation and ask the operator to run `{{ tool_cmd }} build --write` on a machine that can run it; until then treat `corpus.md` as behind. Check 3 has no shortcut: read the Scheduled table. For the fuller `lint` check by hand, confirm each record in `{{ m.state("corpus-full.md") }}` has a header of the form `### <id> | <date> | <type> | <publication>` and the six fields Title, Thesis, Positions, Retracts, Links and Spent, in that order and non-empty; confirm every published-table ID has a record and every record an ID; and list any Scheduled row whose date has passed.
+{% endif %}
+
+### Corpus pass
+
+**Procedure:**
+
+1. Read `{{ m.state("corpus.md") }}` in full.
+2. Identify every article whose **thesis** is adjacent to the proposed topic. Adjacency is a claim relationship, not a keyword overlap: an article is adjacent when it argues something the new piece would have to agree with, extend, contradict, or fence against.
+3. For each adjacent article, pull its full record and read it (each record counts as one read against the cap):
+{% if host.capabilities.shell %}
+   ```
+   grep -A 7 '^### <id>' {{ m.state("corpus-full.md") }}
+   ```
+{% else %}
+   {{ fb.unavailable("SHELL") }} Find the line `### <id>` in `{{ m.state("corpus-full.md") }}` and read it with the six field lines that follow it.
+{% endif %}
+   That record carries **Positions** (what it commits the author to, and therefore what a new piece can collide with), **Retracts** (positions it reverses, which is a materially different collision from a live one), **Links** (adjacency the author declared), and **Spent** (evidence it used).
+4. Only after that, use the archive or search, and only to retrieve full text you still need. **Never to establish absence.**
+
+**Hard rules:**
+
+- **Absence is established from `{{ m.state("corpus.md") }}` plus the committed set from freshness check 4, and nowhere else.** Neither surface is sufficient alone: `corpus.md` is blind to everything unpublished, and the committed set is blind to everything published.{% if f.published_index %} The published index establishes presence, not absence: it carries titles and IDs but not arguments.{% endif %} Not the archive store, which has scattered holes; not web search, which silently ignores quoted-URL scoping.
+- **Match on article ID, never on a title string.** Live titles drift from their stored form, and an indexed "title" can turn out to be a URL slug pointing at an entirely different argument.
+- **A candidate whose thesis is a collision between two of the author's own pieces requires reading both full records before it leaves this step.** Calling such ground open without reading both produces false leads.
+{% if f.spent_evidence %}
+- **Check proposed evidence against `{{ m.state("spent-evidence.md") }}`.** Its hard-exclusion list is generated from what was actually published, so it does not drift the way hand-maintained exclusion lists do. An item spent twice or more may not be re-spent without an explicit override.
+{% endif %}
+
+---
+{% endif %}
+
+## Step {{ n("pass1") }}: Pass 1, Title Triage (Search)
+
+{% set surfaces = [] %}{% if f.published_index %}{% set _ = surfaces.append("the published index") %}{% endif %}{% if f.corpus %}{% set _ = surfaces.append("the corpus pass") %}{% endif %}{% if has_archive %}{% set _ = surfaces.append("the archive store") %}{% endif %}{% set _ = surfaces.append("the publication-path web pass") %}
+Goal: produce a candidate list of {{ b.candidates | range_words }} prior articles worth full-reading, drawn from {{ surfaces | oxford("and") }}, by surface relevance to the new piece's topic and angle. Record which surface nominated each candidate: Pass 2 reads it from there.
+{% if not f.published_index and not f.corpus %}
+
+**Committed set and absence (no index or corpus in this profile).** First, to build the committed set, {{ committed_manual() }} {{ committed_rule() }} This profile keeps neither a published index nor a corpus, so no surface can establish absence: every "not covered" finding in this run is `UNSAFE` and is phrased as "not found on the surfaces searched."
+{% endif %}
+
+{% if kind == "none" %}
+**Archive pass.** This profile has no archive store. Pass 1 draws on {% if f.published_index or f.corpus %}the surfaces above and {% endif %}the web pass only; say so in the brief.
+{% elif kind == "manual_paste" %}
+**Archive pass.** {{ fb.archive_search("find prior articles on this topic") }}
+{% else %}
+{% if host.capabilities.archive_search %}
+{% if archive.connector is defined %}
+**{{ archive.display_name }} tool names, before you conclude the archive is unavailable.** {{ uf(archive.connector.tool_names_vary) }}. If the tools are deferred, load them by exact name before the first call. **Do not conclude the archive is unavailable because a search of your tool list for "{{ archive.display_name }}" returns nothing.** The durable check is a real call: {{ archive.connector.outage_test }}, so only record an archive degradation after searching with `{{ parent }}` and getting an actual error. **A false degradation is worse than a real one**, because it silently downgrades a scan's confidence and writes wrong provenance into a run output.
+
+{% endif %}
+**Search strategy:**
+
+Run {{ floor(b.archive_searches) }} to {{ b.archive_searches }} searches with {{ m.tool("archive_search", "your archive search tool") }}, scoped to {{ where() }}. Each call combines the parent constraint with one or more relevance terms drawn from the new article's topic, angle, and key claims. Use this query template:
+
+```
+{{ parent }} and ({{ q(archive.query.fulltext_search, "[term 1]") }} or {{ q(archive.query.fulltext_search, "[term 2]") }})
+```
+{% if archive.query.unsupported_forms %}
+
+Never use {{ archive.query.unsupported_forms | map("replace", "{folder_id}", folder_id) | map("replace", "{path}", archive_path) | quoted_list("`") }}: that form returns no results on this store.
+{% endif %}
+{% else %}
+{% if kind == "local_directory" %}
+{% if host.capabilities.file_read %}
+**Search strategy.** The archive is the local directory `{{ archive_path }}`: search it directly with your file tools. Run {{ floor(b.archive_searches) }} to {{ b.archive_searches }} searches over {{ parent }}, each for {{ q(archive.query.fulltext_search, "[term]") }} with one or more relevance terms drawn from the new article's topic, angle, and key claims. Each search counts against the archive search cap.
+{% else %}
+**Search strategy.** {{ fb.archive_search("find prior articles on this topic") }} The archive is the local directory `{{ archive_path }}`, which this host cannot read, so the pasted index is the only archive view this run has.
+{% endif %}
+{% else %}
+**Search strategy.** {{ fb.archive_search("find prior articles on this topic") }}
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if web_on %}
+**Publication-path web pass, run alongside {% if has_archive %}the archive pass and not instead of it{% elif f.published_index or f.corpus %}the index and corpus passes{% else %}everything else: here it is the primary surface{% endif %}.**
+
+{% if host.capabilities.web_search %}
+Run {{ floor(b.web_searches) }} to {{ b.web_searches }} web searches (tool: {{ m.tool("web_search", "your web search tool") }}) against the publication paths named in Critical Rule 8, using the same relevance terms.
+{% if host.capabilities.web_search_domain_filter %}
+Scope each search with the search tool's domain filter (allowed domains), set to the publication paths.
+{% else %}
+{{ fb.web_search_domain_filter() }} For example: `{{ fill_url(platform.urls.site_search_template) | replace("{handle}", identity.author.handles.primary_platform) }}`.
+{% endif %}
+{% else %}
+{{ fb.web_search("search the publication paths named in Critical Rule 8 for the same relevance terms") }} Budget: at most {{ b.web_searches }} queries.
+{% endif %}
+{% if has_archive %}
+
+Reconcile against the archive: where the two disagree, **the web is authoritative on what exists and the archive is authoritative on full text.**
+{% endif %}
+{% else %}
+**Publication-path web pass: not run.** This profile's web search budget is 0. Record `Web searches run: 0 (budget 0)` in the brief; nothing in this run may rest on a web result.
+{% endif %}
+
+Search-surface warnings:
+
+- **Quoted-URL scoping is silently ignored.** A query that puts a publication path in quotes returns generic results and manufactures false negatives.{% if host.capabilities.web_search_domain_filter %} Use the domain filter instead.{% else %} Without a domain filter, treat any result from another domain as noise.{% endif %}
+
+{% if not platform.urls.public_archive_fetchable %}
+- **{{ platform.display_name }} archive pages are unusable.** Public archive, latest and per-year listing pages return a JavaScript shell with no article list. No authoritative index is reachable that way, so any enumeration is a floor and must be reported as one.
+{% endif %}
+{% if has_archive and archive and archive.query.pagination_token %}
+{% if host.capabilities.archive_pagination %}
+- **Archive pagination can truncate silently.** {{ uf(archive.query.page_size_note) }}. Report any sweep you could not complete as partial. Each page you follow counts as one archive search against the cap; when the cap runs out first, report the sweep as partial.
+{% else %}
+- **Archive pagination.** {{ fb.archive_pagination() }}
+{% endif %}
+{% endif %}
+{% if platform.features.paywall %}
+- **Paywalled bodies truncate at the fold.** A fetch of a {{ platform.terminology.member }}-only story returns only the pre-paywall portion. Report such a read as partial, never as a full read, and never conclude absence from one.
+{% endif %}
+{% if series_on %}
+
+**Named-series check.** If the topic is a foundational subject ({{ anchor_kinds | oxford("or") }}), check whether it belongs to an existing mini-series. {{ identity.series[0].name }} runs mini-series that the published index does not mark; the known ones, with their installments, are recorded in `{{ m.state("coverage-notes.md") }}`, so read that first. Installments name their successor in the closing line (the series successor line{% if identity.series[0].successor_line is defined %}, which names the next topic{% endif %}), so reading the last paragraph of a neighboring installment is the cheapest way to find a series no catalogue knows about. A new piece that duplicates a mini-series installment is the exact failure this gate exists to prevent.
+{% endif %}
+{% if has_archive and archive and kind != "manual_paste" %}
+{% if host.capabilities.archive_search %}
+
+Or, when targeting title-level signal:
+
+```
+{{ parent }} and {{ q(archive.query.title_search, "[term]") }}
+```
+{% else %}
+{% if not can_search_archive %}
+
+When the archive view is a pasted index, title-level signal comes from matching the same terms against the titles in it.
+{% endif %}
+{% endif %}
+{% endif %}
+
+**Term selection rules:**
+- Use {{ st.search_terms | range_words }} distinctive content nouns from the topic, angle, and key claims (e.g., {{ dx.term_examples | quoted_list }})
+- Avoid generic terms ({{ dx.generic_terms | quoted_list }}) that will return most of the archive
+- One title-based search is fine when the topic is one identifiable phrase (e.g., a specific role or pattern name){% if archive and archive.query.prefer_title_over_fulltext_when_known %}; a title search is more reliable than a full-text one when the title is known{% endif %}
+
+{% if host.capabilities.archive_search %}
+{% if has_archive and archive %}
+- Page size: {% if archive.query.page_size %}set it to {{ archive.query.page_size }}{% else %}do not rely on a page size setting on this store{% endif %}; pagination follows the warning above
+{% endif %}
+{% else %}
+{% if has_archive and not can_search_archive %}
+- Without an archive search tool, apply the same terms to the pasted index and the other surfaces
+{% endif %}
+{% endif %}
+
+**Candidate list construction:**
+- De-duplicate across surfaces by article ID{% if has_archive %}, and within the archive by file ID{% endif %}
+
+- For each candidate, capture: nominating surface, article ID (or `NONE`){% if has_archive %}, archive file ID (or `NONE`){% endif %}, title, and dates{% if has_archive and archive and archive.connector is defined %} (archive created and modified times; {{ archive.connector.creation_date_lag }}){% endif %}
+
+{% if has_archive and archive and archive.limits is defined and archive.limits.title_truncates_at %}
+- Archive document titles truncate at {{ archive.limits.title_truncates_at }}: take the full title from the published index or the document body, not the file name
+{% endif %}
+- Score each candidate by surface relevance: how much the title and the article's apparent topic overlap with the new piece's topic and angle
+- Cap the candidate list at {{ b.candidates[1] }}. If more than {{ b.candidates[1] }} surface as potentially relevant, keep the top {{ b.candidates[1] }} by surface relevance
+
+State explicitly: **"Pass 1 complete. {% if has_archive %}[N] archive searches and {% endif %}[W] web searches run. [M] candidates surfaced. Top candidates by surface relevance: [list of titles with article IDs{% if has_archive %} or file IDs{% endif %} and nominating surface, ranked]."**
+
+---
+
+## Step {{ n("pass2") }}: Pass 2, Full Read Classification
+
+Goal: read the full content of the strongest Pass 1 candidates, within the read cap, and classify each into one of four buckets.
+
+**Read strategy:**
+- Read each candidate from the surface that nominated it:
+{% if has_archive %}
+  - **Archive candidates:** {% if kind == "manual_paste" %}{{ fb.archive_read("read each archive candidate") }}{% else %}{% if host.capabilities.archive_read %}read with {{ m.tool("archive_read", "your archive read tool") }}.{% else %}{% if kind == "local_directory" %}{% if host.capabilities.file_read %}open the file in `{{ archive_path }}` with your file tools.{% else %}{{ fb.archive_read("read each archive candidate") }}{% endif %}{% else %}{{ fb.archive_read("read each archive candidate") }}{% endif %}{% endif %}{% endif %}
+
+{% endif %}
+  - **Index, corpus or web candidates:** open the live article at `{{ canonical }}`{% if host.capabilities.authenticated_browser %} with {{ m.tool("authenticated_browser", "the browser signed in as the operator") }}, which reaches {{ platform.terminology.member }}-only bodies in full.{% else %}{% if host.capabilities.web_fetch %} with {{ m.tool("web_fetch", "your web fetch tool") }}; a {{ platform.terminology.member }}-only body read this way is partial.{% else %}. {{ fb.web_fetch("read each live article") }}{% endif %} {{ fb.authenticated_browser("read a " ~ platform.terminology.member ~ "-only body in full") }}{% endif %}
+
+{% if has_archive %}
+  - An archive file ID is optional when the candidate has a published article ID; do not spend a search to find one.
+{% endif %}
+- Read in order of Pass 1 surface relevance ranking
+- Cap: {{ b.reads }} reads in total across every surface, including any corpus records and committed drafts already read in this step. If you have more candidates than remaining reads, drop the lowest-ranked
+
+**Per-article extraction:**
+
+For each article read, extract and hold in working memory:
+- **Title** (the full published title{% if series_on %}, including the subtitle for {{ series_tok }} pieces{% endif %})
+- **Article ID** (from the published index or the live URL){% if has_archive %} and **archive file ID** where one exists{% endif %}
+
+- **Hook** (the opening paragraph or two, before any disclosure line)
+- **Thesis** (the core argument, usually stated by paragraph 4 to 6)
+{% if f.corpus %}
+- **Positions** (from the article's record in `{{ m.state("corpus-full.md") }}`, if not already read)
+{% endif %}
+- **Section headings** (from `##` markdown lines or the page's subheads)
+- **Closing content** (the closing argument, under the article's closing header)
+- **Existing cross-links** (the "{{ profile.cross_links.related_reading_header }}" block at the end, if present)
+
+**Classification rules:**
+
+Classify each article into exactly one bucket:
+
+- **DUPLICATE-SLANT MATCH:** Same topic AND {{ "either " if f.corpus else "" }}the same thesis arc{{ pos }} as the new piece. Tight threshold. Trigger only when a reader would experience the new article as substantively the same argument they already read in the prior piece. {{ dx.not_duplicate_example }} is NOT a duplicate-slant match. {{ dx.duplicate_example }} is.
+
+- **CITE-OR-EXTEND:** The article's argument supports, scaffolds, or builds toward the new piece's thesis without overlapping it. Cross-linking strengthens both pieces. Examples: a prior article that establishes a pattern the new piece extends, a prior article that sets up the conceptual frame the new piece applies to a different domain, a prior article that contains the canonical statement of a claim the new piece references.
+
+- **DIFFERENT-SLANT:** Same topic as the new piece but a clearly different angle. The new piece should acknowledge or position against this one to avoid looking unaware of it. Example: {{ dx.different_slant_example }}.
+
+- **NOT RELEVANT:** Surfaced by Pass 1 but full-read shows insufficient overlap to inform the new piece. No mention in output.
+
+State explicitly: **"Pass 2 complete. [N] articles read ([R] of {{ b.reads }} reads used in this step). Classifications: [Duplicate-Slant: count, Cite-or-Extend: count, Different-Slant: count, Not Relevant: count]."**
+
+---
+
+## Step {{ n("gate") }}: Duplicate-Slant Gate Evaluation
+
+{% if gate.on_fail == "halt" %}
+If any article is classified as DUPLICATE-SLANT MATCH, the gate triggers. Output the halt block below and **stop the pipeline**. Do not proceed to Step {{ n("cite") }} or Step {{ n("diff") }} of this step. Do not run Step {{ sn("02") }} (writer). This halt applies in an unattended run too.
+
+### Halt Block (when gate triggers)
+
+{% set halt_lines = [
+  "The new article's thesis substantially overlaps a previously published piece on the same topic. Publishing both would produce two articles making the same argument in different words.",
+  "",
+  "Matching prior article(s):",
+  "",
+  "  Title: [exact title]",
+  "  " ~ platform.display_name ~ " article ID: [ID from the published index, or NOT IN INDEX]",
+  "  " ~ platform.display_name ~ " URL: " ~ canonical ~ "   (omit when NOT IN INDEX)",
+] %}
+{% if has_archive %}
+{% set _ = halt_lines.append("  Archive file ID: [file id, or NONE when read from another surface]") %}
+{% if doc_url %}{% set _ = halt_lines.append("  Archive URL: " ~ doc_url ~ "   (omit when NONE)") %}{% endif %}
+{% endif %}
+{% set _ = halt_lines.append("  Read from: [" ~ ("archive / " if has_archive else "") ~ "web / signed-in browser / pasted]") %}
+{% set _ = halt_lines.append("  Their thesis: [1 to 2 sentence quote or close paraphrase from the article body]") %}
+{% if f.corpus %}{% set _ = halt_lines.append("  Colliding Positions: [the Positions line(s) from its corpus record, or none]") %}{% endif %}
+{% set _ = halt_lines.append("  Overlap reasoning: [1 to 2 sentences naming the specific topic dimensions and thesis" ~ (" or Positions" if f.corpus else "") ~ " dimensions that match]") %}
+{% set _ = halt_lines.append("") %}
+{% set _ = halt_lines.append("  [repeat for each matching article]") %}
+{% set _ = halt_lines.append("") %}
+{% set _ = halt_lines.append("NEW ARTICLE'S PLANNED THESIS:") %}
+{% set _ = halt_lines.append("[restate the Step " ~ sn("01") ~ " thesis]") %}
+{% set _ = halt_lines.append("") %}
+{% set _ = halt_lines.append("SCAN SURFACES:") %}
+{% if f.published_index %}{% set _ = halt_lines.append("  Published index: [read, capture date]") %}{% endif %}
+{% if f.corpus %}{% set _ = halt_lines.append("  Corpus freshness: [PASS / FAIL on check N: detail]") %}{% endif %}
+{% set _ = halt_lines.append("  Committed set: [N committed folders; any that match]") %}
+{% if has_archive %}{% set _ = halt_lines.append("  Archive searches: [N of " ~ b.archive_searches ~ "]") %}{% endif %}
+{% set _ = halt_lines.append("  Web searches: [N of " ~ b.web_searches ~ "]") %}
+{% set _ = halt_lines.append("  Reads: [N of " ~ b.reads ~ "]") %}
+{% set _ = halt_lines.append("  Degradations: [each, with the substitute used, or none]") %}
+{% set _ = halt_lines.append("") %}
+{% set _ = halt_lines.append("OPTIONS:") %}
+{% set _ = halt_lines.append("1. Pivot the angle of the new article and re-run Step " ~ sn("01") ~ ".") %}
+{% set _ = halt_lines.append("2. Override and proceed anyway. To override, reply with " ~ ("one of:" if gate.override_phrases | length > 1 else "exactly:")) %}
+{% for p in gate.override_phrases %}{% set _ = halt_lines.append("     " ~ p) %}{% endfor %}
+{% set _ = halt_lines.append("   No other phrasing counts. The pipeline will then continue to Step " ~ sn("02") ~ " (writer) with the duplicate match noted in the writer brief so the writer can position the new piece against the prior one.") %}
+{% set _ = halt_lines.append("3. Cancel this run.") %}
+{{ g.block("ARCHIVE SCAN HALT: DUPLICATE-SLANT MATCH", halt_lines) }}
+{% else %}
+If any article is classified as DUPLICATE-SLANT MATCH, the gate triggers. This profile resolves the gate without halting (operator setting `{{ gate.on_fail }}`): {{ gate.on_override }}, log {{ g.auto_resolved("archive gate auto-resolved, [matched article title and ID]") }} in `run-status.md`, and continue to Step {{ n("cite") }}. Record the gate as `AUTO-RESOLVED` in the brief.
+{% endif %}
+
+### When the Gate Passes
+
+If no article is classified as DUPLICATE-SLANT MATCH, state explicitly: **"Duplicate-Slant Gate: PASS. No prior article matches both topic and thesis arc{{ pos }} within tight threshold."**
+
+Continue to Step {{ n("cite") }}.
+
+### When the Operator Overrides
+
+If the operator replies with {{ gate.override_phrases | quoted_list("`") | replace("`, `", "` or `") }}, log the override in the final output block and proceed to Step {{ n("cite") }}. Then {{ gate.on_override }}: move the previously matched articles into the Different-Slant bucket, with CONTRAST positioning, so the writer step can position against them rather than ignore them.
+
+---
+
+## Step {{ n("cite") }}: Cite-or-Extend List
+
+For each article classified as CITE-OR-EXTEND, produce one entry in this format:
+
+```
+Title: [exact title]
+{% if has_archive %}
+Archive file ID: [file id, or NONE when the article was read from another surface]
+{% if doc_url %}
+Archive URL: {{ doc_url }}   (omit this line entirely when NONE)
+{% endif %}
+{% endif %}
+{{ platform.display_name }} article ID: [{{ ("the Article ID for this title in " ~ m.state("published-index.md")) if f.published_index else "the article ID from the live URL" }}, or NOT IN INDEX]
+{{ platform.display_name }} URL: {{ canonical }}   (omit this line entirely when NOT IN INDEX)
+Their thesis: [1 sentence]
+How it supports the new piece: [1 to 2 sentences explaining the conceptual connection]
+Proposed anchor phrase: [a {{ st.anchor_phrase_words | range_words }} word phrase the writer can use as the visible link text, e.g., {{ dx.anchor_phrase_examples | quoted_list }}]
+Suggested placement: [the section, topic, or transition in the new article where this cross-link would fit, named in terms of the new piece's argument arc, e.g., "When introducing the accountability dimension in the second half of the piece"]
+```
+
+**This step owns cross-link identity.** Resolve every entry against {% if f.published_index %}{{ index_file() }}, already read at the Published Index step,{% else %}the live article URL{% endif %} and record its {{ platform.display_name }} article ID. Step {{ sn("02") }} uses that ID directly and never matches on a title string. That matters: articles get retitled after publication while archive document names keep the older title, so a title match would silently fail on exactly the articles most worth linking.{% if has_archive %} The archive file ID and URL stay as provenance and as the way the operator opens the source doc; they are not the link key.{% endif %}
+
+
+`NOT IN INDEX` is a permitted value, not an error. An entry carrying it is still a valid Cite-or-Extend candidate; the writer mentions it in prose without a hyperlink and lists it under Unresolved cross-links.
+
+Cap at {{ b.entries_per_list }} cite-or-extend entries. If more than {{ b.entries_per_list }} articles qualify, keep the {{ b.entries_per_list }} with the strongest conceptual connection. Quality over coverage.
+
+If zero articles qualify, output: `Cite-or-Extend: none. No prior article supports or scaffolds the new piece's specific thesis.`
+
+---
+
+## Step {{ n("diff") }}: Different-Slant List
+
+For each article classified as DIFFERENT-SLANT, produce one entry in this format:
+
+```
+Title: [exact title]
+{% if has_archive %}
+Archive file ID: [file id, or NONE when the article was read from another surface]
+{% if doc_url %}
+Archive URL: {{ doc_url }}   (omit this line entirely when NONE)
+{% endif %}
+{% endif %}
+{{ platform.display_name }} article ID: [{{ ("the Article ID for this title in " ~ m.state("published-index.md")) if f.published_index else "the article ID from the live URL" }}, or NOT IN INDEX]
+{{ platform.display_name }} URL: {{ canonical }}   (omit this line entirely when NOT IN INDEX)
+Their angle: [1 sentence summarizing the prior article's specific angle on the shared topic]
+New piece's angle: [1 sentence restating the new article's angle, for contrast]
+Suggested positioning: [one of: ACKNOWLEDGE / CONTRAST / EXTEND, with a 1 sentence note on how. ACKNOWLEDGE = brief mention to show the new piece knows the prior one exists. CONTRAST = explicit positioning against the prior angle. EXTEND = treat the new piece as building on the prior one in a different direction.]
+```
+
+Cap at {{ b.entries_per_list }} different-slant entries. If more than {{ b.entries_per_list }} qualify, keep the {{ b.entries_per_list }} with strongest topical overlap.
+
+If zero articles qualify, output: `Different-Slant: none. The new piece's topic has not been covered from another angle in the corpus.`
+
+---
+
+## Step {{ n("output") }}: Archive Scan Output Block
+
+This is the final structured artifact that Step {{ sn("02") }} (writer) will consume. Step {{ sn("02") }} reads it from disk on resume.
+{% if host.capabilities.file_write %}
+Write it to `{{ profile.paths.output }}YYYY-MM-DD-slug/archive-scan.md` in Markdown **and** emit it inline as a single block at the end of this step.
+{% else %}
+{{ fb.file_write(profile.paths.output ~ "YYYY-MM-DD-slug/archive-scan.md") }} Emit it inline as a single block at the end of this step as well.
+{% endif %}
+
+```
+{{ m.rule() }}
+ARCHIVE SCAN BRIEF
+{{ m.rule() }}
+Article type: [{{ m.type_tokens(" / ") }}]
+New article topic: [topic]
+New article angle: [one sentence]
+New article thesis: [one to three sentences]
+Inputs: [CONFIRMED / DEGRADED (missing labels, substitutes used)]
+
+SURFACES
+{% if f.published_index %}
+Published index: [read, capture date / ABSENT / STALE: detail]
+{% endif %}
+{% if f.corpus %}
+Corpus freshness gate: [PASS / FAIL on check N: articles or dates involved]
+Corpus adjacency: [N adjacent records read]
+{% endif %}
+Committed set: [N committed folders; any that touch this topic]
+{% if has_archive %}
+Archive searches run: [N of {{ b.archive_searches }}]{% if archive %} [complete / partial sweep]{% endif %}
+
+{% endif %}
+Web searches run: [N of {{ b.web_searches }}]
+Reads used: [N of {{ b.reads }}, across all surfaces]
+Candidates surfaced (Pass 1): [M]
+Articles read in full (Pass 2): [K, with any partial reads named]
+Absence claims: [SAFE / UNSAFE: reason]
+Degradations: [each, with the substitute used, or none]
+
+Duplicate-Slant Gate: [PASS{{ " / PASS (DEGRADED INPUTS)" if handoff.on_missing == "proceed_degraded" else "" }} / OVERRIDDEN{{ " / AUTO-RESOLVED" if gate.on_fail != "halt" else "" }}]
+[If OVERRIDDEN: note the override phrase used and the matched article(s)]
+
+CITE-OR-EXTEND ([count])
+[entries from Step {{ n("cite") }}, full format]
+
+DIFFERENT-SLANT ([count])
+[entries from Step {{ n("diff") }}, full format]
+
+WRITER BRIEF NOTES
+- The writer step should weave Cite-or-Extend cross-links naturally into the article body where the suggested placement context fits the argument flow. The proposed anchor phrases are guidance, not exact required text.
+- Different-Slant articles should be acknowledged or positioned against per the suggested positioning. The writer step decides whether to do so inline, in a transition, or in the closing section.
+- The "{{ profile.cross_links.related_reading_header }}" block at the end of the article should include the strongest Cite-or-Extend candidates with a one-sentence framing of why each extends the new piece's argument. Limit to {{ profile.cross_links.related_reading | range_words }} entries to avoid clutter.
+{{ m.rule() }}
+```
+
+---
+
+## Roadmap Notes (Future Enhancements)
+
+These are not required. Capture them here so future iterations can address them.
+
+1. **Indexed thesis summary file.** {% if f.corpus %}The corpus index now carries a one-line thesis per published article, but every Pass 2 read still consumes a full read against article text. A future enhancement would let Pass 2 read richer thesis summaries instead of full articles, which would let the candidate cap rise well above {{ b.candidates[1] }} per run with the same tool budget.{% else %}Currently every Pass 2 read consumes a full read against article text. A future enhancement would maintain a separate file containing one-paragraph thesis summaries for every published article, updated when each new article is published. Pass 2 would read from the index instead of full articles, which would let the candidate cap rise well above {{ b.candidates[1] }} per run with the same tool budget.{% endif %}
+
+{% if series_on %}
+2. **Series-aware bucketing.** {{ series_tok }} pieces have a different cross-link logic than GENERAL pieces because they sit in a structured series. A future enhancement could flag prior {{ series_tok }} entries with a separate "Series Continuity" classification when the new piece is also {{ series_tok }}.
+{% endif %}
+{{ 3 if series_on else 2 }}. **Drift detection.** Over time, the same topic gets revisited with the author's evolving thinking. A future enhancement could explicitly flag when the new piece contradicts or revises a prior position, so the writer step can frame the contradiction deliberately rather than appearing inconsistent.
+{% if platform.features.share_token %}
+{{ 4 if series_on else 3 }}. **{{ uf(platform.terminology.share_token) }} awareness.** Once {{ platform.terminology.share_token }} generation is integrated into the publish flow, this step could surface {{ platform.terminology.share_token }}s for cross-linked articles directly, saving the manual lookup at publish time.
+{% endif %}

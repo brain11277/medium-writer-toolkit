@@ -1,0 +1,27 @@
+{#- State template: archive-index.md. The pasteable list of published articles that the
+    archive-search fallback asks for (partials/capability-fallback.md.j2) on any host
+    without archive_search. Rendered for every profile: only the host decides whether a run
+    needs it, and one profile renders for many hosts. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+# Archive Index
+
+One line per published article, so an assistant with no access to the archive itself can
+still check a new topic against everything already published. Paste this file when a step
+asks for the archive index.
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }}{% else %}The archive scan{% endif %}{% if "2" in profile.pipeline.discovery %} and {{ sm.step("discovery", "2") }}{% endif %}, on a host that cannot search the archive directly. |
+| **Write** | Operator maintained. Add a line after each article is published. |
+
+{{ sm.discipline("append", "Add one line per published article, newest last. Correct a line in place if a title changes; never delete one.") }}
+
+{% if profile.features.published_index %}
+If `{{ m.state("published-index.md") }}` is kept current, this file can be produced from it: same articles, one line each.
+{% endif %}
+
+| Title | Published | Link | Archive document |
+|---|---|---|---|

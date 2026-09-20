@@ -1,0 +1,6 @@
+# Production step 6 (distribution). Posting guidance for this channel.
+post:
+  structure: "hook, 1 to 2 value bullets, link (once), hashtags (end)"
+  # {series} is replaced with the identity series name.
+  series_draft: 'May reference the series installment (e.g., "This week''s {series} covers...") in one of the drafts'
+  sequence_note: "Within 24 hours; engage with replies"

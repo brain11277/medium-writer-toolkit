@@ -1,0 +1,30 @@
+id: mastodon
+kind: social
+display_name: Mastodon
+description: Federated social network.
+
+features:
+  hashtags: true
+  threads: true
+  long_form: false
+
+post:
+  max_chars: 500
+  thread: {max_posts: 2, each_max_chars: 500, when: "when the argument needs a second post"}
+  hashtags: {min: 2, max: 6}
+  style: "hashtags plausibly used in that community"
+
+citations:
+  - claim: "500 character post limit on default instances"
+    keys: [post.max_chars]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+    note: "instance-configurable"
+  - claim: "2 to 6 hashtags fit platform norms; hashtags drive discovery"
+    keys: [post.hashtags]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification

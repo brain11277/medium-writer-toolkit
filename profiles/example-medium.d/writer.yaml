@@ -1,0 +1,38 @@
+# Production step 2 (writer). Values from the source step.
+# Also read by the writer: structure.title_placeholder, closing.series_header (base profile),
+# steps.archive_scan.anchor_phrase_words (archive scan fragment).
+
+modes:
+  # "What the essay must incorporate": the rows the research step does not already set.
+  # Tensions and counterarguments come from modes.<MODE>.research.
+  STANDARD:
+    essay:
+      surprising_insights: "At least 1"
+      emotional_hook: "At least 1"
+  DEEP_DIVE:
+    essay:
+      surprising_insights: "At least 2"
+      emotional_hook: "Opening and conclusion"
+
+voice:
+  # One entry per voice.reader_levels value.
+  reader_level_guidance:
+    Beginner: "Light scaffolding is permitted. Introduce relevant Agile and AI concepts briefly before building the argument. Use plain language; gloss jargon inline on first use. Open with orientation before tension. Use canonical examples before edge cases. Note: Beginner-level pieces require deliberate editorial justification; the publication's default positioning is Intermediate to Expert."
+    Intermediate: "Assume working familiarity with Agile and AI concepts. No definitions, no context-setting paragraphs. Light framing is acceptable where the argument requires it. Mix canonical and edge-case examples."
+    Expert: "Zero definitions, zero context-setting. Open in the middle of the argument. Use field terminology freely. Prioritize edge cases, failure modes, organizational incentives, and second-order consequences over canonical examples. The reader has been here before; surprise them."
+  # One entry per voice.tone_modes value.
+  tone_mode_guidance:
+    Default: "Analytical, confident, practitioner-grounded. The current pipeline standard. No change to existing behavior."
+    Fun: "Warmer register, lighter sentence rhythm, wordplay and unexpected analogies permitted as rhetorical tools. Humor is a delivery mechanism, not a substitute for argument depth. Research containment, structural rules, argument requirements, and the five measured voice rules apply without exception regardless of Tone Mode."
+  # Publications (identity.publications[].id) whose voice variance lets a piece lean
+  # documentary. Every other publication carries no variance.
+  documentary_variance:
+    publications: [secondary]
+    example: 'A piece on a regulation, an enforcement action, or a published governance framework may lean on citation density and carry fewer "I''ve watched" markers, because the authority is the record rather than the room.'
+  # Highlight-worthy sentences the writer engineers into the draft.
+  pull_quotes: [2, 3]
+
+steps:
+  writer:
+    # Header names a general article must not use (content ban fixed_section_names).
+    fixed_section_name_examples: ["The Counterargument I Take Seriously", "What Would Have to Exist"]

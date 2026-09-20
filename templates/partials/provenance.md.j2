@@ -1,0 +1,21 @@
+{#- Evidence Provenance section (source: production trigger). Rendered only when
+    profile.features.provenance is on. -#}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+## Evidence Provenance (non-negotiable)
+
+Every factual claim carries one of three states from the moment it enters a step output. This exists because the failure that produces most inconsistency in a pipeline like this is not bad reasoning, it is an unsourced claim entering a file and every later run treating it as established.
+
+- **`[VERIFIED]`**: the primary source was opened and read *this run*, and the locator is recorded. Only VERIFIED figures may appear in a draft.
+- **`[SECONDARY]`**: the claim arrived through someone else's summary, podcast, aggregator, or a prior run's notes. It may be reported and passed forward, and it may **never** be quoted in a draft or used as a load-bearing number. A kickoff carrying a SECONDARY figure must carry the tag with it and an explicit instruction to confirm before drafting.
+- **`[ASSERTED]`**: no source exists or the source cannot be reached. It may not be used as evidence at all. It may be stated as the author's own judgment, labeled as such.
+
+**Production Step 1 must resolve every SECONDARY figure to VERIFIED or drop it.** A draft that quotes a SECONDARY figure is a blocking defect, not an audit finding.
+
+**Decision rules in `{{ profile.paths.state }}` carry the same burden.** Any threshold, ratio, or benchmark used to gate a decision must record the date it was measured and the file it is reproducible from. A rule whose evidence cannot be reproduced from this project is ASSERTED: flag it, do not apply it.
+
+**Reading beats inferring.** Absence is never established by search.
+{% if host.capabilities.authenticated_browser %}
+The author's own published corpus is reachable in full through the browser signed in as the operator, including member-only pieces that no server-side fetch can retrieve. A run that reports an article as unreachable without trying that route has not finished the check.
+{% else %}
+{{ fb.authenticated_browser("read a member-only or signed-in-only article") }}
+{% endif %}

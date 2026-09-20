@@ -1,0 +1,33 @@
+{#- Gate helpers. Import with context:
+    {% import "partials/gate-block.md.j2" as g with context %}
+
+    Override phrases always come from config and are rendered verbatim with the
+    "only this phrase counts" language intact (build prompt rule 10). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+
+{#- A fenced notice block. `lines` is a list of strings. -#}
+{%- macro block(title, lines) -%}
+```
+{{ m.rule() }}
+{{ title }}
+{{ m.rule() }}
+{% for l in lines %}
+{{ l }}
+{% endfor %}
+{{ m.rule() }}
+```
+{%- endmacro %}
+
+{#- "Reply with exactly one of: "a" or "b". Only these phrases count." -#}
+{%- macro override_phrases(phrases) -%}
+{% if phrases | length == 1 -%}
+reply with exactly: "{{ phrases[0] }}". Only this phrase counts as an override; any other reply, including agreement in other words, does not.
+{%- else -%}
+reply with exactly one of: {{ phrases | quoted_list }}. Only these phrases count as an override; any other reply, including agreement in other words, does not.
+{%- endif %}
+{%- endmacro %}
+
+{#- One line for run-status.md when a gate resolves itself (unattended contract). -#}
+{%- macro auto_resolved(what) -%}
+`{{ m.needs() }}: {{ what }}`
+{%- endmacro %}

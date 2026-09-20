@@ -1,0 +1,11 @@
+# corpus-aliases.tsv: canonical evidence labels for state/spent-evidence.md.
+# Columns, TAB separated:  <canonical label>	<regex>	[<standing note>]
+#
+# The regex is matched case-insensitively against a record's whole Spent field in
+# state/corpus-full.md, so it catches the same evidence however it was worded.
+# A label that matches two or more records lands in the hard-exclusion section.
+# The optional third column is a standing note printed beside the label, for
+# something stronger than "spent", such as a source a later article retracts.
+#
+# Operator maintained. To fix a count in the generated file, add or widen a pattern
+# here and rebuild; never edit the generated file. Lines starting with # are ignored.

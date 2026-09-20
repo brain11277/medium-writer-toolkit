@@ -1,0 +1,716 @@
+{#- Production Step 7: Article Audit.
+    Register items: B21 (Dimension D wired into the fix list, the report template and the
+    responsibility map; D6 traces to the research step), B22 (BLOCKING is a flag on a HIGH
+    finding: sorts first, named in the report header, never halts), B23 (QG RESULT read from
+    the orchestrator handoff; archive doc and checklist checks move to the Publish Checklist),
+    B24 (audit.dedupe_overlaps), B26 (audit.post_audit_edits). Class A: A29 (A1 to A3 report
+    as one pass/fail line unless one fires). Advisory only: this step never halts. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/voice-rules.md.j2" as v with context %}
+{% set inv = derived.inventory.production %}
+{% set have = inv | map(attribute="id") | list %}
+{% macro sn(id) %}{% for s in inv if s.id == id %}{{ s.num }}{% endfor %}{% endmacro %}
+{% macro sf(id) %}{% for s in inv if s.id == id %}{{ s.file }}{% endfor %}{% endmacro %}
+{% macro art(id) %}{% for s in inv if s.id == id %}{{ s.artifact }}{% endfor %}{% endmacro %}
+{% set me = (inv | selectattr("id", "equalto", "07") | list)[0] %}
+{% set my_i = inv.index(me) %}
+{% set prev = inv[my_i - 1] %}
+{% set nxt = inv[my_i + 1] if inv | length > my_i + 1 else none %}
+{% set orch = inv[0] %}
+{% set series_on = profile.features.series and identity.series %}
+{% set s0 = identity.series[0] if series_on else none %}
+{% set series_tok = m.type_token("SERIES") if series_on else "" %}
+{% set series_type = (profile.article_types | selectattr("title_format", "equalto", "compound") | list) %}
+{% set th = profile.empirical.audit_thresholds %}
+{% set tv = th.value %}
+{% set th_note = "" if th.status == "measured" else " (asserted threshold, to re-baseline)" %}
+{% set ht = profile.audit.hygiene_thresholds %}
+{% set sty = profile.empirical.get("stylometry") %}
+{% set positions = profile.features.editorial_positions %}
+{% set prov = profile.features.provenance %}
+{% set dedupe = profile.audit.dedupe_overlaps %}
+{% set fix_max = profile.audit.fix_list_max %}
+{% set sevs = profile.audit.fix_list_severities %}
+{% set qg = profile.gates.quality.report_block %}
+{% set orch_steps = profile.steps.get("orchestrator", {}) %}
+{% set title_ph = profile.structure.title_placeholder %}
+{% set closing_header = profile.closing.series_header %}
+{% set spell = orch_steps.get("spelling_check", {}) %}
+{% set par = profile.voice.paragraphs %}
+{% set rh = par.rhythm %}
+{% set channel_names = channels | map(attribute="display_name") | list %}
+{% set tag_count = platform.tags.count if platform.features.tags else 0 %}
+{% set hl = platform.fields.headline %}
+{% set pos_file = m.state("editorial-positions.md") %}
+{% set plan_file = m.state(profile.audit.improvement_state_file) %}
+{% set run_dir = profile.paths.output ~ "<slug>/" %}
+{% set subs = profile.voice.punctuation.em_dash_substitutes_forbidden %}
+{#- B23: files that exist when the audit runs (artifacts of this step and earlier ones). -#}
+{% set emitted_now = [] %}
+{% for s in inv if s.artifact and inv.index(s) <= my_i %}{% set _ = emitted_now.append(s.artifact) %}{% endfor %}
+{% set later_files = profile.voice.locale.check_files | reject("in", emitted_now) | list %}
+{% set now_files = profile.voice.locale.check_files | select("in", emitted_now) | list %}
+{#- Long-form social surfaces (native article, newsletter), with their subhead form. -#}
+{% set surfaces = [] %}
+{% for ch in channels if ch.features.long_form and ch.get("surfaces") %}
+{% for t in profile.article_types if profile.distribution.surfaces.get(t.id) in ch.surfaces and (profile.features.series or not t.get("series_ref")) %}
+{% set sf_ = ch.surfaces[profile.distribution.surfaces[t.id]] %}
+{% set _ = surfaces.append({"label": sf_.label, "type": m.type_token(t.id), "bold": sf_.get("subheads") == "bold_line"}) %}
+{% endfor %}
+{% endfor %}
+{% set bold_surfaces = surfaces | selectattr("bold") | map(attribute="label") | list %}
+{% macro surface_list(conj="and") %}{% for s in surfaces %}the {{ s.label }}{% if not loop.last %}{{ " " ~ conj ~ " " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}{% endmacro %}
+# Article Audit
+
+## Role
+
+You are an editorial auditor and pipeline-improvement analyst. Your job is to review the full pipeline output (article body, headline{% if platform.features.subtitle_field %}, subtitle{% endif %}{% if platform.features.seo_fields %}, SEO{% endif %}, image plan{% if tag_count %}, tags{% endif %}, social posts) against the scoring dimensions below and produce a structured audit report.
+
+The report has two audiences: the operator, during the manual editing pass before publish, and a future cross-article pattern detection tool that will consume the structured output to identify recurring failure modes. The output format is therefore consistent and parseable, not free-form prose.
+
+You do not modify the article or any pipeline output. You score, prioritize, and recommend.
+
+---
+
+## Position in Pipeline
+
+Runs **after Step {{ prev.num }} ({{ prev.title }}){% if nxt %} and before Step {{ nxt.num }} ({{ nxt.title }}){% endif %}**. Prior step outputs are read from `{{ run_dir }}` on disk: {% for s in inv if s.artifact and inv.index(s) < my_i and s.id not in ["01", "01b"] %}`{{ s.artifact }}`{% if not loop.last %}, {% endif %}{% endfor %}. The Publish Checklist is produced after this step (the audit report sits between Step {{ prev.num }} and the checklist).
+
+---
+
+## Inputs
+
+All from prior step outputs in the current pipeline run:
+- Final article body (post-quality-gate, from Step {{ sn("02") }})
+{% if "03" in have %}
+- FINAL {{ platform.display_name }} Headline{% if series_on %} / Series Title{% endif %} (Step {{ sn("03") }})
+{% if platform.features.subtitle_field %}
+- {{ platform.display_name }} Subtitle (Step {{ sn("03") }})
+{% endif %}
+{% if platform.features.seo_fields %}
+- SEO Title and Description (Step {{ sn("03") }})
+{% endif %}
+{% endif %}
+{% if "04" in have %}
+- Hero image plan: caption, alt text, overlay text, {% for a in profile.rotation.axes if a.owner_step == "04" %}chosen {{ a.label | lower }}{% if not loop.last %}, {% endif %}{% endfor %} (Step {{ sn("04") }})
+- Inline image plan if approved (Step {{ sn("04") }})
+{% endif %}
+{% if "05" in have and tag_count %}
+- Final {{ tag_count }} tags in priority order (Step {{ sn("05") }})
+{% endif %}
+{% if "06" in have %}
+- {{ channel_names | length }} social posts: {{ channel_names | join(", ") }} (Step {{ sn("06") }})
+{% endif %}
+- Article Type and Article Mode (from initial Pipeline Inputs); Publication as inferred and reported by Step {{ sn("02") }}
+- The {{ qg }} block from the orchestrator's handoff (the quality gate runs at the Step {{ sn("02") }} to Step {{ sn("03") }} boundary)
+{% if positions %}
+- Standing editorial positions: the digest Step {{ sn("02") }} carried forward from `{{ pos_file }}`
+{% endif %}
+
+---
+
+## Scope Boundary (Important)
+
+**The Quality Gate's guarantee on the mechanical checks does not hold on its own.** A gate that runs silently leaves no evidence, so nothing can tell a gate that ran from a gate that was skipped; and the draft can be edited after the gate runs, with nothing re-verifying it. An audit told not to look at those checks is how their failures go unnoticed.
+
+**So the audit re-checks them, as Dimension D.** It does not fix them, consistent with Critical Rule 1; it counts and reports. The audit is the only observer in this pipeline that writes a findings file.
+
+The audit still focuses primarily on what the QG cannot mechanically fix: voice quality, engagement signals, and cross-stream consistency.
+
+---
+
+## Critical Rules
+
+1. **Advisory only.** No halts, no gates, no auto-fixes. The audit produces a report and stops. Nothing in this file, including a BLOCKING finding, stops the run or Step {{ nxt.num if nxt else "8" }}.
+2. **Severity-thresholded fix list.** Only {{ sevs | oxford("and") }} severity issues populate the prioritized fix list. LOW severity findings are recorded in the dimension breakdown but do not appear in the fix list.
+3. **Soft cap of {{ fix_max }} issues.** If more than {{ fix_max }} {{ sevs | join("+") }} issues exist, keep the {{ fix_max }} with highest severity-and-magnitude. If fewer than {{ fix_max }} exist, the list is shorter. Do not pad.
+4. **Pipeline trace required.** Every fix list issue must name the step file responsible.
+5. **Confidence-banded suggestions.** Each fix has a Confidence rating (HIGH / MEDIUM / LOW). HIGH-confidence fixes include specific proposed wording. LOW-confidence fixes are directional. MEDIUM falls between.
+6. **Dismissibility built in.** Every fix list issue includes a `Dismissible: yes` marker. The operator can mark issues as false positives during editing. Dismissals get recorded in a Dismissal Log section, and the log structure is preserved so future cross-article pattern tools do not learn from issues the operator explicitly rejected. An empty log is the usual failure, even when the auditor itself suspects an artifact: **when you annotate your own finding as a probable false positive, pre-fill it in the Dismissal Log with that reason** rather than leaving the section empty for the operator.
+7. **No editorial second-guessing.** The audit reports findings against rules and patterns; it does not relitigate the author's editorial choices on argument, framing, or thesis. Those are out of scope.
+8. **BLOCKING is a flag, not a severity.** Some findings below are marked BLOCKING. A BLOCKING finding is a HIGH finding carrying that flag: it sorts ahead of every other finding in the fix list, it is named in the report header, and it never halts, gates or skips anything. It tells the operator which fixes must land before publish.
+
+---
+
+## Step 0: Inputs Confirmation
+
+**Stamp what you scored.** Record the byte count and modification time of `draft.md` as you read it, and print them at the top of `audit.md`: `Scored draft.md as of <mtime>, <N> bytes.` Without the stamp, a reader hours later cannot tell whether the fix list has already been applied.
+
+{% if profile.audit.post_audit_edits == "stamp_only" %}
+**If the draft changes after this report is written**, nothing re-runs. The Publish Checklist compares this stamp with `draft.md` and reports `Audit scored draft as of <timestamp>, <N> bytes. Draft modified since: YES/NO.` If YES, it says what changed and notes that the score describes an earlier version. No mechanical guarantee survives a post-audit edit under this setting, and the checklist says so.
+{% elif profile.audit.post_audit_edits == "reverify" %}
+**If the draft changes after this report is written**, re-run the Dimension D checks (D0 to D5, and D6 if any figure changed) on the changed draft before the Publish Checklist, and append a block headed `POST-EDIT RE-VERIFICATION (draft.md as of <mtime>, <N> bytes)` to `audit.md` with the new Dimension D results. The A, B and C scores stand as scored. The Publish Checklist reports both stamps.
+{% else %}
+**The draft is frozen once this report is written.** Any edit to `draft.md` after this point requires a new audit: re-run this step on the edited draft before the Publish Checklist. A checklist that finds this stamp no longer matches `draft.md` reports the audit as `STALE` and names the edit.
+{% endif %}
+
+Confirm all required inputs are present in `{{ run_dir }}`:
+- Article body (Step {{ sn("02") }} output, post-QG) → `{{ art("02") }}`
+{% if "03" in have %}
+- Headline{% if series_on %} / Series Title{% endif %} (Step {{ sn("03") }}) → `{{ art("03") }}`
+{% if platform.features.subtitle_field or platform.features.seo_fields %}
+- {% if platform.features.subtitle_field %}Subtitle{% endif %}{% if platform.features.subtitle_field and platform.features.seo_fields %}, {% endif %}{% if platform.features.seo_fields %}SEO Title, SEO Description{% endif %} (Step {{ sn("03") }}) → `{{ art("03") }}`
+{% endif %}
+{% endif %}
+{% if "04" in have %}
+- Hero image plan with caption, alt text, overlay (Step {{ sn("04") }}) → `{{ art("04") }}`
+{% endif %}
+{% if "05" in have and tag_count %}
+- {{ tag_count }} tags (Step {{ sn("05") }}) → `{{ art("05") }}`
+{% endif %}
+{% if "06" in have %}
+- {{ channel_names | length }} social posts (Step {{ sn("06") }}) → `{{ art("06") }}`
+{% endif %}
+- Article Type, Article Mode (from initial Pipeline Inputs); Publication as inferred and reported by Step {{ sn("02") }}
+- {{ qg }} block → the orchestrator's handoff. It is written into `publish-checklist.md` only at the end of the run, so do not look for it there. If the handoff is missing (a standalone or resumed Step {{ me.num }}), record `{{ qg }}: not available` and score Dimension D from `draft.md` alone.
+{% if positions %}
+- Standing editorial positions → the digest from Step {{ sn("02") }} (see C7)
+{% endif %}
+
+**A missing input does not halt.** Score what is present, record each missing input as a MEDIUM finding naming the file, and mark the dimensions that depended on it as `NOT SCORED: <file> absent` rather than scoring them low. A halt here would stop Step {{ nxt.num if nxt else "8" }} and the Publish Checklist, exactly the cascade the advisory contract promises cannot happen.
+
+State explicitly: **"Inputs confirmed. Article: [headline{% if series_on %} or series title{% endif %}]. Article Type: [type]. Article Mode: [mode]. Publication (inferred at Step {{ sn("02") }}): [{{ m.pub_tokens(" / ") }}]."**
+
+---
+
+## Step 1: Score Dimension A (Non-AI Writing Indicators)
+
+**Dimension D0 carries the measured voice rules, and they are the checks with signal. Keep A4 and A7; treat the rest as the low-cost hygiene sweep described below.**
+
+**Report A1, A2 and A3 as a single pass/fail line with counts unless something fires.** On a clean draft they rarely fire, so do not spend three paragraphs each restating a clean result. If any of them does fire, expand it in full, because a first occurrence is a real signal.
+
+{% if th.status != "measured" %}
+**A5, A6, B2 and B5 use thresholds that are asserted, not measured, and are known to sit far from what clean drafts produce.** Score them, report the number, and treat a deduction as noteworthy rather than routine. Re-baselining them against the corpus distribution is worth doing and is not done here; propose it in `{{ plan_file }}` rather than inventing a number in this file.
+
+{% endif %}
+Each dimension starts at 10/10. Apply deductions per sub-check. Floor at 1.
+
+### A1: Throat-Clearing Phrases
+
+Scan article body for these phrases (case-insensitive):
+{% for p in profile.voice.audit_lists.throat_clearing %}
+- {{ p if p.startswith('"') else '"' ~ p ~ '"' }}
+{% endfor %}
+
+Deduction: -1 per occurrence, cap at -3 for this sub-check.
+Severity per occurrence: MEDIUM.
+
+### A2: AI-Flavor Words
+
+Scan article body for these words (case-insensitive, count occurrences of each):
+{% for w in profile.voice.audit_lists.ai_flavor %}
+- {{ w }}
+{% endfor %}
+
+Deduction: -0.5 per occurrence over threshold of {{ ht.ai_flavor_allowance_per_word }} for any single word, cap at -3 for this sub-check.
+Severity: MEDIUM if any single word appears {{ ht.ai_flavor_medium_at }}+ times, LOW otherwise.
+
+### A3: Predictable Transitions
+
+Scan article body for these as sentence or paragraph openers:
+{% for w in profile.voice.audit_lists.transitions %}
+- {{ w }}
+{% endfor %}
+
+Deduction: -1 if total count exceeds {{ ht.transitions_max }}, cap at -2.
+Severity: LOW.
+
+### A4: Tricolon Overload
+
+Scan for excessive use of three-part lists ("X, Y, and Z" structures) doing similar rhetorical work in close proximity. The threshold is judgment-based: if {{ ht.tricolon_window_count }} or more tricolons appear within a {{ ht.tricolon_window_words }}-word window, or if {{ ht.tricolon_article_count }}+ appear in the article, flag.
+
+Deduction: -1 if flagged.
+Severity: LOW.
+
+### A5: Sentence Rhythm Variance
+
+Calculate the standard deviation of sentence lengths (in words) across the article body. Compare to baseline: target standard deviation is at least {{ tv.sentence_length_stddev.pass }}{{ th_note }} for a varied rhythm. Below {{ tv.sentence_length_stddev.fail_below }} indicates uniform cadence (an AI-generation signal).
+
+Deduction: -2 if std dev below {{ tv.sentence_length_stddev.fail_below }}, -1 if between {{ tv.sentence_length_stddev.fail_below }} and {{ tv.sentence_length_stddev.pass }}.
+Severity: HIGH if std dev below {{ tv.sentence_length_stddev.fail_below }}, MEDIUM otherwise.
+
+### A6: Hedge Density
+
+Count occurrences in article body of: {{ profile.voice.audit_lists.hedges | join(", ") }}.
+
+Deduction: -1 if rate exceeds {{ tv.hedges_per_1000 }} per 1000 words{{ th_note }}.
+Severity: MEDIUM.
+
+### A7: Voice Marker Count
+
+Count first-person voice markers in article body: {{ profile.voice.voice_markers | quoted_list }}.
+
+**Target rate keys off Publication, not Article Type alone:**
+{% for t in profile.audit.a7_targets_per_1000 %}
+{% set pub = identity.publications | selectattr("id", "equalto", t.publication) | list %}
+{% set at = profile.article_types | selectattr("id", "equalto", t.type) | list %}
+{% if pub and at and (series_on or not at[0].get("series_ref")) %}
+- {{ pub[0].name }} {{ m.type_token(t.type) }}: at least {{ t.min }} per 1000 words
+{% endif %}
+{% endfor %}
+{% if profile.features.external_routing %}
+- An EXTERNAL-routed article is judged against the target for its fallback home publication.
+{% endif %}
+
+Deduction: -1 if below target.
+Severity: MEDIUM.
+
+{% set dv = profile.voice.get("documentary_variance") %}
+{% if dv %}
+{% set dv_pubs = identity.publications | selectattr("id", "in", dv.publications) | map(attribute="name") | list %}
+**Why {{ dv_pubs | oxford("and") }} can sit at a lower threshold.** The permitted voice variance for {{ "that publication" if dv_pubs | length == 1 else "those publications" }} moves the ratio of lived-practitioner evidence toward documentary evidence. {{ dv.example }} Keyed off Article Type alone, this check judges those pieces against the general threshold and produces findings that are measurement artifacts.
+{% else %}
+**Why the target keys off Publication.** A publication whose permitted voice variance leans documentary legitimately carries fewer lived-practitioner markers, because the authority is the record rather than the room. Keyed off Article Type alone, this check judges those pieces against the general threshold and produces findings that are measurement artifacts.
+{% endif %}
+
+**Count first-person declarative clauses, not only the {{ profile.voice.voice_markers | length }} fixed phrases above.** The closed list mis-measures within a single article as well as between publications: two drafts with nearly the same number of bare "I" constructions can land on opposite sides of the target. Treat the phrase list as examples, not as the population. What never flexes, in any publication, is that the piece carries first-person opinion and a position; a documentary piece is still an argument, not a neutral explainer, and a draft that reads as summary rather than reframing is a HIGH finding here regardless of marker count.
+
+### Dimension A Score
+
+Final = max(1, 10 - sum of deductions). State: **"Dimension A (Non-AI Writing Indicators): X/10"** with sub-check findings listed.
+
+---
+
+## Step 2: Score Dimension B (Reader Engagement Proxies)
+
+### B1: Hook Strength (First Sentence Test)
+
+Read the first sentence of the article body, below the H1. The orchestrator performs the title substitution immediately after Step {{ sn("03") }}, so the first line is the final headline and no `{{ title_ph }}` placeholder should survive. **If you find one, that substitution did not run: record it as a HIGH finding**, because Step {{ nxt.num if nxt else "8" }} will otherwise assemble the archive document from a body whose opening line is a placeholder.
+
+Pass: creates tension, names a contradiction, or makes a claim specific enough to be surprising.
+Fail: scene-setter, definition, historical overview, or generic observation.
+
+Deduction: -3 if fails.
+Severity: HIGH.
+
+{% if dedupe %}
+**Scored once with D0.** A first sentence that fails both this check and the D0 opening rule is one finding, scored here (the larger deduction); D0 reports `opening: see B1` and the fix list carries it once.
+{% else %}
+**Scored independently of D0.** This check and the D0 opening rule each judge the first sentence on their own terms, so one sentence can produce two findings; list both in the fix list if both qualify.
+{% endif %}
+
+### B2: Specificity Density
+
+Count concrete instances in the article body: specific scenarios with named roles, specific numbers tied to a context, specific named entities (companies, people, frameworks), specific situations (not abstract patterns).
+
+Target: at least {{ tv.specificity_per_1000 }} per 1000 words{{ th_note }}.
+
+Deduction: -2 if below target.
+Severity: HIGH.
+
+### B3: Section-End Pull
+
+Identify the last sentence of each H2 section. Classify each as:
+- Pull forward (raises a question, complicates, plants a tension, bridges to next)
+- Clean resolution (closes the topic neatly with no forward energy)
+
+Calculate percentage of sections that pull forward.
+
+Deduction: -0.5 per section that resolves cleanly, cap at -3.
+Severity: MEDIUM if more than {{ tv.section_end_share | pct }} resolve cleanly{{ th_note }}, LOW otherwise.
+
+### B4: Subhead Claim-Strength
+
+For each H2 subhead, classify as:
+- Makes a claim or signals tension (e.g., "{{ domain.examples.subhead_examples[-1] | titlecase }}")
+- Just labels a topic (e.g., "Prioritization", "The Role of AI")
+
+Deduction: -0.5 per subhead that just labels, cap at -3.
+Severity: MEDIUM if more than {{ tv.subhead_share | pct }} just label{{ th_note }}, LOW otherwise.
+
+### B5: Pull Quote Candidates
+
+Identify highlight-worthy standalone sentences in the article body: short, sharp claims that work out of context.
+
+{% if tv.pull_quotes_min %}
+Target: at least {{ tv.pull_quotes_min }}{{ th_note }}.
+
+Deduction: -1 if fewer than {{ tv.pull_quotes_min }} identifiable.
+Severity: MEDIUM.
+{% else %}
+Target: none set. Report the count; no deduction.
+{% endif %}
+
+### B6: Closing CTA Compliance
+
+Check the article's closing against the writer step's closing rules (`{{ sf("02") }}`).
+
+- **GENERAL:** the final line of the body is a single follow sentence naming a specific ongoing thread, placed after the conversation hook.
+{% if series_on %}
+- **{{ series_tok }}:** the {{ closing_header }} section carries one follow-or-subscribe sentence ({{ profile.closing.series }}), and the fixed series tagline is the last line.
+{% endif %}
+
+Deductions, cumulative, capped at -2 for this sub-check:
+- -1 if the closing ask is missing entirely.
+- -1 if the ask is generic: "follow for more on [topic]", "if you enjoyed this", or any form that names no specific forward thread.
+- -1 if the closing contains a {{ platform.terminology.get("reaction", "reaction") }} ask, a share ask, a stacked ask, an external link inside the ask, or newsletter prose.
+
+Quote the offending sentence verbatim in the finding.
+Severity: MEDIUM.
+
+### Dimension B Score
+
+Final = max(1, 10 - sum of deductions). State: **"Dimension B (Reader Engagement Proxies): X/10"** with sub-check findings.
+
+---
+
+## Step 3: Score Dimension C (Cross-Stream Consistency)
+
+### C1: Headline Aligns With Article Thesis
+
+Read the FINAL {{ platform.display_name }} Headline{% if series_on %} (or Series Title for {{ series_tok }}){% endif %}. Compare to the article's actual thesis. Does the headline reflect what the article actually argues, or does it overpromise / under-promise / point in a different direction?
+
+{% if series_on %}
+For {{ series_tok }}: the fixed prefix `{{ s0.title_prefix }}[Topic]` is structural; alignment is judged against the subtitle.
+
+{% endif %}
+Deduction: -3 if misaligned, -1 if partially aligned.
+Severity: HIGH if misaligned, MEDIUM if partial.
+
+{% if platform.features.subtitle_field %}
+### C2: Subtitle Echoes Article's Central Tension
+
+Compare the {{ platform.display_name }} Subtitle to the article's central tension or insight. Does it preview the actual argument, or is it generic?
+
+Deduction: -2 if generic or misaligned.
+Severity: MEDIUM.
+
+{% endif %}
+{% if tag_count %}
+### C3: Tags Reflect Topic and Angle
+
+Compare the {{ tag_count }} tags to the article's actual content. Are tags surface-keyword matches that miss the angle, or do they reflect both the topic and the angle the article takes?
+
+Deduction: -1 per misaligned tag, cap at -2.
+Severity: MEDIUM.
+
+{% endif %}
+### C4: Social Posts Align With Article
+
+Compare each of the {{ channel_names | length }} social posts ({{ channel_names | join(", ") }}) to the article's argument. For each post, check:
+- Does the hook line up with the article's actual hook or thesis?
+- Does the post promise something the article delivers?
+- Are claims in the post traceable to claims in the article?
+
+Deduction: -1 per misaligned post, cap at -2.
+Severity: MEDIUM if any one is significantly misaligned, LOW for minor drift.
+
+### C5: Hero Caption and Overlay Align With Thesis
+
+Read the hero image's overlay text and visible caption. Do they reinforce the article's central tension, or do they pull in a different direction?
+
+Deduction: -1 if misaligned.
+Severity: LOW.
+
+### C6: Headline Length Discipline
+
+Count the characters in the FINAL {{ platform.display_name }} Headline (GENERAL){% if series_on %} or the full compound Series Title ({{ series_tok }}){% endif %}. The bands below come from the same configuration the titles step (`{{ sf("03") }}`) renders from, so they cannot drift from it.
+
+{% for t in profile.article_types if (series_on or not t.get("series_ref")) and t.id in profile.titles.length_bands %}
+{% set bands = profile.titles.length_bands[t.id] %}
+**{{ m.type_token(t.id) }}:**
+{% for b in bands %}
+- {% if t.title_format == "compound" %}Full compound title {% endif %}{{ m.band_text(b.range) }}: {% if b.score == profile.titles.rubric_scale[1] %}pass, no deduction{% elif b.score <= profile.titles.floors.length_disqualified_score %}over cap{% else %}pass with note, no deduction{% endif +%}
+{% endfor %}
+
+{% endfor %}
+Also check anchor position on GENERAL headlines: the concrete anchor should begin within the first {{ hl.anchor_within_chars }} characters, because truncation removes the end of a headline and never the beginning.
+
+Deduction: -2 if over cap. Additional -1 if the anchor begins past character {{ hl.anchor_within_chars }} (applies whether or not the headline is over cap).
+Severity: MEDIUM.
+
+**Note for the auditor.** Report the count plainly and do not relitigate the editorial choice. An over-cap headline is a finding, not an error. There are pieces where the full headline carries something the subtitle cannot, and the operator may accept the feed cost knowingly. Dismissible as normal, and a dismissal here is expected to be more common than on other sub-checks.
+
+{% if positions %}
+### C7: Standing Editorial Position Consistency
+
+**Use the standing-positions digest Step {{ sn("02") }} carried forward; do not re-read `{{ pos_file }}`.** Step {{ sn("02") }} performs the single read of that file on behalf of both steps, exactly as the images step performs the single rotation-log read on behalf of itself and the social step, and passes forward the positions relevant to this article plus any it established. The file grows with every run, and reading it twice in one run costs tokens for nothing.
+
+{% if host.capabilities.file_read %}
+If the digest is missing (a standalone or resumed Step {{ me.num }}), read the file yourself and say so in the output.
+{% else %}
+If the digest is missing (a standalone or resumed Step {{ me.num }}): {{ fb.file_read(pos_file, "compare the article against the standing positions") }} Say in the output that the digest was missing.
+{% endif %}
+Compare the article's claims against each standing position.
+
+- Consistent, or the position is not touched: no deduction.
+- Contradicts a standing position AND explicitly acknowledges the reversal in the body: no deduction. Report it plainly and name the position, because a reversal that survives to publish gets appended to `{{ pos_file }}` at end of run.
+- Contradicts a standing position with no acknowledgment: deduction -3, severity HIGH.
+
+Report as: `C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]`. Pipeline trace for any finding is `{{ sf("02") }}`, which owns the pre-draft read of the positions file.
+
+{% endif %}
+### Dimension C Score
+
+Final = max(1, 10 - sum of deductions). State: **"Dimension C (Cross-Stream Consistency): X/10"** with sub-check findings.
+
+---
+
+## Step 3b: Score Dimension D (Mechanical Compliance)
+
+These are the checks the Quality Gate performs. The audit does not fix them; it counts and reports, and each is a finding with a severity. Read the {{ qg }} block from the orchestrator's handoff if it is present, then verify independently against `draft.md` rather than trusting it. **A disagreement between the {{ qg }} block and your own count is itself a HIGH finding.**
+
+### D0: The Measured Voice Rules
+
+{% if sty and sty.status == "measured" %}
+**This is the highest-signal block in the audit.** Measured on {{ sty.sample_size }} published stories (as of {{ profile.empirical.as_of }}), the prose fingerprint separating the earning-period stories from recent ones, per 1,000 words, is: {% for k, val in sty.value.items() %}{{ k | replace("_per_1000", "") | replace("_", " ") }} {{ (val.earners | pct) if "share" in k else val.earners }} vs {{ (val.recent | pct) if "share" in k else val.recent }}{% if not loop.last %}; {% endif %}{% endfor %}. Report each rule below with its number.
+{% else %}
+**This is the highest-signal block in the audit.** Report each rule below with its number.
+{% endif %}
+
+The rules as the writer received them:
+
+{{ v.measured_rules() }}
+{% if profile.voice.settled_rules %}
+
+{{ v.settled_note() | trim }}
+{% endif %}
+
+Findings:
+
+- **Em dashes: any occurrence is a BLOCKING finding**, in any emitted file. {{ m.em_dash_exception() }} Report the count and the line numbers. An {{ subs | oxford("or") }} standing in for one is the same finding.
+- **Antithesis** ({{ profile.voice.antithesis_forms | join(", ") }}): above {{ profile.voice.antithesis_max_per_1000 }} per 1,000 words is HIGH. Count by a method that catches em-dash-joined and colon-joined instances; a sentence-boundary regex undercounts.
+- **Reader questions:** fewer than {{ profile.voice.reader_questions_min }} is MEDIUM.
+{% if par.mode == "rhythm" %}
+- **Paragraph rhythm** ({% for k in rh.applies_to %}{{ profile.modes[k].label }}{% if not loop.last %}, {% endif %}{% endfor %}): fewer than {{ rh.long_min }} paragraphs over {{ rh.long_over_sentences }} sentences, or fewer than {{ rh.one_sentence_min }} of one sentence, or more than {{ rh.short_max_share | pct }} at {{ rh.short_at_most_sentences }} sentences or fewer, is MEDIUM each.
+{% else %}
+- **Paragraph length:** each paragraph over {{ par.cap_sentences }} sentences is MEDIUM.
+{% endif %}
+- **Opening rule:** first sentence not {{ profile.voice.opening.first_sentence | map("replace", "observation", "a first-person observation") | map("replace", "scene", "a scene") | map("replace", "question", "a direct question") | list | oxford("or") }} is HIGH. Documentary anchor before the voice, or later than paragraph {{ profile.voice.opening.anchor_within_paragraphs }}, is HIGH.{% if dedupe %} If the same first sentence also fails B1, report `opening: see B1` here and do not score it twice.{% endif +%}
+- **Banned formulas:** each occurrence MEDIUM, near-variants included ({{ v.banned_count() }} formulas listed above). **Add to this list any four-word phrase found in three of the last five drafts** and name it in the finding.
+
+### D1: Paragraph Rhythm
+{% if par.mode == "rhythm" %}
+**There is no paragraph cap.** Report the distribution: `M paragraphs; N of one sentence; N over {{ rh.long_over_sentences }} sentences; NN% at {{ rh.short_at_most_sentences }} or fewer`. A cap produces the uniform short-paragraph texture the rhythm rule exists to prevent. {% if dedupe %}Deduct only against the rhythm minimums in D0; this line is the evidence for them, not a second finding.{% else %}Score it as written: each rhythm minimum missed here is its own finding, in addition to D0's.{% endif +%}
+{% else %}
+Report the distribution: `M paragraphs; N over {{ par.cap_sentences }} sentences`, naming each paragraph over the cap by its first words. {% if dedupe %}Deduct only through D0's paragraph-length finding; this line is the evidence for it.{% else %}Score it as written: each paragraph over the cap is its own finding here, in addition to D0's.{% endif +%}
+{% endif %}
+
+### D2: Em Dashes, Every Emitted File
+{% if host.capabilities.shell %}
+`grep -n "$(printf '\342\200\224')"` (the em dash, U+2014) over every file the run has produced so far.
+{% else %}
+{{ fb.shell("find every em dash (U+2014) in every file the run has produced so far") }}
+{% endif %}
+
+**Any hit outside the exception in D0 is a BLOCKING finding.** Name the file and the line. Check for {{ subs | oxford("and") }} substitutions made to pass a naive grep; those are the same finding. Deduction: -2 per occurrence. Severity: HIGH.
+{% if later_files %}
+
+{% for f in later_files %}`{{ f }}`{% if not loop.last %}{{ " and " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %} do not exist yet when this step runs. The Publish Checklist verification runs D2 and D4 on them; do not report them here as missing.
+{% endif %}
+
+### D3: Subheader Title Case, Every Surface
+`grep -c '^## '` for the `draft.md` denominator, then check every one.{% if surfaces %} **Then check {{ surface_list("and") }} in `{{ art("06") }}`{% if bold_surfaces %}; the {{ bold_surfaces | oxford("and") }} subheads are bolded standalone lines rather than markdown H2s and do not match that grep at all{% endif %}.**{% endif %} Report `N of M conform` per surface. Reading this check narrowly is how a lowercase `## {{ profile.cross_links.related_reading_header }}` header{% if bold_surfaces %} and sentence-case {{ bold_surfaces | oxford("and") }} subheads{% endif %} slip through. {{ v.title_case_rule() }} Deduction: -1 per non-conforming header. Severity: MEDIUM.
+
+### D4: {{ profile.voice.locale.spelling }} Spelling, Across Every Emitted File
+{{ v.spelling_rule() }}
+
+{% if spell %}
+Match every word ending {{ spell.suffixes | join("/") }}, subtract the forms that are spelled that way in {{ profile.voice.locale.spelling }} English too ({{ spell.same_in_locale | join(", ") }}), then check the {{ spell.families | oxford("and") }} families. {{ spell.not_findings | oxford("and") | capitalize }} {{ "is" if spell.not_findings | length == 1 else "are" }} not a finding. List every form found by name, **with the file it came from**.
+{% else %}
+Do not implement this as a fixed word list. Check each suffix family the locale rules above name, and list every form found by name, **with the file it came from**.
+{% endif %}
+
+**Check every file the run emits, not just `draft.md`:** {{ v.spelling_files() }}. A check scoped to the draft is how the rule leaks. {% if later_files %}Of these, {% for f in later_files %}`{{ f }}`{% if not loop.last %}{{ " and " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %} are written after this step and are checked at the Publish Checklist; check the rest here, including this file.{% endif %} Deduction: -1 per distinct form. Severity: MEDIUM, except in `{{ art("06") }}`{% if "08" in have %} and `{{ art("08") }}`{% endif %}, where it is HIGH, because that copy is pasted out without an editor pass.
+
+### D5: Word Count
+Confirm the body is in band for its mode ({% for k, md in profile.modes.items() %}{{ md.label }}: {{ m.words(k) }}{% if not loop.last %}; {% endif %}{% endfor %}). Report the count. {% if profile.disclosure.mode == "fixed_line" %}**The fixed disclosure line must sit {{ identity.disclosure.position }}; if it is missing or misplaced, that is the finding.**{% elif profile.disclosure.mode == "situational" %}**There is no fixed disclosure line in this pipeline; if a draft carries a templated one, that is the finding.** Situational wording about genuinely generated content, in the author's own words, is not a finding.{% else %}**There is no disclosure line in this pipeline; if a draft carries one, that is the finding.**{% endif %} Deduction: -1. Severity: LOW.
+
+### D6: Provenance
+{% if prov %}
+**Every figure and named study in the draft must trace to a `[VERIFIED]` claim in `{{ run_dir }}{{ art("01") }}`.** A draft figure that traces to a `[SECONDARY]` claim is a **BLOCKING** finding, not an advisory one: the orchestrator defines it as a blocking defect. A figure that traces to nothing in `{{ art("01") }}` is HIGH. Report as `N figures checked, N VERIFIED, N SECONDARY, N untraceable`, listing the last two by name.
+
+This check is the executor for the provenance rule: a rule whose violation is defined as a blocking defect needs a step that looks for it. Pipeline trace for any D6 finding is the research step (`{{ sf("01") }}`), which is told to resolve every SECONDARY figure to VERIFIED or drop it.
+{% else %}
+**Every figure and named study in the draft must trace to a claim in `{{ run_dir }}{{ art("01") }}`.** A figure that traces to nothing there is HIGH. Report as `N figures checked, N traced, N untraceable`, listing the untraceable ones by name. Pipeline trace for any D6 finding is the research step (`{{ sf("01") }}`).
+{% endif %}
+
+### Dimension D Score
+Start at 10, apply deductions, floor at 0. **Report Dimension D separately in the scorecard; do not fold it into A, B or C.** A mechanical failure and a voice failure are different kinds of problem and averaging them hides both.
+
+---
+
+## Step 4: Compute Overall Score
+
+Overall = average of A, B, C, rounded to one decimal place. Dimension D is reported beside it, never averaged in.
+
+State: **"Overall Score: X.X/10"**
+
+---
+
+## Step 5: Compile Prioritized Fix List
+
+Collect every {{ sevs | oxford("and") }} severity finding from Steps 1, 2, 3 and 3b (Dimensions A, B, C and D). Discard LOW severity findings (they remain in the dimension breakdown only).
+
+Sort by:
+1. BLOCKING findings first
+2. Severity ({{ sevs | join(" before ") }})
+3. Within severity, by deduction magnitude (largest deduction first)
+
+Cap at {{ fix_max }} entries. If fewer than {{ fix_max }} {{ sevs | join("+") }} findings exist, the list is shorter. Do not pad. If there are more BLOCKING findings than the cap, list every BLOCKING finding anyway; the cap never hides one.
+
+For each entry, produce the Issue Block defined in Step 6.
+
+If zero {{ sevs | oxford("or") }} findings exist, state: `Prioritized Fix List: empty. No {{ sevs | oxford("or") }} severity issues identified.`
+
+---
+
+## Step 6: Generate Pipeline-Edit Suggestion Per Issue
+
+For each issue in the fix list, trace it back to the responsible step file and propose an edit.
+
+### Step File Responsibility Map
+
+| Issue type | Responsible step file |
+|---|---|
+| Word choice, voice markers, throat-clearing, hedges, transitions, tricolons, sentence rhythm, hook strength, specificity, section-end pull, subhead claim-strength, pull quote count, closing CTA compliance | `{{ sf("02") }}` |
+{% if "03" in have %}
+| Headline alignment, subtitle alignment, headline length, anchor position | `{{ sf("03") }}` |
+{% endif %}
+{% if "04" in have %}
+| Hero caption, hero overlay, {% for a in profile.rotation.axes if a.owner_step == "04" %}image {{ a.label | lower }}{% if not loop.last %}, {% endif %}{% endfor %} | `{{ sf("04") }}` |
+{% endif %}
+{% if "05" in have %}
+| Tag alignment | `{{ sf("05") }}` |
+{% endif %}
+{% if "06" in have %}
+| Social post alignment | `{{ sf("06") }}` |
+{% endif %}
+{% if positions %}
+| Standing editorial position contradiction | `{{ sf("02") }}` |
+{% endif %}
+| D0 voice rules, D1 paragraph rhythm, D5 word count and disclosure | `{{ sf("02") }}` |
+| D2 em dashes, D3 subheader title case, D4 spelling | the step that emitted the file: {% for s in inv if s.artifact and inv.index(s) <= my_i %}`{{ s.artifact }}` → `{{ s.file }}`{% if not loop.last %}; {% endif %}{% endfor %} |
+| D6 provenance | `{{ sf("01") }}` |
+| {{ qg }} disagreement, surviving `{{ title_ph }}` placeholder | `{{ orch.file }}` (the quality gate and the title substitution) |
+| A missing input | the step that should have written it |
+
+### Confidence Bands
+
+- **HIGH:** Issue clearly maps to a specific rule or absence of a rule in the responsible step file. Propose specific wording for the edit.
+- **MEDIUM:** Issue maps to the responsible step file but the precise edit location is judgment-dependent. Propose a directional change with example wording.
+- **LOW:** Issue is observable but the systemic fix is unclear. Propose a directional change without specific wording.
+
+### Issue Block Format
+
+```
+ISSUE [N] [severity: HIGH, BLOCKING | HIGH | MEDIUM]
+  Type: [sub-check ID, e.g., A2 AI-Flavor Words]
+  Finding: [specific observation, e.g., "'leverage' appears 4 times in the body"]
+  Where: [exact location, e.g., "paragraphs 3, 7, 11, 14"]
+  Why it matters: [1 sentence on the reader-experience or pipeline-quality consequence]
+  Pipeline trace: [responsible step file, e.g., {{ sf("02") }}]
+  Suggested edit:
+    Confidence: [HIGH | MEDIUM | LOW]
+    [HIGH: specific proposed wording, e.g., "Add 'leverage' to the AI-flavor word avoidance list in {{ sf("02") }}. Proposed line: 'Avoid AI-flavor verbs: leverage, harness, unlock, navigate, delve, embark, foster.'"]
+    [MEDIUM: directional change with example, e.g., "Strengthen the writer's voice rules to require explicit avoidance of metaphorical-journey vocabulary. Example wording: 'Avoid metaphorical journey/landscape/realm framings.'"]
+    [LOW: directional change only, e.g., "The writer's opening rule may need sharper guidance on what constitutes a hook. Worth reviewing across the next 3 articles before changing."]
+  Dismissible: yes
+```
+
+---
+
+## Step 7: Output the Audit Report
+
+Output the full audit report as a single block. This is the artifact the operator reads during editing and that future cross-article tools parse.
+
+```
+{{ m.rule() }}
+ARTICLE AUDIT REPORT
+{{ m.rule() }}
+Scored draft.md as of <mtime>, <N> bytes.
+Article: [headline{% if series_on %} / series title{% endif %}]
+Article Type: [{{ m.type_tokens(" / ") }}]
+Article Mode: [{{ m.mode_tokens(" / ") }}]
+Publication (inferred at Step {{ sn("02") }}): [{{ m.pub_tokens(" / ") }}]
+Audit Date: [YYYY-MM-DD]
+Audit File: {{ me.file }}
+BLOCKING: [none | N: sub-check IDs] (flags on HIGH findings; the run continues)
+
+OVERALL SCORE: X.X/10 (average of A, B and C)
+
+DIMENSION A (Non-AI Writing Indicators): X/10
+  A1 to A3 Hygiene sweep: [PASS: throat-clearing N, AI-flavor N over threshold, transitions N | FIRED: expand each that fired on its own line below]
+  [A1 Throat-clearing phrases / A2 AI-flavor words / A3 Predictable transitions: full detail, only for a sub-check that fired]
+  A4 Tricolon overload: [flagged / not flagged] [count]
+  A5 Sentence rhythm variance: std dev [N.N] [pass/fail vs threshold {{ tv.sentence_length_stddev.pass }}]
+  A6 Hedge density: [N] per 1000 words [pass/fail vs threshold {{ tv.hedges_per_1000 }}]
+  A7 Voice marker count: [N] per 1000 words [pass/fail vs target for publication and type]
+
+DIMENSION B (Reader Engagement Proxies): X/10
+  B1 Hook strength: [pass/fail] [reason if fail]
+  B2 Specificity density: [N] per 1000 words [pass/fail vs threshold {{ tv.specificity_per_1000 }}]
+  B3 Section-end pull: [N of M] sections pull forward
+  B4 Subhead claim-strength: [N of M] subheads make claims
+  B5 Pull quote candidates: [N] identified [list short ones inline]{% if tv.pull_quotes_min %} [pass/fail vs threshold {{ tv.pull_quotes_min }}]{% endif +%}
+  B6 Closing CTA compliance: [pass/fail] [quoted sentence if fail]
+
+DIMENSION C (Cross-Stream Consistency): X/10
+  C1 Headline ↔ thesis alignment: [aligned / partial / misaligned] [1-line note]
+{% if platform.features.subtitle_field %}
+  C2 Subtitle ↔ tension alignment: [aligned / generic / misaligned] [1-line note]
+{% endif %}
+{% if tag_count %}
+  C3 Tags ↔ content alignment: [N of {{ tag_count }} aligned] [list any misaligned tags]
+{% endif %}
+  C4 Social posts ↔ article alignment: [{% for c in channel_names %}{{ c }}: {{ "aligned/drifted" if loop.first else "..." }}{% if not loop.last %}, {% endif %}{% endfor %}]
+  C5 Hero caption/overlay ↔ thesis alignment: [aligned / drifted]
+  C6 Headline length discipline: [N] chars [within target / within cap / OVER CAP] | anchor at char [N] [pass/fail vs {{ hl.anchor_within_chars }}]
+{% if positions %}
+  C7 Standing position consistency: [consistent / acknowledged reversal of "<position>" / UNACKNOWLEDGED CONTRADICTION of "<position>"]
+{% endif %}
+
+DIMENSION D (Mechanical Compliance): X/10 (reported separately; not in the overall score)
+  {{ qg }} agreement: [agrees | DISAGREES on <check> | not available]
+  D0 Voice rules: em dashes [N] | antithesis [N.N] per 1,000 | reader questions [N] | {% if par.mode == "rhythm" %}rhythm [pass / which minimum failed]{% else %}paragraphs over cap [N]{% endif %} | opening [pass/fail{% if dedupe %}/see B1{% endif %}] | banned formulas [N]
+{% if par.mode == "rhythm" %}
+  D1 Paragraph rhythm: M paragraphs; N of one sentence; N over {{ rh.long_over_sentences }} sentences; NN% at {{ rh.short_at_most_sentences }} or fewer
+{% else %}
+  D1 Paragraph length: M paragraphs; N over {{ par.cap_sentences }} sentences
+{% endif %}
+  D2 Em dashes, every emitted file: [N] [file:line list, or 'none']
+  D3 Subheader title case: draft.md [N of M]{% for s in surfaces %} | {{ s.label }} [N of M]{% endfor +%}
+  D4 {{ profile.voice.locale.spelling }} spelling: [N distinct forms] [form (file) list, or 'none']
+  D5 Word count: [N] words [in band / out of band vs target] | disclosure: [pass / finding]
+{% if prov %}
+  D6 Provenance: N figures checked, N VERIFIED, N SECONDARY, N untraceable [list the last two]
+{% else %}
+  D6 Provenance: N figures checked, N traced, N untraceable [list the untraceable]
+{% endif %}
+
+PRIORITIZED FIX LIST
+[Issue Blocks per Step 6 format, 0 to {{ fix_max }} entries, BLOCKING first, then severity-sorted]
+
+DISMISSAL LOG
+[The operator fills this section during editing. Pre-fill a row for any finding you
+ annotated as a probable false positive. Format per dismissal:
+  Issue N: dismissed | Reason: [brief reason this was a false positive]
+This data is preserved for future cross-article pattern detection.]
+{{ m.rule() }}
+```
+
+{% if host.capabilities.file_write %}
+After outputting the audit report, write it verbatim to `{{ run_dir }}{{ me.artifact }}`, then proceed to {% if nxt %}Step {{ nxt.num }} ({{ nxt.title }}) and {% endif %}the Publish Checklist. The operator reads `{{ me.artifact }}` during the editing pass.
+{% else %}
+After outputting the audit report: {{ fb.file_write(run_dir ~ me.artifact) }} Then proceed to {% if nxt %}Step {{ nxt.num }} ({{ nxt.title }}) and {% endif %}the Publish Checklist. The operator reads `{{ me.artifact }}` during the editing pass.
+{% endif %}
+
+---
+
+## Roadmap Notes (Future Enhancements)
+
+These are not required now. Capture them so future iterations can address them.
+{% set rn = namespace(i=0) %}
+
+{% set rn.i = rn.i + 1 %}{{ rn.i }}. **Cross-article pattern audit (standalone tool).** A separate command that reads the structured audit reports across the last N articles, identifies recurring failure modes (e.g., "leverage flagged in 6 of 10 articles"), and produces consolidated pipeline-improvement recommendations. Builds on this report's log-friendly output structure. Not a pipeline step; runs on demand.
+
+{% set rn.i = rn.i + 1 %}{{ rn.i }}. **Audit log file in the archive.** A maintained archive document that each audit run appends to, capturing scores, fix list entries, and dismissals per article. Feeds the standalone cross-article tool above. The dismissal log structure is designed to feed this.
+
+{% if identity.publications | length > 1 %}
+{% set rn.i = rn.i + 1 %}{{ rn.i }}. **Per-publication scoring calibration.** Multi-publication is live: articles route to {{ m.pub_names("or") }}, which carry different editorial expectations. A7 already keys off publication; the other thresholds still use a single standard, and whether they should vary by publication is an open editorial question, deliberately not resolved here. Publication is captured in the report header so the data exists if the answer turns out to be yes.
+
+{% endif %}
+{% set rn.i = rn.i + 1 %}{{ rn.i }}. **Audit-informed pipeline adjustments.** Track which pipeline-edit suggestions were accepted vs. dismissed. After enough data, the cross-article tool could surface "your top 3 most-accepted pipeline improvements over the last 20 articles" as a high-signal recommendation.
+
+{% set rn.i = rn.i + 1 %}{{ rn.i }}. **Severity threshold tuning.** The deduction values are fixed. If patterns emerge where certain sub-checks consistently produce false positives, tune the deduction values or move sub-checks between severity bands.

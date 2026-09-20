@@ -1,0 +1,27 @@
+# Production step 4 (images): subject-area examples.
+steps:
+  images:
+    # Caption register calibration: a descriptive caption versus an editorial one.
+    caption_examples:
+      - piece: "a piece on Product Owner accountability under AI"
+        bad: "A figure stands at a fork in a path with two diverging routes at sunset."
+        good: "The accountability is what holds. Everything upstream of it can stay collaborative."
+      - piece: "a piece on backlog refinement as sensemaking"
+        bad: "Abstract geometric shapes arranged in flowing patterns with blue and amber colors."
+        good: "Refinement is sensemaking. Neat tickets are the byproduct, not the goal."
+      - piece: "a piece on the AI Coach job title"
+        bad: 'A person sitting at a desk with the words "AI Coach" overlaid.'
+        good: "The job title is the easy part. What sits underneath it is the question."
+    # Overlay phrases that read as AI cliché in this niche.
+    overlay_cliches:
+      - "The Future of X"
+      - "Rethinking X"
+      - "The Hidden Cost of X"
+      - "Unlocking X"
+      - "Mastering X"
+      - "X Decoded"
+      - "X Redefined"
+      - "The Dark Side of X"
+      - "X in the Age of AI"
+      - "Why X Matters"
+      - "The Rise of X"

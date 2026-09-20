@@ -1,0 +1,5 @@
+# Production step 8 (archive document) and the shared archive-write partial.
+archive:
+  # Title prefixes that older documents in the archive may carry for the same article.
+  # The existence search matches them alongside the plain title and a (vN) suffix.
+  legacy_title_prefixes: ["SUPERSEDED"]

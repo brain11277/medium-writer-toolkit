@@ -1,0 +1,16 @@
+# Discovery step 1 (input and concreteness pass): worked examples for this subject area.
+steps:
+  discovery_input:
+    invocation_example_topic: "AI in retrospectives"
+    pass_examples:
+      specific_subject: ["AI in retrospectives", "Burndown charts as theater", "Why Scrum Masters get cut first in layoffs", "The product owner role in AI-augmented teams"]
+      thesis: ["I think AI is going to replace standups", "Most AI governance frameworks ignore engineering velocity", "Agile coaches need to learn AI economics"]
+      tension: ["Build it vs buy it for responsible AI", "Senior engineers vs AI tools on code review quality"]
+      frustration: ["Why retros feel performative", "The thing nobody says about AI productivity claims"]
+    fail_examples:
+      bare_noun: ["Agile", "AI ethics", "Productivity", "Scrum"]
+      vague_metaphor: ["The future of work", "Rethinking how we collaborate", "What we lose when we move fast"]
+      directionless_question: ["What about AI?", "Should we still do Agile?"]
+    broad_rewrite:
+      submitted: "AI ethics"
+      sharper: ["AI ethics in performance review calibration", "The thing AI ethics frameworks miss about engineering teams."]

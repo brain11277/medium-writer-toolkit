@@ -1,0 +1,34 @@
+# Production step 6 (distribution). Posting guidance for this channel.
+post:
+  ranking_note: "the ranking rewards specific first-person markers and demotes content it reads as recycled or templated"
+  link_in_first_comment_note: "it frequently buries the author's first comment, so the link is not seen"
+  formatting_note: "Whitespace between short paragraphs. Long blocks do not render well in the feed."
+  sequence_note: "Highest professional reach"
+surfaces:
+  native_article:
+    sequence_note: "links back to the article"
+  newsletter:
+    preview_chars: 150
+    sequence_note: "publishes alongside the article"
+
+citations:
+  - claim: "The ranking rewards specific first-person markers and demotes content it reads as recycled or templated"
+    keys: [post.ranking_note]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+    note: "algorithmic behaviour; a working assumption"
+  - claim: "The author's first comment is often buried, so a link placed there is not seen"
+    keys: [post.link_in_first_comment_note]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+    note: "algorithmic behaviour; a working assumption"
+  - claim: "Newsletter preview length"
+    keys: [surfaces.newsletter.preview_chars]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

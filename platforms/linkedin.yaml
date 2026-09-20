@@ -1,0 +1,84 @@
+id: linkedin
+kind: social
+display_name: LinkedIn
+description: Professional network with feed posts, native articles and newsletters.
+
+features:
+  hashtags: true
+  threads: false
+  long_form: true
+
+post:
+  preview_chars: 150
+  truncation_marker: "see more"
+  hashtags: {min: 0, max: 5, default_max: 3, offer_none_option: true}
+  external_links: suppressed
+  link_in_first_comment: penalized
+  highest_reach_format: zero_click
+  comment_weighting: true
+  link_strategies: [zero_click, link_in_body, no_link_alternate]
+
+surfaces:
+  native_article:
+    label: "LinkedIn Native Article"
+    words: [400, 600]
+    subheads: markdown_h2
+  newsletter:
+    label: "LinkedIn Newsletter Edition"
+    words: [800, 1200]
+    external_guidance_words: [800, 1500]
+    external_guidance_tight_words: [500, 1000]
+    subheads: bold_line
+    title_option_b_chars: [50, 65]
+    cover: ["1:1", "1.91:1"]
+    bypasses_feed_algorithm: true
+    manual_subscribe_line: false
+
+terminology:
+  post: "post"
+  feed: "feed"
+
+citations:
+  - claim: "Feed preview shows about the first 150 characters and truncates at 'see more'"
+    keys: [post.preview_chars, post.truncation_marker]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "0 to 5 hashtags, 0 to 3 by default, with a no-hashtag option"
+    keys: [post.hashtags]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Posts with external links are algorithmically suppressed (about 60 percent reach reduction); moving the link to the first comment is also penalized; zero-click posts reach furthest; comments are weighted"
+    keys: [post.external_links, post.link_in_first_comment, post.highest_reach_format, post.comment_weighting]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+    note: "algorithmic behaviour; a working assumption, not a fact"
+  - claim: "The newsletter editor has no markdown H2; subheads are bold standalone lines"
+    keys: [surfaces.newsletter.subheads]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Newsletter length guidance clusters at 800 to 1,500 words, tighter recommendations at 500 to 1,000"
+    keys: [surfaces.newsletter.external_guidance_words, surfaces.newsletter.external_guidance_tight_words]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification
+  - claim: "Newsletters bypass the feed algorithm and deliver to subscribers; the platform renders its own subscribe prompt"
+    keys: [surfaces.newsletter.bypasses_feed_algorithm, surfaces.newsletter.manual_subscribe_line]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Newsletter cover accepts square or 1.91:1"
+    keys: [surfaces.newsletter.cover]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification

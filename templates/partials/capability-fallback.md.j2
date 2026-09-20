@@ -1,0 +1,83 @@
+{#- Manual fallbacks, one per capability (ADR-016, docs/06-host-capabilities.md).
+    Templates keep the explicit branch so the lint can see it:
+
+      {% import "partials/capability-fallback.md.j2" as fb with context %}
+      {% if host.capabilities.archive_search %}
+      ...tool path...
+      {% else %}
+      {{ fb.archive_search("find prior articles on this topic") }}
+      {% endif %}
+
+    Each macro renders a self-contained instruction a person can follow by pasting. -#}
+
+{%- macro unavailable(label) -%}
+**{{ label }} UNAVAILABLE on this host.**
+{%- endmacro %}
+
+{%- macro archive_search(purpose) -%}
+{{ unavailable("ARCHIVE SEARCH") }} To {{ purpose }}, ask the operator to paste the archive index (`{{ profile.paths.state }}archive-index.md`: one line per published article with title, date and link), then perform the same classification against that list. State in the output that the scan ran against a pasted index.
+{%- endmacro %}
+
+{%- macro archive_read(purpose) -%}
+{{ unavailable("ARCHIVE READ") }} To {{ purpose }}, ask the operator to paste the full text of each candidate article named above, one at a time, and wait for each before classifying it. Count each pasted article against the read budget exactly as a tool read would count.
+{%- endmacro %}
+
+{%- macro archive_write(purpose) -%}
+{{ unavailable("ARCHIVE WRITE") }} To {{ purpose }}, output the complete document below as one fenced markdown block, and ask the operator to save it to the archive themselves under the title given. Record `Archive write: MANUAL` in the confirmation block.
+{%- endmacro %}
+
+{%- macro archive_trash() -%}
+{{ unavailable("ARCHIVE TRASH") }} Never delete anything. List each predecessor document by title and identifier under `Predecessor: RETAINED, remove manually` so the operator can remove it by hand if they choose.
+{%- endmacro %}
+
+{%- macro archive_pagination() -%}
+This host cannot page through search results. Treat every search as possibly truncated: say so in the output, and never rest an absence claim on a single search page.
+{%- endmacro %}
+
+{%- macro web_search(purpose) -%}
+{{ unavailable("WEB SEARCH") }} To {{ purpose }}, list the exact queries you would run (one per line, ready to paste into a search engine) and ask the operator to paste back the top results for each. If the operator does not respond, mark every web-dependent finding `UNVERIFIED (no web access)` and continue; never invent a search result.
+{%- endmacro %}
+
+{%- macro web_fetch(purpose) -%}
+{{ unavailable("WEB FETCH") }} To {{ purpose }}, name the URLs you need and ask the operator to paste each page's text. A source you could not read is `[SECONDARY]` at best.
+{%- endmacro %}
+
+{%- macro web_search_domain_filter() -%}
+This host has no domain filter for web search. Put the domain in the query text, and treat results from other domains as noise rather than evidence.
+{%- endmacro %}
+
+{%- macro authenticated_browser(purpose) -%}
+{{ unavailable("SIGNED-IN BROWSER") }} To {{ purpose }}, ask the operator to open the page while signed in and paste its text. Do not report a member-only article as unreachable until the operator has been asked.
+{%- endmacro %}
+
+{%- macro image_generation() -%}
+{{ unavailable("IMAGE GENERATION") }} Output each image prompt as a fenced block for the operator to paste into the image tool of their choice.
+{%- endmacro %}
+
+{%- macro file_read(file, purpose) -%}
+{{ unavailable("FILE READ") }} To {{ purpose }}, ask the operator to paste the contents of `{{ file }}`. If they have none yet, proceed as if the file were empty and say so.
+{%- endmacro %}
+
+{%- macro file_write(file) -%}
+{{ unavailable("FILE WRITE") }} Output the full content for `{{ file }}` as one fenced block headed `SAVE AS {{ file }}`, so the operator can save it by hand.
+{%- endmacro %}
+
+{%- macro state_append(file) -%}
+{{ unavailable("FILE WRITE") }} Output the new entry as one fenced block headed `APPEND TO {{ file }}`, so the operator can add it to the end of the file by hand.
+{%- endmacro %}
+
+{%- macro state_edit(file, what) -%}
+{{ unavailable("IN-PLACE EDIT") }} Output {{ what }} as one fenced block headed `EDIT IN {{ file }}`, naming the row to change and its new values, so the operator can make the edit by hand.
+{%- endmacro %}
+
+{%- macro shell(purpose) -%}
+{{ unavailable("SHELL") }} To {{ purpose }}, perform the check by reading the text itself, and report the count with the method you used.
+{%- endmacro %}
+
+{%- macro code_execution(command, manual) -%}
+{{ unavailable("CODE EXECUTION") }} The tool call `{{ command }}` cannot run here. Instead: {{ manual }} Say in the output that the check ran by hand.
+{%- endmacro %}
+
+{%- macro subagents() -%}
+This host runs one step at a time. Run the parallel steps one after another in the order listed; none of them reads another's output, so the order does not change the result.
+{%- endmacro %}

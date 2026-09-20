@@ -1,0 +1,38 @@
+{#- State template: corpus.md (ADR-010: gated by profile.features.corpus; generated).
+    Everything above the table header is preamble, which corpus_tools.py preserves on every
+    rebuild. The table header line is the tool's generated marker and must stay exactly as
+    written: an empty corpus rebuilds to this file byte for byte. -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% set tool = profile.paths.get("tools", "tools/") ~ "corpus_tools.py" %}
+{% if not profile.features.corpus %}
+{{ sm.disabled("corpus.md", "the profile turns `features.corpus` off; coverage facts live in `" ~ m.state("coverage-notes.md") ~ "`") }}
+{% else %}
+# Corpus Index
+
+**GENERATED FILE. Do not hand-edit anything below this preamble.** Built from `{{ m.state("corpus-full.md") }}`. To change a thesis, edit that article's record there and rebuild.
+
+{% if host.capabilities.code_execution %}
+Rebuild with `python3 {{ tool }} build --write`; verify with `python3 {{ tool }} check`, which fails if this file is stale or was hand-edited.
+{% else %}
+On this host there is no tool to rebuild it: after each new record in `{{ m.state("corpus-full.md") }}`, add one row for it at the top of the table below (ID, date, type, thesis, newest first), copying the record exactly, and never edit a row any other way.
+{% endif %}
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {% if "01b" in profile.pipeline.production %}{{ sm.step("production", "01b", cap=true) }}{% else %}The production run{% endif %}{% if "2" in profile.pipeline.discovery %} and {{ sm.step("discovery", "2") }}{% endif %} read it whole, as the scan layer for every coverage check. |
+| **Write** | Generated only. No step and no person edits the table. |
+
+{{ sm.discipline("generated", "The table below is regenerated from `" ~ m.state("corpus-full.md") ~ "` and replaced as a whole. The preamble above it is preserved verbatim across rebuilds and may be edited freely.") }}
+
+**This is the scan layer.** One line per article, thesis only. Read it whole. When a candidate looks close to something here, pull that article's full record from `{{ m.state("corpus-full.md") }}` by grepping its ID.
+
+**Match on ID, never on title.** Live display titles drift from stored ones.
+
+**This file goes stale silently.** It is derived from the promoted records, so it cannot see a publish that was never promoted. Treat an overdue row in the Scheduled table of `{{ m.state("published-index.md") }}` as proof this file is behind.
+
+| ID | Date | Type | Thesis |
+|---|---|---|---|
+{% endif %}

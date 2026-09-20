@@ -1,0 +1,105 @@
+{#- How a person drives this rendered pipeline in their AI tool (build prompt,
+    runtime/RUNBOOK; ADR-002 moves the source master guide's reference content here). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% set P = platform.display_name %}
+{% set caps = host.capabilities %}
+{% set cap_labels = {
+  "web_search": "search the web", "web_fetch": "read web pages",
+  "archive_search": "search your archive", "archive_read": "read archived articles",
+  "archive_write": "save the archive document", "archive_trash": "remove a superseded archive document",
+  "authenticated_browser": "read signed-in pages", "file_read": "read files in your working folder",
+  "file_write": "write files in your working folder", "state_edit_in_place": "edit one row of a state file",
+  "shell": "run shell commands", "code_execution": "run the corpus tool", "subagents": "run steps in parallel"} %}
+# Runbook: {{ profile.display_name }}
+
+This folder is a complete, self-contained content pipeline rendered for **{{ host.display_name }}**. It is plain markdown: you run it by giving the files to your AI assistant. Nothing here runs by itself, and the assistant never publishes, posts or emails anything; it produces drafts and checklists, and you ship.
+
+## What is in this folder
+
+| Path | What it is |
+|---|---|
+{% if profile.pipeline.production %}
+| `production/` | {{ derived.step_counts.production }} steps plus an orchestrator: topic to a publish-ready {{ P }} article and its distribution package |
+{% endif %}
+{% if profile.pipeline.discovery %}
+| `discovery/` | {{ derived.step_counts.discovery }} steps plus an orchestrator: is a topic worth writing, and at what angle |
+{% endif %}
+{% if profile.pipeline.remediation %}
+| `remediation/` | fixing and re-sharing an article that is already published |
+{% endif %}
+| `state-template/` | empty state files; copy them to `{{ profile.paths.state }}` once (see `STATE-README.md`) |
+{% if profile.features.corpus %}
+| `tools/` | `corpus_tools.py` and its config; copy to `{{ profile.paths.tools }}` |
+{% endif %}
+| `INVOCATION.md` | every phrase to paste, ready to copy |
+| `SETUP-PROMPT.md` | an interview your assistant runs to build a profile of your own |
+
+## Set up your working folder
+
+1. Make a folder for your writing. Inside it, create `{{ profile.paths.pipeline }}` and copy {% for name in ["production", "discovery", "remediation"] if profile.pipeline[name] %}`{{ name }}/`{% if not loop.last %}, {% endif %}{% endfor %} into it.
+2. Copy `state-template/*` into `{{ profile.paths.state }}`.
+{% if profile.features.corpus %}
+3. Copy `tools/` into `{{ profile.paths.tools }}`. It needs Python 3 and nothing else.
+{% endif %}
+{% if caps.file_read %}
+{{ "4" if profile.features.corpus else "3" }}. Open your AI assistant in that folder.
+{% else %}
+{{ "4" if profile.features.corpus else "3" }}. Your assistant cannot read files, so keep the folder open beside it: you will paste each step file when the orchestrator asks for it.
+{% endif %}
+
+## What your assistant does, and what you do
+
+{% set auto = [] %}{% set manual = [] %}
+{% for k, label in cap_labels.items() %}{% if caps[k] %}{% set _ = auto.append(label) %}{% else %}{% set _ = manual.append(label) %}{% endif %}{% endfor %}
+{% if auto %}
+The assistant can: {{ auto | oxford("and") }}.
+{% else %}
+The assistant has no tools on this host. Every step still runs: wherever a tool would be used, the step tells you exactly what to paste in or save out.
+{% endif %}
+{% if manual %}
+
+On this host you are the tool for: {{ manual | oxford("and") }}. Each step says, at the point it needs it, what to paste or save. Nothing is silently skipped; a step that could not do something records it under `DEGRADED` in `run-status.md`.
+{% endif %}
+
+## Before your first article: the settings that can stop a run or remove a file
+
+Your pipeline was rendered with the choices listed in each orchestrator's **Decisions in Effect** table. Most only change style. These change whether a run waits for you or whether anything can be removed, so check them first:
+
+{% for d in derived.decision_catalog if d.group == "run-safety" and d.applies %}
+- **{{ d.summary[:-1] if d.summary.endswith(".") else d.summary }}** (`{{ d.key }}`): {{ d.meaning if d.meaning else "set in the profile" }}.{% if d.tradeoff %} {{ d.tradeoff }}{% endif %}
+
+{% endfor %}
+
+{% if profile.features.unattended %}
+This pipeline is set up to run **unattended**: a gate with a stated default resolves itself and logs a `{{ m.needs() }}` line in `run-status.md` instead of waiting. Read those lines after every run. Only the halts in the orchestrator's **Genuine Blocks** section stop a run.
+{% else %}
+This pipeline assumes you are present during a run: gates may stop and ask. The orchestrator's **Genuine Blocks** section lists every halt.
+{% endif %}
+
+To change any setting, edit your profile and rebuild (`python build.py --profile {{ profile.id }}`). `docs/12-operator-decision-points.md` in the kit explains every option.
+
+## A normal week
+
+{% if profile.pipeline.discovery %}
+1. **Vet a topic** with discovery (see `INVOCATION.md`). A WRITE verdict ends with a kickoff script.
+2. **Write it**: paste the kickoff script, or start production with a topic of your own.
+{% else %}
+1. **Write an article**: start production with a topic (see `INVOCATION.md`).
+{% endif %}
+{{ "3" if profile.pipeline.discovery else "2" }}. **Edit.** Read the audit report in the run folder, address or dismiss each fix, and add one specific moment the pipeline cannot supply.
+{{ "4" if profile.pipeline.discovery else "3" }}. **Publish and share yourself**, following the publishing sequence in `publish-checklist.md`{% if profile.cadence.publish_days %}. Planned days: {% for d in profile.cadence.publish_days %}{{ d.day }} ({{ m.type_token(d.type) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.
+{% if profile.features.published_index %}
+{{ "5" if profile.pipeline.discovery else "4" }}. **Promote** the article in the published index after it is live, so the next run's duplicate check can see it.
+{% endif %}
+
+Each run writes everything to `{{ profile.paths.output }}YYYY-MM-DD-[slug]/`, including `run-status.md`. If a run stops, resume it from its folder: the assistant reloads from disk and needs no memory of the earlier session.
+
+## When something goes wrong
+
+- **A step file is missing:** re-copy the folder from this render, then resume from that step.
+- **The run stopped on a gate:** the halt block names the exact phrases that continue it; they are also in `INVOCATION.md`.
+- **A state file looks wrong:** correct the row in place and say so in your next run; never delete rows.
+{% if profile.features.corpus %}
+- **Coverage checks look stale:** run `python {{ profile.paths.tools }}corpus_tools.py check`, then promote any published article that is missing.
+{% endif %}
+- **Anything else:** rebuild from the kit. The render is disposable; your state folder is not.

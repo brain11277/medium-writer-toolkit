@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Domain",
+  "description": "A subject area, true on any platform: vocabularies, anchors, pools, clichés, adjacencies, watchlists. Author coinages are identity, referenced by key only.",
+  "type": "object",
+  "required": ["id", "display_name", "concreteness_anchors"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "display_name": {"type": "string"},
+    "description": {"type": "string"},
+    "niche_label": {"type": "string"},
+    "terminology_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["term", "rule"],
+        "properties": {"term": {"type": "string"}, "rule": {"type": "string"}}
+      }
+    },
+    "concreteness_anchors": {
+      "type": "object",
+      "required": ["categories"],
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "values"],
+            "properties": {
+              "id": {"type": "string"},
+              "label": {"type": "string"},
+              "values": {"type": "array", "items": {"type": "string"}},
+              "pattern": {"type": "string"},
+              "note": {"type": "string"}
+            }
+          }
+        },
+        "does_not_count": {"type": "array", "items": {"type": "string"}},
+        "rephrase_examples": {"type": "array"}
+      }
+    },
+    "tag_pools": {"type": "object"},
+    "displacement_watchlist": {"type": "object"},
+    "adjacencies": {"type": "object"},
+    "rotation_aperture": {"type": "object"},
+    "search_anchor_exemplars": {"type": "object"},
+    "image_cliches": {
+      "type": "array",
+      "items": {"type": "object", "required": ["subdomain", "items"]}
+    },
+    "saturation_layers": {"type": "object"},
+    "citation_sources": {"type": "object"},
+    "social_examples": {"type": "object"},
+    "examples": {"type": "object"},
+    "corpus": {"type": "object", "description": "Stoplist for corpus_tools.py."},
+    "steps": {"type": "object", "description": "Domain values used by one step only, keyed by step."},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

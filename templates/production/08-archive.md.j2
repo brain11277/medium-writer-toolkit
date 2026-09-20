@@ -1,0 +1,326 @@
+{#- Production Step 8: Archive Document (DocGen).
+    Create, verify and predecessor handling come from partials/archive-write.md.j2, which
+    remediation shares (ADR-017, ADR-019). Register items: B27 (predecessor handling, in the
+    partial), B28 (section list derived once and used by the structure and the confirmation
+    block), B29 (never halts in a full run; a resume stops and names a missing input).
+    Class A: A2 (the body carries a disclosure line only under disclosure.mode fixed_line). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% import "partials/archive-write.md.j2" as aw with context %}
+{% set inv = derived.inventory.production %}
+{% set have = inv | map(attribute="id") | list %}
+{% macro sn(id) %}{% for s in inv if s.id == id %}{{ s.num }}{% endfor %}{% endmacro %}
+{% macro art(id) %}{% for s in inv if s.id == id %}{{ s.artifact }}{% endfor %}{% endmacro %}
+{% set me = (inv | selectattr("id", "equalto", "08") | list)[0] %}
+{% set prev = inv[inv.index(me) - 1] %}
+{% set kind = profile.archive.kind %}
+{% set store = aw.is_store() %}
+{% set connector = kind == "connector_folder" %}
+{% set series_on = profile.features.series and identity.series %}
+{% set s0 = identity.series[0] if series_on else none %}
+{% set series_tok = m.type_token("SERIES") if series_on else "" %}
+{% set canonical = aw.url(platform.urls.canonical) %}
+{% set url_ph = "{" ~ (platform.display_name | upper | replace(" ", "_")) ~ "_URL}" %}
+{% set share_ph = "{" ~ (platform.terminology.share_token | upper | replace(" ", "_")) ~ "}" if platform.features.share_token else "" %}
+{% set channel_names = channels | map(attribute="display_name") | list %}
+{% set resume = "Resume pipeline from Step " ~ me.num %}
+{% set local_copy = m.run_file(me.artifact) %}
+{% set soft_wrap = store and archive.format.single_newline == "soft_wrap" %}
+{% set no_tables = store and archive.format.pipe_tables == "unsupported" %}
+{% macro surfaces(conj="or") -%}
+{%- set parts = [] -%}
+{%- for ch in channels if ch.features.long_form and ch.get("surfaces") -%}
+{%- for t in profile.article_types if profile.distribution.surfaces.get(t.id) in ch.surfaces and (profile.features.series or not t.get("series_ref")) -%}
+{%- set _ = parts.append("the " ~ ch.surfaces[profile.distribution.surfaces[t.id]].label ~ " (" ~ m.type_token(t.id) ~ ")") -%}
+{%- endfor -%}
+{%- endfor -%}
+{{ parts | oxford(conj) }}
+{%- endmacro %}
+{#- B28: one derived section list drives the Document Structure and the confirmation block. -#}
+{% set step_sections = [] %}
+{% for id, label in [("03", "Titles"), ("04", "Images"), ("05", "Tags"), ("06", "Social")] if id in have %}
+{% set _ = step_sections.append({"id": id, "label": label, "heading": "Step " ~ sn(id) ~ ": " ~ label, "short": "Step " ~ sn(id) ~ " (" ~ label ~ ")"}) %}
+{% endfor %}
+{% set section_names = ["Article"] + (step_sections | map(attribute="short") | list) + ["Cross-Link Index", "Unresolved cross-links (when present)"] %}
+{% set last_num = sn(step_sections[-1].id) if step_sections else sn("02") %}
+{% set step_heads = step_sections | map(attribute="heading") | list %}
+# Step {{ me.num }}: DocGen (Archive Document Assembly)
+
+**Spelling note:** this file's own prose uses {{ profile.voice.locale.spelling }} English on purpose. The step files are what the model reads before it writes, so a spelling that sits in an instruction becomes the same spelling in the output.
+
+## Purpose
+
+{% if store %}
+Assemble a single archive document holding the completed article and its production outputs, stored in {{ aw.where() }}. This creates a durable, human-readable record of each finished pipeline run in one place.
+{% else %}
+Assemble a single archive document holding the completed article and its production outputs, and output it for the operator to save. This pipeline archives by hand (archive kind `{{ kind }}`), so the step produces the document and the operator files it.
+{% endif %}
+
+This step runs **last**, after the Step {{ prev.num }} {{ prev.title | lower }} report has been output. It reads the final outputs of earlier steps as they exist at run completion. It never halts a full run and never modifies any prior step's output. (A resume from this step alone is the one case that stops, and only to name a missing input: see **Resume**.)
+
+---
+
+## Inputs
+
+Read these from `{{ profile.paths.output }}<slug>/` at run completion:
+
+- `draft.md`: the article body
+{% for s in step_sections %}
+- `{{ art(s.id) }}`: Step {{ sn(s.id) }} output
+{% endfor %}
+
+{% if profile.cross_links.mode == "live_urls" %}
+Step {{ me.num }} reads nothing else. `{{ m.state("published-index.md") }}` is **not** an input to this step. The draft arrives from Step {{ sn("02") }} with live `{{ canonical }}` URLs already in place, so there is nothing here to look up; this step verifies links, it does not resolve them (see **Cross-Link Verification** below).
+{% else %}
+Step {{ me.num }} also reads `{{ m.state("published-index.md") }}`: this pipeline writes cross-links as placeholders, and this step resolves them (see **Cross-Link Verification** below).
+{% endif %}
+
+These files are the final post-QC versions by construction. Do not reconstruct any of them from the conversation.
+
+- **Article body** (`draft.md`): final post-QC article from Step {{ sn("02") }}, including its final title from Step {{ sn("03") }} as the document H1
+{% for s in step_sections %}
+{% if s.id == "03" %}
+- **{{ s.heading }}** (`{{ art(s.id) }}`): final headline{% if series_on %} or series title{% endif %}{% if platform.features.subtitle_field %}, {{ platform.display_name }} subtitle{% endif %}{% if platform.features.seo_fields %}, SEO title, SEO description{% endif %}, and the concreteness and anchor fields
+{% elif s.id == "04" %}
+- **{{ s.heading }}** (`{{ art(s.id) }}`): final hero image brief, image prompt (verbatim), {% for a in profile.rotation.axes if a.owner_step == "04" %}chosen {{ a.label | lower }}{% if not loop.last %} and {% endif %}{% endfor %}, overlay text (chosen and alternate), caption, alt text, and any approved inline image block
+{% elif s.id == "05" %}
+- **{{ s.heading }}** (`{{ art(s.id) }}`): final {{ platform.tags.count }} tags in priority order
+{% elif s.id == "06" %}
+- **{{ s.heading }}** (`{{ art(s.id) }}`): final {{ channel_names | length }} winner posts ({{ channel_names | join(", ") }}), publishing sequence, and {{ surfaces() }}
+{% endif %}
+{% endfor %}
+
+**Explicitly excluded from the document:** Step {{ sn("01") }} (Research) and Step {{ prev.num }} ({{ prev.title }}).
+
+---
+
+## Destination
+
+{% if store %}
+{% if connector %}
+**Archive folder:** `{{ identity.archive.folder_id }}` ({{ identity.archive.folder_name }}, owned by {{ identity.archive.owner_email }} and shared with the connected {{ archive.display_name }} account)
+
+Create the document as a native {{ archive.display_name }} document inside this folder.
+{% else %}
+**Archive directory:** `{{ identity.archive.path }}`
+
+Write the document as a markdown file inside this directory.
+{% endif %}
+
+{{ aw.permission_note() | trim }}
+{% else %}
+**No archive store.** Output the complete assembled document as one fenced markdown block headed `SAVE AS <final title>`, for the operator to save wherever they keep the archive. Nothing is searched, created, verified or removed by this step, and the confirmation block records `Archive write: MANUAL`.
+{% endif %}
+
+---
+
+## Document Name
+
+Use the **final main title verbatim** as the document name.
+
+- For GENERAL: the final {{ platform.display_name }} headline.
+{% if series_on %}
+- For {{ series_tok }}: the full compound title `{{ s0.title_prefix }}[Topic]{{ s0.separator }}[Subtitle]`. The title-only dash in the compound format is retained here; this is the one sanctioned exception to the em dash rule and applies to the title field only.
+{% endif %}
+
+{% if store %}
+{{ aw.naming() | trim }}
+
+{{ aw.header_rule() | trim }}
+
+{{ aw.find_existing() | trim }}
+
+{{ aw.cases() | trim }}
+
+{{ aw.order() | trim }}
+
+### Predecessor Handling
+
+{{ aw.predecessor() | trim }}
+{% else %}
+The document header still carries `Run slug: <slug>` and `Article ID: NONE` directly under the H1, so the operator's archive can later be matched by slug or article ID rather than by title alone.
+{% endif %}
+
+---
+
+## Document Structure
+
+Assemble the document in this exact order. Each numbered section label is a navigable heading{% if store %} ({{ archive.format.headings.h1 }}){% endif %}, so the document outline works as a table of contents. The article's own H2 subheaders become {% if store %}{{ archive.format.headings.h2 }}{% else %}second-level{% endif %} headings where they map cleanly; step-output blocks below the article render as clean formatted text under their section heading.
+
+1. **Article**
+   - The final title as the document H1.
+   - A header block directly under the H1:
+     - `Publication (inferred):` naming the target publication ({{ m.pub_tokens() }}). The value is consumed from Step {{ sn("02") }}'s inference, not from a run input, and is never queried. This is metadata recorded for later analysis only. Publication never routes the archive destination and never affects the naming logic; both stay keyed off Article Type alone.{% if profile.features.external_routing %} For an EXTERNAL-routed article, record the full `{{ profile.publication_routing.output_form }}` form; the fallback home publication is the one this header is filed under.{% endif %}
+
+     - `Run slug: <slug>`
+     - `Article ID: NONE` (the article is not published yet; a later run that archives the published article writes the real ID)
+{% if platform.features.subtitle_field %}
+   - The {{ platform.display_name }} subtitle beneath it (if the article has one).
+{% endif %}
+{% if profile.disclosure.mode == "fixed_line" %}
+   - The full article body verbatim, including the disclosure line {{ identity.disclosure.position }}.{% if platform.features.share_token %} `{{ url_ph }}` and `{{ share_ph }}` placeholders are left intact in both copies; they are resolved manually at publish time.{% endif +%}
+{% elif profile.disclosure.mode == "situational" %}
+   - The full article body verbatim. Any disclosure it carries is the article's own situational wording, reproduced as it stands in `draft.md`; add none.{% if platform.features.share_token %} `{{ url_ph }}` and `{{ share_ph }}` placeholders are left intact in both copies; they are resolved manually at publish time.{% endif +%}
+{% else %}
+   - The full article body verbatim. It carries no disclosure line; add none.{% if platform.features.share_token %} `{{ url_ph }}` and `{{ share_ph }}` placeholders are left intact in both copies; they are resolved manually at publish time.{% endif +%}
+{% endif %}
+{% if profile.cross_links.mode == "live_urls" %}
+   - Cross-links arrive as live `{{ canonical }}` URLs and are reproduced verbatim in both copies; this step rewrites no links, per **Cross-Link Verification** below.
+{% else %}
+   - Cross-links arrive as placeholders and are resolved in both copies per **Cross-Link Verification** below.
+{% endif %}
+
+{% for s in step_sections %}
+{{ loop.index + 1 }}. **{{ s.heading }}**
+{% if s.id == "03" %}
+   - Final headline{% if series_on %} or compound series title{% endif %}{% if platform.features.subtitle_field %}, {{ platform.display_name }} subtitle{% endif %}{% if platform.features.seo_fields %}, SEO title, SEO description{% endif %}, and the concreteness and anchor{% if profile.titles.runner_up_candidates %} and swap-candidate{% endif %} fields as produced by Step {{ sn("03") }}.
+{% elif s.id == "04" %}
+   - {% for a in profile.rotation.axes if a.owner_step == "04" %}{{ "Chosen" if loop.first else "chosen" }} {{ a.label | lower }} (code and name), {% endfor %}style token, hero image prompt verbatim, overlay text (chosen and alternate), caption, alt text, and any approved inline image block.
+{% elif s.id == "05" %}
+   - Final {{ platform.tags.count }} tags in priority order.
+{% elif s.id == "06" %}
+   - The {{ channel_names | length }} winner posts ({{ channel_names | join(", ") }}) verbatim, the publishing sequence, and {{ surfaces() }} verbatim.
+{% endif %}
+
+{% endfor %}
+{{ step_sections | length + 2 }}. **Cross-Link Index**
+   - The CROSS-LINK INDEX block from the writer output, retained verbatim in content for traceability, **rendered one entry per line**{% if soft_wrap %} (it collapses onto a single line otherwise, for the reason given in the Pre-Write Formatting Transform){% endif %}.
+
+{{ step_sections | length + 3 }}. **Unresolved cross-links**: present only if the writer's CROSS-LINK INDEX block carries a non-empty `Unresolved cross-links` list. Reproduce that list verbatim; this step does not generate it. See **Cross-Link Verification** below.
+
+Place a clear section break between the article and each step block so the boundaries are unambiguous.
+
+**House style note:** this step reproduces prior outputs verbatim; it does not rewrite them. The zero-em-dash rule is enforced upstream in Steps {{ sn("02") }} through {{ last_num }}, so no em dashes should be present in the reproduced prose. Do not introduce any.
+
+---
+
+## Pre-Write Formatting Transform
+
+{% if store %}
+{{ aw.transform("the " ~ (step_heads | oxford("and")) ~ " sections", "Article prose in Section 1") | trim }}
+{% if soft_wrap %}
+
+### Fenced Blocks for Copy-Paste Content
+
+The actual paste-ready payloads must survive exactly. In the archive copy, wrap each of the following in a fenced code block so line structure is preserved verbatim and the operator can select and copy cleanly:
+
+{% if "06" in have %}
+- each social post body: {{ channel_names | join(", ") }}
+{% endif %}
+{% if "04" in have %}
+- the image prompt
+- the overlay text
+- the caption
+- the alt text
+{% endif %}
+
+Keep the labels (`PLATFORM: {{ channel_names[0] if channel_names else "<name>" }}`, `CAPTION`, `ALT TEXT`, and so on) as **normal text ABOVE each fence, not inside it**.
+{% endif %}
+{% else %}
+**No transform.** The document is output once, as markdown, for the operator to save; the local copy and the output are the same text.
+{% endif %}
+
+### Cross-Link Verification
+
+{% if profile.cross_links.mode == "live_urls" %}
+The draft arrives from Step {{ sn("02") }} with live `{{ canonical }}` URLs already in place. **This step does not rewrite links.** There is no resolution step here and no lookup against `{{ m.state("published-index.md") }}`; Step {{ sn("02") }} did that work at write time. Both copies carry the same live URLs.
+
+Verify, in the assembled document:
+
+1. The string `{ARCHIVE_LINK:` does not occur anywhere. A surviving placeholder means Step {{ sn("02") }} emitted one it should not have.
+2. The string `about:blank` does not occur anywhere.
+
+Either one is a **defect**. Report it in the confirmation output, name the offending link text, and do not silently pass. This step does not repair the link itself; it names it for manual fix.
+{% else %}
+The draft arrives from Step {{ sn("02") }} with cross-links written as `{ARCHIVE_LINK:<title>}` placeholders. Resolve each one here, in both copies: find the article in `{{ m.state("published-index.md") }}` by its article ID where the writer recorded one, otherwise by exact title, and replace the placeholder with its canonical URL `{{ canonical }}`. A placeholder that matches no row stays as it is and is added to the `Unresolved cross-links` list; never guess a match.
+
+Then verify, in the assembled document, that the string `about:blank` does not occur anywhere. A hit is a **defect**: report it in the confirmation output, name the offending link text, and do not silently pass.
+{% endif %}
+
+Carry the CROSS-LINK INDEX block through to {% if store %}the archive copy{% else %}the document{% endif %} for traceability, **rendered one entry per line**, including its `Unresolved cross-links` list if that list is non-empty. An entry under `Unresolved cross-links` is Step {{ sn("02") }} reporting an article it could not match; it is expected on some runs and is not a defect of this step.
+
+---
+
+## Output Behavior
+
+{% if host.capabilities.file_write %}
+**The assembled document is always written to `{{ local_copy }}`,** whether or not the archive create succeeds. This write is not conditional and is not a fallback. {% if store %}The archive document is the shareable archive copy; the local file is the durable one.{% else %}It is the durable copy.{% endif +%}
+{% else %}
+{{ fb.file_write(local_copy) }} This block is the durable copy{% if store %}, whether or not the archive create succeeds{% endif %}; emit it before anything else in this section.
+{% endif %}
+
+{% if store %}
+{{ aw.create() | trim }}
+
+{% endif %}
+On success, output this confirmation block:
+
+```
+{{ m.rule() }}
+STEP {{ me.num }}: DOCGEN
+{{ m.rule() }}
+{% if store and connector %}
+Archive document created.
+Title: [document name, which is the article title{% if profile.archive.on_existing == "replace" %} with no version suffix{% else %}, with its (vN) suffix when one applies{% endif %}]
+Folder: {{ identity.archive.folder_name }} ({{ identity.archive.folder_id }})
+URL: [{% if archive.urls is defined and archive.urls.document is defined %}{{ archive.urls.document | replace("{file_id}", "<file id>") }}{% else %}document URL{% endif %}]
+{% elif store %}
+Archive file written.
+Title: [document name, which is the article title{% if profile.archive.on_existing == "replace" %} with no version suffix{% else %}, with its (vN) suffix when one applies{% endif %}]
+Path: {{ identity.archive.path }}[file name]
+{% else %}
+Archive document output for the operator to save.
+Title: [document name, which is the article title]
+Archive write: MANUAL
+{% endif %}
+Local copy: {{ local_copy }}
+Sections: {{ section_names | join(", ") }}
+{% if store %}
+Predecessor: {{ aw.predecessor_values() | trim }}
+{% endif %}
+{{ m.rule() }}
+```
+
+{% if store %}
+Run **Post-Write Verification** before emitting this block, then proceed to the Publish Checklist.
+
+{{ aw.create_failure(resume) | trim }}
+
+The pipeline is otherwise complete at this point; an archive failure does not invalidate any earlier output.
+
+---
+
+## Post-Write Verification
+
+{% call aw.verify() %}
+{% if "06" in have %}
+- **(a)** In the Step {{ sn("06") }} social section, each `PLATFORM:` label sits on its own line.
+{% endif %}
+{% if profile.cross_links.mode == "live_urls" %}
+- **(b)** Cross-links are live: every cross-link in the article body is a `{{ canonical }}` URL, and the document contains **zero** occurrences of `about:blank` and **zero** occurrences of `{ARCHIVE_LINK:`. On a failure, name the offending link text.
+{% else %}
+- **(b)** Cross-links are resolved: every cross-link in the article body is a `{{ canonical }}` URL or is listed under `Unresolved cross-links`, and the document contains **zero** occurrences of `about:blank`. On a failure, name the offending link text.
+{% endif %}
+{% if no_tables %}
+- **(c)** No line in the archive copy consists only of dashes, colons and pipes; no literal `\*\*` appears anywhere; and the tag section and the publishing-sequence section each open on a line carrying real labels. This checks the structure the table conversion produces, not a header row the tags step never emits.
+{% endif %}
+{% endcall %}
+
+
+{% if connector and archive.query.unsupported_forms %}
+Note: the folder-search syntax `{{ aw.query("") }}` is correct and must not be changed back to the unsupported form.
+
+{% endif %}
+---
+
+{% else %}
+Then proceed to the Publish Checklist. The pipeline is otherwise complete at this point.
+
+---
+
+{% endif %}
+## Resume
+
+"{{ resume }}" re-runs this step alone, drawing the final article and the Step {{ sn("03") }} through {{ last_num }} outputs from `{{ profile.paths.output }}<slug>/` on disk. It does not re-run or regenerate any earlier step.
+
+If a required file is missing from `{{ profile.paths.output }}<slug>/`, stop and name the missing file. Do not reconstruct it. This is the only stop in this step: in a full run it never halts.

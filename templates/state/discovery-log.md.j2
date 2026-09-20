@@ -1,0 +1,118 @@
+{#- State template: discovery-log.md (ADR-010: gated by the discovery pipeline). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "state/_macros.jinja" as sm with context %}
+{% if not profile.pipeline.discovery %}
+{{ sm.disabled("discovery-log.md", "the profile runs no discovery pipeline") }}
+{% else %}
+{% set modes = profile.discovery.modes %}
+{% set window = domain.get("displacement_watchlist", {}).get("window_days") %}
+# Discovery Log
+
+Persistent record of discovery runs. Entries are appended, newest at the bottom.
+
+## Usage
+
+| Concern | Step |
+|---|---|
+| **Read** | {% if "2" in profile.pipeline.discovery %}{{ sm.step("discovery", "2", cap=true) }}, before any archive search: it reads the log's {{ profile.discovery.get("log_read", "header and most recent entries") }}, extracts a Prior-Run Carryforward block and passes it on{% if "4" in profile.pipeline.discovery %}; {{ sm.step("discovery", "4") }} consumes that block and does not read this file itself{% endif %}.{% else %}The discovery orchestrator, at run start.{% endif %} |
+| **Write** | {% if "6" in profile.pipeline.discovery %}{{ sm.step("discovery", "6", cap=true) }}{% else %}The discovery orchestrator{% endif %} appends this run's entry to the end of the file, then verifies the append by re-reading the tail. The operator fills in `Outcome` later. |
+
+The read is a soft dependency: an absent or empty log means an announced cold start, not a halt. **The write is not optional.** A discovery run that ends without appending an entry is a defect, and that includes a run whose only verdict is SKIP.
+
+{{ sm.discipline("append only", "Never rewrite, reorder or truncate an existing entry. The one exception is the `Outcome` line of an entry, which the operator fills in after the fact.") }}
+
+{% if host.capabilities.file_write %}
+The append is a direct write to this file.
+{% else %}
+On this host the assistant cannot write this file. The entry arrives as an `APPEND TO` block; the operator adds it to the end of the file by hand and pastes the tail back when asked to verify.
+{% endif %}
+
+## Entry fields
+
+| Field | Definition |
+|---|---|
+| `Date` / `Mode` | Run date and {% for k, v in modes.items() %}`{{ v.label }}`{% if not loop.last %} or {% endif %}{% endfor %}. |
+| `Likely masthead` | {{ m.pub_names("or") }}, or straddles. An editorial observation only; the production run makes the actual call. |
+| `Scope` | The vetted topic, or the sourcing scope. |
+| `Article type lean` | `{{ m.type_tokens("`, `") }}`, or either. |
+| `Verdict` | `WRITE`, `PIVOT` or `SKIP`. `DEFERRED` is a PIVOT held for a stated revisit date. |
+| `Angle` | The recommended framing. On a PIVOT this is the viable version of the original idea. |
+| `Adjacencies explored` | Each marked Productive, Unproductive or Mixed. This is what makes exploration compound instead of restarting. |
+| `Saturation observations` | Carried forward into later runs' gap classification. |
+| `Displacement findings` | Watchlist voices publishing the same angle{% if window %} within {{ window }} days{% endif %}. |
+| `Outcome` | Filled in by the operator after the fact. Unfilled means UNKNOWN, not "not pursued". |
+
+## Entry format
+
+```
+## YYYY-MM-DD: [{% for k, v in modes.items() %}{{ v.label }}{% if not loop.last %} | {% endif %}{% endfor %}] Run
+
+**Mode:** [{% for k, v in modes.items() %}{{ v.label }}{% if not loop.last %} | {% endif %}{% endfor %}]
+**Likely masthead:** [{{ identity.publications | map(attribute="name") | join(" | ") }} | straddles]
+**Scope:** [the original topic, or the sourcing scope]
+**Time horizon:** [for this week | for the next month | open-ended]
+**Article type lean:** [{{ m.type_tokens() }} | either]
+
+### Candidates considered
+
+- [Topic]: [one-sentence framing]
+
+### Adjacencies explored
+
+- **[Adjacency name]**: [Productive | Unproductive | Mixed]. [One sentence on what surfaced.]
+
+### Saturation observations
+
+- [Topic or domain] is [Heavy | Crowded | Shallow | Sparse | Open] at practitioner depth as of [run date]. [One supporting sentence.]
+
+### Displacement findings
+
+- [Voice]: [piece title], [date]. Influence on verdict: [skipped this angle | pivoted to differentiate | wrote despite displacement]
+
+### Final recommendation(s)
+
+**[Topic phrase]**: Verdict: [WRITE | PIVOT | SKIP]
+Recommended angle: [the angle]
+Rationale: [one or two sentences]
+Series flag: [NONE | FLAGGED, with framing]
+
+**Outcome:** [ ] Pursued [ ] Skipped [ ] Deferred, Date: ________
+
+### Notes for future discovery runs
+
+- [One to three bullets that should compound]
+
+---
+```
+
+Discovery writes `Outcome` with every box empty and never fills it. An unfilled `Outcome` on an older entry means unknown, not "not pursued": never read an empty field as a decision.
+
+---
+
+## Standing configuration
+
+{% if profile.features.hard_exclusions %}
+### Hard exclusions (sealed editorial zones)
+
+Zones no discovery run proposes a topic in. Each zone states its reason and its status. Review every {{ profile.empirical.hard_exclusions_review_days.value }} days and record the date here; an overdue review is reported by every run until it happens.
+
+Last review: NEVER RECORDED
+
+| Zone | Reason | Status |
+|---|---|---|
+
+{% endif %}
+### Preferred exploration directions
+
+Directions the operator wants sourcing to lean toward, one per bullet.
+
+### Known archive blind spots
+
+Periods or topics the archive store is known not to cover, so an absence there is never read as open ground.
+
+---
+
+## Runs
+
+Entries follow, oldest first.
+{% endif %}

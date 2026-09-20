@@ -1,0 +1,57 @@
+# Profile template. Copy to profiles/<your-id>.yaml and fill every REPLACE_ME.
+# Every key annotated x-decision in schema/profile.schema.json is an operator decision:
+# docs/12-operator-decision-points.md explains each choice, and SETUP-PROMPT.md (rendered
+# with any build) walks you through them with an AI assistant.
+# profiles/example-medium.yaml is a complete worked example.
+
+id: REPLACE_ME
+display_name: REPLACE_ME
+platform: REPLACE_ME            # a platforms/*.yaml with kind: publishing
+distribution_channels: []       # platforms/*.yaml ids with kind: social
+domain: REPLACE_ME              # a domains/*.yaml id
+host: generic-chat              # which AI tool runs the pipeline; see hosts/
+identity_ref: identity.local.yaml
+
+paths:
+  pipeline: "pipeline/"
+  state: "state/"
+  output: "output/"
+  discovery_output: "output/discovery/"
+  tools: "tools/"
+
+pipeline:
+  production: ["01", "01b", "02", "03", "04", "05", "06", "07", "08"]
+  discovery: ["1", "2", "3", "4", "5", "6"]
+  remediation: ["00"]
+  step_lookup: single_listing
+
+features:
+  unattended: false
+  provenance: true
+  published_index: true
+  corpus: false
+  spent_evidence: false
+  topic_queue: false
+  open_decisions: false
+  editorial_positions: false
+  external_routing: false
+  hard_exclusions: false
+  series: false
+
+article_types:
+  - id: GENERAL
+    label: REPLACE_ME
+    default_mode: STANDARD
+    title_format: simple
+    gates: [archive_scan]
+
+modes:
+  STANDARD:
+    label: STANDARD
+    words: [1200, 1600]
+    anchors_min: 5
+
+voice: {}                       # see the example profile for every voice option
+
+archive:
+  kind: manual_paste            # connector_folder | local_directory | manual_paste | none

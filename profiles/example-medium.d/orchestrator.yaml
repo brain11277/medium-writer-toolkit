@@ -1,0 +1,28 @@
+# Orchestrator (production 00) values that belong to no shared area yet.
+# Candidates for promotion to a shared key once the writer, audit and archive-scan
+# templates settle: title_placeholder (writer), series_closing_header (writer),
+# published_index section names (archive scan, docgen, corpus tools).
+steps:
+  orchestrator:
+    # Literal first line the writer puts in draft.md until titles are chosen.
+    # Titles handoff: how many secondary terms travel with the primary keyphrase.
+    secondary_terms: 3
+    # Publish checklist: highlight-worthy sentences reproduced verbatim.
+    pull_quote_candidates: 3
+    # Header of the series closing section (the writer's fixed series closing).
+    published_index:
+      scheduled_section: "Scheduled, not yet published"
+      scheduled_columns: [Scheduled, Title, Publication]
+      # {series} is replaced with the identity series name.
+      series_section: "{series} installments"
+      other_section: "All other published stories"
+      # Name of the single published table when the profile has no series.
+      only_section: "Published stories"
+      published_columns: [Date, Title, Publication, Article ID]
+    # Quality gate spelling check method (US locale). A fixed word list misses forms,
+    # so the check matches suffix families and subtracts words correct in the locale.
+    spelling_check:
+      suffixes: ["-ise", "-ised", "-ising", "-iser", "-isation", "-isable"]
+      same_in_locale: [surprise, advertise, exercise, franchise, supervise, compromise, enterprise, expertise, comprise, devise, revise, improvise, arise, promise, disguise, merchandise]
+      families: ["-our", "-re", "doubled-consonant", "miscellaneous"]
+      not_findings: ["analyses (as a plural noun)"]

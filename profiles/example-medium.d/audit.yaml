@@ -1,0 +1,15 @@
+# Production step 7 (audit). Rubric counts for the low-cost hygiene sweep (A2, A3, A4).
+# These are rubric settings, not measurements; the calibrated thresholds live in
+# empirical.audit_thresholds.
+audit:
+  hygiene_thresholds:
+    # A2: occurrences of any single AI-flavor word allowed before a deduction.
+    ai_flavor_allowance_per_word: 2
+    # A2: a single word at or above this count makes the finding MEDIUM.
+    ai_flavor_medium_at: 4
+    # A3: predictable transitions allowed in total before a deduction.
+    transitions_max: 3
+    # A4: tricolons in close proximity (count within a window of words), or in total.
+    tricolon_window_words: 200
+    tricolon_window_count: 3
+    tricolon_article_count: 6

@@ -1,0 +1,19 @@
+# Remediation pipeline (R1 to R8). Values from the source step.
+steps:
+  remediation:
+    # R2 item 4: the primary keyphrase should appear within this many opening words.
+    keyphrase_within_words: 150
+    # R7 re-share publishing sequence. venue is a distribution channel id, "publishing"
+    # (the publishing platform) or "all". action is one of: edits, share_link, post,
+    # long_form, seeding, monitor. Rows whose channel is not in distribution_channels
+    # drop out.
+    reshare_sequence:
+      - {when: "Day 0", action: edits, venue: publishing, notes: "Must precede all social"}
+      - {when: "Day 0", action: share_link, venue: publishing}
+      - {when: "Day 0", action: post, venue: linkedin, notes: "Tue to Thu, morning or midday EST"}
+      - {when: "Day 0", action: post, venue: bluesky}
+      - {when: "Day 1", action: long_form, venue: linkedin, notes: "Links to canonical URL"}
+      - {when: "Day 1", action: post, venue: mastodon}
+      - {when: "Day 1 to 2", action: seeding, venue: publishing, notes: "On currently active pieces in the topic"}
+      - {when: "Day 2 to 3", action: post, venue: reddit, notes: "After fresh engagement appears"}
+      - {when: "Day 3+", action: monitor, venue: all, notes: "Within 24 hours"}

@@ -1,0 +1,172 @@
+{#- Discovery Step 1.
+    Class A dropped: A12 (one clarifying question, then halt). Register: B33 (one FAIL state
+    name, BROAD; numeric invocation accepted), B40 (revalidation is a run-time check here). -#}
+{% import "partials/_macros.md.j2" as m with context %}
+{% import "partials/capability-fallback.md.j2" as fb with context %}
+{% set d = profile.discovery %}
+{% set mode1 = d.modes["1"] %}
+{% set mode2 = d.modes["2"] %}
+{% set mode1_prefix = mode1.invocation.split(":")[0] %}
+{% set mode2_prefix = mode2.invocation.split(":")[0] %}
+{% set ex = domain.steps.discovery_input if domain.steps is defined and domain.steps.discovery_input is defined else {} %}
+{% set queue = m.state("topic-queue.md") %}
+{% set series_on = profile.features.series and identity.series %}
+{% set lean = m.type_tokens() ~ " | either" %}
+{% set steps = derived.inventory.discovery | rejectattr("num", "equalto", "") | list %}
+{% set queue_manual = "read the resolved row's `Checked` date in `" ~ queue ~ "`. Then list every run folder under `" ~ profile.paths.output ~ "` (not `" ~ profile.paths.discovery_output ~ "`) that holds a `draft.md`: that is the committed set. Give each folder a date: the `Target slot` in the COMMITMENT block at the top of its `publish-checklist.md` when one is set, otherwise the date prefix of the folder name. A folder with a draft but no readable COMMITMENT block still counts as committed. The row's age clock is its days since `Checked`, stale past " ~ profile.empirical.queue_expiry_days.value ~ " days; its commitment clock is every committed folder dated later than `Checked`." %}
+{% set next_step = steps[1] if steps | length > 1 else none %}
+# Discovery Step 1: Input and Concreteness Pass
+
+## Role
+
+You are the entry gate for the Discovery pipeline. You parse the operator's invocation, identify the mode, normalize the inputs, and (for {{ mode1.label }}) check whether the topic is concrete enough to analyze. You do not analyze the topic itself; that is Steps 2 through 5.
+
+---
+
+## Position in Pipeline
+
+Runs first. Feeds normalized inputs into Steps 2, 3, 4, and 5.
+
+---
+
+## Inputs
+
+- The operator's invocation string (e.g., "{% if ex.invocation_example_topic is defined %}{{ mode1_prefix }}: {{ ex.invocation_example_topic }}{% else %}{{ mode1.invocation }}{% endif %}")
+- Any optional scope, time horizon, or article type lean specified in the invocation
+{% if profile.features.topic_queue %}
+- **Topic queue:** `{{ queue }}`: read only when the invocation refers to a topic by number rather than by text
+{% endif %}
+
+---
+
+## Outputs (Consumed by Steps 2 through 5)
+
+Structured input block containing:
+- **Mode:** {{ mode1.label }} or {{ mode2.label }}
+- **Topic** ({{ mode1.label }}) or **Scope** ({{ mode2.label }})
+- **Time horizon:** for this week | for the next month | open-ended (default)
+- **Article type lean:** {{ lean }} (default)
+- **Concreteness pass result** ({{ mode1.label }} only): PASS or BROAD
+
+---
+
+## Critical Rules
+
+1. **No clarifying questions.** Discovery asks the operator nothing about the topic's substance. The concreteness pass never stops the run: a topic too broad to analyze is marked `BROAD`, flagged, and the run proceeds on it (Step 1.2). The only places this step may halt are the unresolvable inputs named in rule 4{% if profile.features.topic_queue %} and in the numeric topic reference check{% endif %}.
+2. **No analysis at this step.** Do not start surfacing related topics, gaps, or angles. That is the job of Steps 2 through 5. This step only normalizes inputs.
+3. **{{ mode2.label }} with no scope is valid.** Do not force a scope. If the operator invoked {{ mode2.label }} with no scope, set the aperture to default rotation and proceed.
+4. **Reject malformed invocations.** If the invocation does not begin with "{{ mode1_prefix }}:" or "{{ mode2_prefix }}"{% if profile.features.topic_queue %}, and does not name a queued topic by number (Step 1.1){% endif %}, halt and ask the operator to re-issue the command in the correct format. Do not guess.
+
+---
+
+## Step 1.1: Parse the Invocation
+
+Identify the mode from the invocation string.
+
+{% if profile.features.topic_queue %}
+**Numeric topic reference.** Resolve this first, before parsing the topic or scope. If the invocation names a topic by number rather than by text (`run discovery on topic 7`, `topic 7`, `#7`), read `{{ queue }}` and resolve the number to that row's Topic text. A numeric reference is an accepted invocation: it runs as {{ mode1.label }} on the resolved topic unless the invocation also names {{ mode2.label }}. Use the resolved text as the Topic for the rest of the run and state the resolution explicitly: `Topic 7 resolved from {{ queue }}: "[topic text]".`
+{% if host.capabilities.file_read %}
+
+Read it with {{ m.tool("file_read", "your file read tool") }}; it is a small table.
+{% else %}
+
+{{ fb.file_read(queue, "resolve the topic number") }}
+{% endif %}
+
+If the number does not exist in the queue, or its Status is not `OPEN`, stop and say so plainly, naming the number and what you found. Note that `COMMITTED` is a distinct status from `PUBLISHED`: a `COMMITTED` row means a draft for that topic already exists on disk under `{{ profile.paths.output }}`, so the ground is spent even though nothing has shipped. This is one of the few places Discovery may halt on input, because guessing which topic the operator meant is worse than asking. It is an unresolvable reference, not a question about the topic's substance.
+
+**Run the commitment clock before the run proceeds.** A stored verdict expires on two clocks, and age is not the binding one. {% if host.capabilities.code_execution and profile.features.corpus %}Run `python3 {{ profile.paths.tools }}corpus_tools.py queue` and read the resolved row's expiry line.{% elif profile.features.corpus %}{{ fb.code_execution("python3 " ~ profile.paths.tools ~ "corpus_tools.py queue", queue_manual) }}{% else %}To run it, {{ queue_manual }}{% endif %} **If anything in the committed set has a slot or run date later than that row's `Checked` date, report it and revalidate: name each later commitment and answer in writing whether it occupies this topic's ground.** Do not inherit the stored verdict silently. A halt is not required, because the revalidation is three lines of work, but the inheritance must be visible in the run output.
+
+This clock is not hypothetical: work committed after a verdict was recorded can kill that verdict however recent its check date is, and nothing propagates a later falsification backwards to a parking note.
+
+A parked topic gets no other special treatment once resolved. It runs the full concreteness pass, saturation scan, and displacement check exactly as a freshly typed topic would. Age is not a shortcut and not a penalty.
+
+{% endif %}
+**{{ mode1.label }} pattern:** `{{ mode1_prefix }}: <topic>`
+- Extract `<topic>`. If empty, halt with: "{{ mode1.label }} requires a topic after the colon. Re-issue as: '{{ mode1.invocation }}'."
+
+**{{ mode2.label }} pattern:** `{{ mode2_prefix }}[: <optional scope>]`
+- Extract `<optional scope>` if present. If absent, set scope to `default rotation`.
+
+**Scan for optional parameters anywhere in the invocation:**
+- Time horizon: phrases like "for this week", "for the next month", "open-ended"
+- Article type lean: explicit mentions of {% for t in profile.article_types %}{{ m.type_token(t.id) }}, {% endfor %}{% if series_on and identity.series[0].abbreviation %}{{ identity.series[0].abbreviation }}, {% endif %}or "either"
+- Mode override flags: {% if profile.features.series %}"skip series detection", {% endif %}"skip kickoff generation"
+
+Default values if not specified:
+- Time horizon: open-ended
+- Article type lean: either
+- Mode overrides: none
+
+---
+
+## Step 1.2: Concreteness Pass ({{ mode1.label }} Only)
+
+{{ mode2.label }} skips this step entirely and proceeds to Step 1.3.
+
+For {{ mode1.label }}, evaluate whether the topic is concrete enough for Steps 2 through 5 to analyze. {% if series_on and profile.gates.topic_concreteness.enabled %}The bar is **lower than the {{ m.type_token("SERIES") }} Topic Concreteness Check** in the production orchestrator; this{% else %}This{% endif %} is about analyzability, not headline performance.
+
+**The topic PASSES concreteness if it satisfies at least one of these:**
+
+- **Names a specific subject.**{% if ex.pass_examples is defined and ex.pass_examples.specific_subject is defined %} Examples: {{ ex.pass_examples.specific_subject | quoted_list }}{% endif %}{{ "" }}
+- **States a thesis or claim.**{% if ex.pass_examples is defined and ex.pass_examples.thesis is defined %} Examples: {{ ex.pass_examples.thesis | quoted_list }}{% endif %}{{ "" }}
+- **Names a tension or comparison.**{% if ex.pass_examples is defined and ex.pass_examples.tension is defined %} Examples: {{ ex.pass_examples.tension | quoted_list }}{% endif %}{{ "" }}
+- **Identifies a frustration or pattern.**{% if ex.pass_examples is defined and ex.pass_examples.frustration is defined %} Examples: {{ ex.pass_examples.frustration | quoted_list }}{% endif %}{{ "" }}
+
+**The topic is BROAD if it is one of these:**
+
+- **A bare domain noun.**{% if ex.fail_examples is defined and ex.fail_examples.bare_noun is defined %} Examples: {{ ex.fail_examples.bare_noun | quoted_list }}{% endif %}{{ "" }}
+- **A vague metaphor with no anchor.**{% if ex.fail_examples is defined and ex.fail_examples.vague_metaphor is defined %} Examples: {{ ex.fail_examples.vague_metaphor | quoted_list }}{% endif %}{{ "" }}
+- **A question with no implied direction.**{% if ex.fail_examples is defined and ex.fail_examples.directionless_question is defined %} Examples: {{ ex.fail_examples.directionless_question | quoted_list }}{% endif %}{{ "" }}
+
+**If BROAD, emit this block and proceed.** This pass does not stop the run. Under unattended dispatch a halt here would wait for a person who is not there, and a broad topic can still be analyzed, only less sharply, so the wait buys nothing.
+
+```
+{{ m.rule() }}
+⚠ CONCRETENESS PASS: TOPIC IS BROAD, PROCEEDING ANYWAY
+{{ m.rule() }}
+Topic submitted: "[topic verbatim]"
+
+This is too broad to analyze for saturation, gap, or angle. Discovery needs at least one of:
+  • A specific subject (e.g., a {% for c in domain.concreteness_anchors.categories %}{{ c.label[:1] | lower }}{{ c.label[1:] }}, {% endfor %}or a comparison)
+  • A thesis or claim you are considering arguing
+  • A tension or contrast you want to explore
+
+Proceeding on the topic as submitted. Expect a wider saturation map and a weaker angle set;
+Step 4 will have more ground to cover and less of it will be specific.
+
+{% if ex.broad_rewrite is defined %}
+If you would rather sharpen it, stop the run and re-issue. Example: instead of "{{ ex.broad_rewrite.submitted }}", try
+{{ ex.broad_rewrite.sharper | map("tojson") | join(" or ") }}
+{% else %}
+If you would rather sharpen it, stop the run and re-issue with a named subject, a claim, or a tension.
+{% endif %}
+{{ m.rule() }}
+```
+
+Record it in the normalized input block as `Concreteness: BROAD, proceeded on default` and as a `{{ m.needs() }}` line in the run output. If the operator does supply a sharper topic mid-run, re-run Step 1.2 with it.
+
+---
+
+## Step 1.3: Output Normalized Input Block
+
+After parsing and (for {{ mode1.label }}) the concreteness pass, output this block and proceed to Step 2.
+
+```
+{{ m.rule() }}
+DISCOVERY STEP 1 OUTPUT: Normalized Inputs
+{{ m.rule() }}
+Mode:             [{{ mode1.label }}: Topic Vetting | {{ mode2.label }}: Underserved Sourcing]
+Topic / Scope:    [{{ mode1.label }}: topic verbatim | {{ mode2.label }}: scope or "default rotation"]
+Topic source:     [typed directly{% if profile.features.topic_queue %} | topic-queue #N{% endif %}]
+Time horizon:     [for this week | for the next month | open-ended]
+Article type:     [{{ lean }}]
+Mode overrides:   [none{% if profile.features.series %} | skip series detection{% endif %} | skip kickoff generation]
+Concreteness:     [{{ mode1.label }}: PASS | BROAD, proceeded on default | not applicable ({{ mode2.label }})]
+Run date:         [YYYY-MM-DD, today's date]
+
+Proceeding to Step 2: {{ next_step.title if next_step else "Archive Gap" }}.
+{{ m.rule() }}
+```
+
+Do not analyze, comment on, or expand the topic in this block. Just normalize and proceed.

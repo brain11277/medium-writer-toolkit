@@ -1,0 +1,30 @@
+id: reddit
+kind: social
+display_name: Reddit
+description: Community discussion site organized by subreddit.
+
+features:
+  hashtags: false
+  threads: false
+  long_form: true
+  communities: true
+
+post:
+  hashtags: {min: 0, max: 0}
+  keyword_anchors: {min: 3, max: 6}
+  content_bullets_min: 5
+  style: "conservative and value-first; the post must stand alone without the link"
+
+citations:
+  - claim: "Reddit does not use hashtags; discovery runs on title and body keywords"
+    keys: [post.hashtags, post.keyword_anchors]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: medium
+    status: needs-verification
+  - claim: "Value-first posts that stand alone fare better than link drops"
+    keys: [post.style, post.content_bullets_min]
+    source: operator-observed
+    verified_on: "2026-09-19"
+    confidence: low
+    status: needs-verification

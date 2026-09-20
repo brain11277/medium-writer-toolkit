@@ -1,0 +1,12 @@
+# Discovery step 5 (verdict): worked examples from this subject area.
+steps:
+  discovery_verdict:
+    pivot_example:
+      from: "AI in retrospectives"
+      to: "what AI does to retrospective psychological safety dynamics"
+      because: "that intersection has no published coverage"
+    pivot_vague_example: "PIVOT to a more practitioner-focused angle"
+    anchor_recovery_example:
+      topic: "prompt libraries have absorbed the function of acceptance criteria"
+      entities: "Definition of Done and acceptance criteria"
+      angle: "Definition of Done in AI-native teams: the gating function has migrated from Jira acceptance criteria to the prompt library"
