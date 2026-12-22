@@ -28,6 +28,17 @@ SKILL_DROP = (".lintmeta.json",)
 SKILL_EXECUTABLES = ("tools/corpus_tools.py",)
 SKILL_OUT = DIST / "skill"
 
+# LICENSE.md points readers to COMMERCIAL-LICENSE.md, which sits beside it in the repository
+# but is not shipped in the skill. The packaged copy says to contact the licensor instead.
+LICENSE_POINTER = (
+    "For information about alternative licensing arrangements for the Licensed Work, see\n"
+    "COMMERCIAL-LICENSE.md."
+)
+LICENSE_POINTER_SKILL = (
+    "For information about alternative licensing arrangements for the Licensed Work, contact\n"
+    "the Licensor."
+)
+
 # A fixed timestamp so the same inputs always give the same zip bytes.
 _ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
@@ -51,6 +62,12 @@ def build_skill(out_root: Path = SKILL_OUT) -> Dict[str, object]:
     shutil.copyfile(SKILL_SOURCE, folder / "SKILL.md")
     for name in SKILL_EXTRA_FILES:
         shutil.copyfile(ROOT / name, folder / name)
+    license_path = folder / "LICENSE.md"
+    license_text = license_path.read_text()
+    if LICENSE_POINTER not in license_text:
+        return {"errors": ["LICENSE.md no longer carries the COMMERCIAL-LICENSE.md pointer "
+                           "the skill build rewrites; update LICENSE_POINTER in kit/skill.py"]}
+    license_path.write_text(license_text.replace(LICENSE_POINTER, LICENSE_POINTER_SKILL))
     for rel in SKILL_EXECUTABLES:
         path = folder / rel
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)

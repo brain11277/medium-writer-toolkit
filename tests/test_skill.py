@@ -43,6 +43,10 @@ class TestSkill(unittest.TestCase):
             self.assertTrue((self.result["dir"] / rel).is_file(), rel)
         self.assertFalse(list(self.result["dir"].rglob(".lintmeta.json")))
 
+    def test_package_names_no_file_it_does_not_ship(self):
+        for path in self.result["dir"].rglob("*.md"):
+            self.assertNotIn("COMMERCIAL-LICENSE.md", path.read_text(), str(path))
+
     def test_lint_rules_hold_in_the_package(self):
         files = [p for p in self.result["dir"].rglob("*") if p.is_file()]
         meta = self.result["lintmeta"]
