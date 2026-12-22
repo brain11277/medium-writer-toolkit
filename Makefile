@@ -3,7 +3,7 @@
 PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 PROFILE ?= example-medium
 
-.PHONY: build all validate lint test golden rendered clean list release-check
+.PHONY: build all validate lint test golden rendered skill clean list release-check
 
 build:
 	$(PY) build.py build --profile $(PROFILE)
@@ -29,6 +29,10 @@ golden:
 # The committed renders under rendered/: rebuild on a version bump, not every commit.
 rendered:
 	$(PY) build.py rendered
+
+# The agent-skill package: dist/skill/medium-writer-toolkit.zip, one folder, SKILL.md at its root.
+skill:
+	$(PY) build.py skill
 
 # Everything that must pass before publishing or tagging a release.
 release-check:

@@ -8,6 +8,7 @@
     python build.py validate
     python build.py list
     python build.py preview --template production/02-edit.md.j2 [--profile <id>] [--host <id>]
+    python build.py skill [--out <dir>]              # agent-skill zip under dist/skill/
 """
 
 from __future__ import annotations
@@ -167,6 +168,26 @@ def cmd_rendered(args) -> int:
     return 0
 
 
+def cmd_skill(args) -> int:
+    """Package the coding-agent render as an agent skill zip under dist/skill/."""
+    from kit.skill import SKILL_OUT, build_skill, check_package
+
+    try:
+        result = build_skill(Path(args.out).resolve() if args.out else SKILL_OUT)
+    except ConfigError as exc:
+        print("skill: configuration errors", file=sys.stderr)
+        return _fail(exc.messages)
+    if result["errors"]:
+        print("skill: render failed", file=sys.stderr)
+        return _fail(result["errors"])
+    problems = check_package(result["zip"])
+    if problems:
+        print("skill: package check failed", file=sys.stderr)
+        return _fail(problems)
+    print(f"skill: {len(result['files'])} files -> {_rel(result['zip'])}")
+    return 0
+
+
 def cmd_lint(args) -> int:
     from kit.lint import run_lint
 
@@ -261,6 +282,10 @@ def main(argv=None) -> int:
     rd.add_argument("--profile")
     rd.add_argument("--check", action="store_true", help="fail if a committed render is stale")
     rd.set_defaults(func=cmd_rendered)
+
+    sk = sub.add_parser("skill", help="package the coding-agent render as an agent skill zip")
+    sk.add_argument("--out", help="output folder (default dist/skill/)")
+    sk.set_defaults(func=cmd_skill)
 
     args = parser.parse_args(argv)
     return args.func(args)
